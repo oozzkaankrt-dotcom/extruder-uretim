@@ -773,7 +773,7 @@
   </header>
 
   <!-- TOAST NOTIFICATION -->
-  <div id="toast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all">
+  <div id="toast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all">
     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
     <span id="toast-msg">Kaydedildi</span>
   </div>
@@ -1154,9 +1154,24 @@
 
       <!-- Operator Selector + Single Active KG Entry Row & 4-Operator Breakdown -->
       <div class="space-y-2">
-        <div class="flex items-center justify-between px-0.5">
-          <span data-i18n="op_inputs_title" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Operatör Seçimi & Üretim Girişi (KG)</span>
-          <span class="text-[10px] font-bold text-slate-400">Vardiya & Miktar</span>
+        <!-- Individual Produced KG Breakdown for All 4 Operators -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition">
+            <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+          </div>
+          <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition">
+            <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+          </div>
+          <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition">
+            <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+          </div>
+          <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition">
+            <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+          </div>
         </div>
 
         <!-- Single Unified Operator Selector + KG Input Row -->
@@ -1180,26 +1195,6 @@
               onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSingleOperatorInput();}"
               class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-sm font-black text-slate-900 ltr:text-right rtl:text-left tabular-nums shadow-2xs transition" />
             <span class="pointer-events-none absolute ltr:right-2.5 rtl:left-2.5 top-1/2 -translate-y-1/2 text-[9px] font-extrabold text-slate-400 tracking-wider">KG</span>
-          </div>
-        </div>
-
-        <!-- Individual Produced KG Breakdown for All 4 Operators -->
-        <div class="grid grid-cols-4 gap-1.5">
-          <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
-          </div>
-          <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
-          </div>
-          <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
-          </div>
-          <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
           </div>
         </div>
       </div>
@@ -1234,8 +1229,9 @@
         </div>
       </div>
 
-      <!-- Bottom Action Button: KAYDET ve ÇIK -->
-      <button type="button" onclick="saveOrderEdits()" data-i18n="save_changes_btn" class="w-full bg-slate-950 hover:bg-slate-800 border border-slate-900 text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-[0_6px_16px_-6px_rgba(15,23,42,0.55)] active:scale-95 transition">
+      <!-- Save & Exit Action Button -->
+      <button id="saveAndExitOrderBtn" type="button" onclick="saveOrderEdits()" data-i18n="save_changes_btn"
+        class="w-full py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs tracking-wide shadow-md active:scale-95 transition">
         KAYDET ve ÇIK
       </button>
     </div>
@@ -1249,9 +1245,34 @@
           <h3 data-i18n="new_order_modal_title" class="text-base font-extrabold text-slate-900">Yeni Üretim Emri</h3>
           <p class="text-[11px] text-slate-500">Bobin / levha kodu, ürün adı ve hedef tonaj girin</p>
         </div>
-        <button type="button" onclick="closeModal('newOrderModal')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button id="toggleBulkPasteBtn" type="button" onclick="toggleBulkOrderPastePanel()"
+            class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-300 text-[10.5px] font-extrabold active:scale-95 transition">
+            Toplu Yapıştır
+          </button>
+          <button type="button" onclick="closeModal('newOrderModal')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="bulkOrderPastePanel" class="hidden p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="bulkOrderPasteInput" class="block text-[11px] font-extrabold text-slate-800">
+            Toplu Satır Yapıştır (Ürün Adı · Bobin Kodu · KG)
+          </label>
+          <span class="text-[9.5px] font-bold text-[#0F5C45]">Satır başı 1 emir</span>
+        </div>
+        <textarea id="bulkOrderPasteInput" rows="5"
+          placeholder="BARQUETTE PLASTIQUE PET ...	BOBINE SF-PET 220 785 ...	10.147"
+          class="w-full px-3 py-2 bg-white border border-emerald-200 focus:border-[#146C53] rounded-xl text-[11px] font-medium text-slate-900 leading-relaxed"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] text-slate-600">Tab, çoklu boşluk veya <b>BOBINE</b> ayrımı otomatik algılanır.</span>
+          <button type="button" onclick="createOrdersFromBulkPaste()"
+            class="px-3.5 py-2 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white text-[11px] font-extrabold shadow-2xs active:scale-95 transition shrink-0">
+            Emirleri Toplu Aç
+          </button>
+        </div>
       </div>
 
       <div class="space-y-3">
@@ -1741,7 +1762,13 @@
       return typeof val === 'function' ? val(...args) : val;
     };
 
-    const fmt = (num) => Number(num || 0).toLocaleString('tr-TR');
+    const fmt = (num) => {
+      const n = Number(num || 0);
+      if (!Number.isFinite(n)) return '0';
+      const parts = String(n).split('.');
+      const intPart = Number(parts[0] || 0).toLocaleString('en-US').replace(/,/g, '.');
+      return parts[1] ? `${intPart}.${parts[1]}` : intPart;
+    };
     const getProd = (o) => (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
     const getRest = (o) => (Number(o.ton) || 0) - getProd(o);
 
@@ -1777,8 +1804,8 @@
         const isAlertWarning = String(msg || '').toUpperCase().includes('ÇALIŞAN BİR İŞ EMRİ VAR');
         const dotEl = toastEl.querySelector('span.rounded-full');
         toastEl.className = isAlertWarning
-          ? 'fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-rose-50 border-2 border-rose-600 text-rose-700 text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 transition-all tracking-wide'
-          : 'fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all';
+          ? 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-rose-50 border-2 border-rose-600 text-rose-700 text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 transition-all tracking-wide'
+          : 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all';
         if (dotEl) {
           dotEl.className = isAlertWarning ? 'w-2 h-2 rounded-full bg-rose-600 animate-pulse' : 'w-2 h-2 rounded-full bg-emerald-400';
         }
@@ -2471,7 +2498,7 @@
                   Ata
                 </button>
                 <button type="button" onclick="removePendingGmailFromWaitlist('${safeEmail}')"
-                  class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold transition">
+                  class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold transition">
                   Sil
                 </button>
               </div>
@@ -2756,7 +2783,8 @@
       if (!normalizedCurrent) return null;
       const opProfiles = ROLE_PROFILES.filter(r => r.kind === 'OPERATOR' && r.operatorCode);
       const matched = opProfiles.find(r =>
-        Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === normalizedCurrent)
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalizedCurrent)
       );
       return matched ? matched.operatorCode : null;
     }
@@ -3031,10 +3059,164 @@
       const artEl = document.getElementById('newArticle');
       const artiveEl = document.getElementById('newArtive');
       const tonEl = document.getElementById('newTon');
+      const bulkPanel = document.getElementById('bulkOrderPastePanel');
+      const bulkInput = document.getElementById('bulkOrderPasteInput');
       if (artEl) artEl.value = '';
       if (artiveEl) artiveEl.value = '';
       if (tonEl) tonEl.value = '';
+      if (bulkPanel) bulkPanel.classList.add('hidden');
+      if (bulkInput) bulkInput.value = '';
       document.getElementById('newOrderModal')?.classList.remove('hidden');
+    }
+
+    function toggleBulkOrderPastePanel() {
+      if (!guardAction('CREATE_ORDER')) return;
+      const panel = document.getElementById('bulkOrderPastePanel');
+      const input = document.getElementById('bulkOrderPasteInput');
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willOpen);
+      if (willOpen && input) {
+        setTimeout(() => input.focus(), 30);
+      }
+    }
+
+    function parseBulkOrderLine(rawLine) {
+      const line = String(rawLine || '').trim();
+      if (!line) return null;
+
+      // Önce sondaki sayısal KG değerini ayrıştır (örn: 10.147, 61.200, 60 000, 3,5 veya 25920)
+      let working = line;
+      let ton = 0;
+      const trailingNumMatch = working.match(/(?:\t|\s{2,}|;\s*|\|\s*)(\d{1,3}(?:[.\s]\d{3})+|\d[\d.,]*)\s*(?:kg)?\s*$/i);
+      if (trailingNumMatch) {
+        ton = parseBulkOrderKgValue(trailingNumMatch[1]);
+        working = working.slice(0, trailingNumMatch.index).trim();
+      }
+
+      let article = '';
+      let artive = '';
+
+      // Sekme (\t) veya 2+ boşlukla ayrılmış kolonları kontrol et
+      const tabParts = working.split(/\t+/).map(s => s.trim()).filter(Boolean);
+      if (tabParts.length >= 2) {
+        article = tabParts[0];
+        artive = tabParts.slice(1).join(' ');
+      } else {
+        const bobineIdx = working.toUpperCase().indexOf('BOBINE');
+        if (bobineIdx > 0) {
+          article = working.slice(0, bobineIdx).trim();
+          artive = working.slice(bobineIdx).trim();
+        } else {
+          const multiSpaceParts = working.split(/\s{2,}/).map(s => s.trim()).filter(Boolean);
+          if (multiSpaceParts.length >= 2) {
+            article = multiSpaceParts[0];
+            artive = multiSpaceParts.slice(1).join(' ');
+          } else {
+            article = working;
+            artive = working;
+          }
+        }
+      }
+
+      if (!article && !artive) return null;
+      return {
+        article: article || artive,
+        artive: artive || article,
+        ton: ton > 0 ? ton : 0
+      };
+    }
+
+    function parseBulkOrderKgValue(rawNumStr) {
+      const raw = String(rawNumStr ?? '').trim();
+      if (!raw) return 0;
+
+      // Örnek: "60 000" veya "1 250 000" -> boşluklu binlik ayracı
+      if (/^\d{1,3}(?:\s\d{3})+$/.test(raw)) {
+        const cleanedSpacedInt = Number(raw.replace(/\s+/g, ''));
+        return Number.isFinite(cleanedSpacedInt) && cleanedSpacedInt >= 0 ? cleanedSpacedInt : 0;
+      }
+
+      const s = raw.replace(/\s+/g, '');
+
+      // Örnek: "10.147", "61.200", "3.420", "1.203" -> 3 haneli noktalı binlik/tam KG formatı
+      if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) {
+        const cleanedInt = Number(s.replace(/\./g, ''));
+        return Number.isFinite(cleanedInt) && cleanedInt >= 0 ? cleanedInt : 0;
+      }
+
+      // Tek nokta ve tam 3 basamak varsa (örn. "6.131") bunu 6131 tam KG olarak oku
+      if (/^\d+\.\d{3}$/.test(s)) {
+        const cleanedThreeDecimal = Number(s.replace('.', ''));
+        return Number.isFinite(cleanedThreeDecimal) && cleanedThreeDecimal >= 0 ? cleanedThreeDecimal : 0;
+      }
+
+      // Virgüllü veya ondalıklı ifadeler (örn. "3,5" -> 3.5)
+      return parseKgInput(s);
+    }
+
+    function createOrdersFromBulkPaste() {
+      if (!guardAction('CREATE_ORDER')) return;
+      const textarea = document.getElementById('bulkOrderPasteInput');
+      const rawText = String(textarea?.value || '').trim();
+      if (!rawText) {
+        showToast('Lütfen yapıştırılacak iş emri satırlarını girin');
+        return;
+      }
+
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedItems = lines.map(parseBulkOrderLine).filter(Boolean);
+      if (!parsedItems.length) {
+        showToast('Geçerli iş emri satırı bulunamadı');
+        return;
+      }
+
+      let maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
+      const today = formatTodayDate();
+      const baseTime = Date.now();
+      let createdCount = 0;
+
+      parsedItems.forEach((item, idx) => {
+        maxId += 1;
+        const createdAtMs = baseTime + idx;
+        const newOrder = ensureOrderDates({
+          id: maxId,
+          orderNo: orders.filter(o => !o.closed).length + 1,
+          priority: false,
+          period: today,
+          createdDate: today,
+          createdAtMs,
+          completedDate: null,
+          lastActionDateTime: formatDateTimeNow(),
+          activeOperator: null,
+          shiftActive: false,
+          shiftSession: { operator: 'İSA', status: 'IDLE', startedAt: null, endedAt: null },
+          code: '36',
+          article: item.article,
+          artive: item.artive,
+          ton: item.ton,
+          isa: 0,
+          muhiddin: 0,
+          kaddur: 0,
+          muhammed: 0,
+          closed: false
+        });
+        orders.push(newOrder);
+        addedOrderTimestamps.push(createdAtMs);
+        recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
+        createdCount += 1;
+      });
+
+      updateAddedOrdersBadge();
+      normalizeOrderNumbers();
+      closeModal('newOrderModal');
+      renderOrders();
+      renderCompletedOrders();
+      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
+      saveStateToStorage();
+      showToast(`${createdCount} adet iş emri oluşturuldu`);
     }
 
     function createNewOrder() {
@@ -3145,22 +3327,6 @@
       if (deleteOrderBtn) {
         deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
         deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (restartOrderBtn) {
-        restartOrderBtn.disabled = false;
-        restartOrderBtn.classList.remove('opacity-50');
-      }
-      if (finishOrderBtn) {
-        finishOrderBtn.disabled = false;
-        finishOrderBtn.classList.remove('opacity-50');
-      }
-      if (editMetricsBtn) {
-        editMetricsBtn.disabled = !canEditOrDeleteOrderByGmail;
-        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteOrderByGmail);
-      }
-      if (deleteOrderBtn) {
-        deleteOrderBtn.disabled = !canEditOrDeleteOrderByGmail;
-        deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteOrderByGmail);
       }
       if (restartOrderBtn) {
         restartOrderBtn.disabled = false;
@@ -3741,6 +3907,20 @@
         const draftVal = Number(draftOperatorKgValues[cfg.field]) || 0;
         return Math.max(inputVal, draftVal);
       })();
+      const perms = getUserPermissions();
+      if (perms.canEditKg) {
+        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+          order.operatorKgExpressions = {};
+        }
+        OPERATOR_INPUT_CONFIG.forEach(cfg => {
+          const canEditThisOp = perms.isManagement || perms.isTechnician || (perms.mappedOperator === cfg.name);
+          if (!canEditThisOp) return;
+          const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
+          const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
+          order[cfg.field] = numericVal;
+          order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
+        });
+      }
       if (op && enteredKgForOp > 0) {
         const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === op);
         if (targetCfg) {
@@ -3785,7 +3965,13 @@
 
       updateModalShiftBanner();
       syncModalOperatorRowsUI();
+      updateModalCalculatedTotals();
       normalizeOrderNumbers();
+      renderOrders();
+      renderCompletedOrders();
+      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
       recordAuditLog('SHIFT_END', `Üretim bitti (${op} vardiyası)`, `Bitiş saati: ${nowClock}`, order, enteredKgForOp);
       saveStateToStorage();
       showToast(t('shift_ended_toast', op, nowClock));
