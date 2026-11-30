@@ -548,7 +548,7 @@
     }
     #tab-emirler .pending-num-prod-3d {
       display: inline-block;
-      color: #146C53;
+      color: #1D4ED8;
       font-weight: 800;
       text-shadow: none;
       transform: scaleX(0.95) scaleY(1.04);
@@ -556,7 +556,7 @@
     }
     #tab-emirler .pending-num-rem-warn-3d {
       display: inline-block;
-      color: #C2590A;
+      color: #DC2626;
       font-weight: 800;
       text-shadow: none;
       transform: scaleX(0.95) scaleY(1.04);
@@ -564,7 +564,7 @@
     }
     #tab-emirler .pending-num-rem-neg-3d {
       display: inline-block;
-      color: #BE123C;
+      color: #DC2626;
       font-weight: 800;
       text-shadow: none;
       transform: scaleX(0.95) scaleY(1.04);
@@ -1872,10 +1872,11 @@
     function buildOperatorKgSummary(orderRef, fallbackOp = '', fallbackKg = 0) {
       const kgNum = Number(fallbackKg) || 0;
       if (kgNum <= 0) return '';
-      return `Üretim: ${fmt(kgNum)} KG`;
+      const opLabel = String(fallbackOp || '').trim();
+      return opLabel ? `${opLabel}: ${fmt(kgNum)} KG` : `Üretim: ${fmt(kgNum)} KG`;
     }
 
-    function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0) {
+    function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
       try {
         if (!hasManagementGmailIdentity()) {
           return;
@@ -1883,14 +1884,11 @@
         const prof = getActiveRoleProfile();
         const actor = String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
         const actorEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        const orderNoStr = orderRef ? `#${orderRef.orderNo || orderRef.id}` : '';
         const coilInfoStr = extractCoilDimensionsFromOrder(orderRef);
-        const orderLabel = [orderNoStr, coilInfoStr]
-          .filter(Boolean)
-          .join(' · ');
+        const orderLabel = coilInfoStr;
 
         const isShiftStart = String(actionType || '') === 'SHIFT_START';
-        const opKgSummary = isShiftStart ? '' : buildOperatorKgSummary(orderRef, '', shiftKg);
+        const opKgSummary = isShiftStart ? '' : buildOperatorKgSummary(orderRef, operatorName, shiftKg);
         const extraDetail = String(detail || '').trim();
         const mergedDetail = [opKgSummary, extraDetail]
           .filter((part, i, arr) => part && arr.indexOf(part) === i)
@@ -1998,6 +1996,12 @@
           histEl.innerHTML = uniqueLogs.map(item => {
             const safeLogId = escapeHtml(String(item.id));
             const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
+            const cleanOrderLabel = String(item.orderLabel || '')
+              .replace(/^\s*#\d+\s*(?:·\s*)?/g, '')
+              .trim();
+            const cleanDetail = String(item.detail || '')
+              .replace(/^Üretim:\s*/i, '')
+              .trim();
             return `
             <div data-audit-log-id="${safeLogId}"
               onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
@@ -2028,8 +2032,31 @@
                   ` : ''}
                 </div>
               </div>
-              ${item.orderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug">${escapeHtml(item.orderLabel)}</div>` : ''}
-              ${item.detail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug">${escapeHtml(item.detail)}</div>` : ''}
+              ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug">${escapeHtml(cleanOrderLabel)}</div>` : ''}
+              ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug">${escapeHtml(cleanDetail)}</div>` : ''}
+            </div>`;
+          }).join('');
+        }
+      }
+
+      if (trashEl) {
+        if (!deletedOrdersTrash.length) {
+          trashEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">Çöp kutusunda silinen iş emri bulunmuyor.</div>`;
+        } else {
+          trashEl.innerHTML = deletedOrdersTrash.map((entry, idx) => {
+            const ord = entry && entry.order ? entry.order : {};
+            const totalKg = getProd(ord);
+            return `
+            <div class="pro-card rounded-2xl p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.artive || ord.article || 'İş Emri')}</span>
+                <button type="button" onclick="restoreOrderFromTrash(${idx})" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold shrink-0 transition">Geri Al</button>
+              </div>
+              <div class="text-[10.5px] text-slate-600 truncate">${escapeHtml(ord.article || '')}</div>
+              <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 tabular-nums">
+                <span>Sipariş: ${fmt(ord.ton)} KG · Üretim: ${fmt(totalKg)} KG</span>
+                <span>${escapeHtml(entry.deletedAt || '')}</span>
+              </div>
             </div>`;
           }).join('');
         }
@@ -2368,6 +2395,12 @@
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
       return p.isManagement || p.isTechnician;
+    }
+
+    function canRestartOrderByGmail() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      return p.isManagement || p.isTechnician || p.isOperator;
     }
 
     function canDragReorderOrders() {
@@ -3062,6 +3095,11 @@
 
     function toggleEditModalSelectMenu(event) {
       if (event) event.stopPropagation();
+      if (!canEditOrDeleteOrderByGmail()) {
+        closeEditModalSelectMenu();
+        showToast('GİRİŞ menüsündeki işlemleri yalnızca Yönetim veya Teknisyen kullanabilir');
+        return;
+      }
       const dropdown = document.getElementById('editModalSelectDropdown');
       if (dropdown) {
         dropdown.classList.toggle('hidden');
@@ -3071,11 +3109,19 @@
     function handleEditModalSelectAction(actionType) {
       closeEditModalSelectMenu();
       if (actionType === 'RESTART') {
+        if (!canRestartOrderByGmail()) {
+          showToast('YENİDEN BAŞLAT işlemi yalnızca yetkili hesaplar içindir');
+          return;
+        }
         const targetId = editingOrderId;
         if (targetId !== null) {
           closeModal('editModal');
           restartCompletedOrderAsRunning(null, targetId);
         }
+        return;
+      }
+      if (!canEditOrDeleteOrderByGmail()) {
+        showToast('Bu işlem yalnızca Yönetim veya Teknisyen yetkili hesabına açıktır');
         return;
       }
       if (actionType === 'FINISH') {
@@ -3113,10 +3159,6 @@
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
         }
-        return;
-      }
-      if (!canEditOrDeleteOrderByGmail()) {
-        showToast('DÜZENLE ve SİL işlemleri yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
       }
       if (actionType === 'EDIT') {
@@ -3401,6 +3443,8 @@
       }
 
       const canEditOrDeleteByGmail = canEditOrDeleteOrderByGmail();
+      const canRestartByGmail = canRestartOrderByGmail();
+      const canOpenSelectMenu = canEditOrDeleteByGmail || canRestartByGmail;
       const selectMenuBtn = document.getElementById('editModalSelectMenuBtn');
       const editMetricsBtn = document.getElementById('editOrderMetricsBtn');
       const deleteOrderBtn = document.getElementById('deleteOrderModalBtn');
@@ -3408,7 +3452,45 @@
       const finishOrderBtn = document.getElementById('finishOrderMenuBtn');
       closeEditModalSelectMenu();
       if (selectMenuBtn) {
-        selectMenuBtn.classList.remove('opacity-50');
+        selectMenuBtn.disabled = !canOpenSelectMenu;
+        selectMenuBtn.classList.toggle('opacity-45', !canOpenSelectMenu);
+        selectMenuBtn.classList.toggle('cursor-not-allowed', !canOpenSelectMenu);
+      }
+      if (editMetricsBtn) {
+        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
+        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+        editMetricsBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
+      }
+      if (deleteOrderBtn) {
+        deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
+        deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+        deleteOrderBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
+      }
+      if (restartOrderBtn) {
+        restartOrderBtn.disabled = !canRestartByGmail;
+        restartOrderBtn.classList.toggle('opacity-50', !canRestartByGmail);
+        restartOrderBtn.classList.toggle('cursor-not-allowed', !canRestartByGmail);
+      }
+      if (finishOrderBtn) {
+        finishOrderBtn.disabled = !canEditOrDeleteByGmail;
+        finishOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+        finishOrderBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
+      }
+      if (editMetricsBtn) {
+        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
+        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+      }
+      if (deleteOrderBtn) {
+        deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
+        deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+      }
+      if (restartOrderBtn) {
+        restartOrderBtn.disabled = !canEditOrDeleteByGmail;
+        restartOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+      }
+      if (finishOrderBtn) {
+        finishOrderBtn.disabled = !canEditOrDeleteByGmail;
+        finishOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
       }
       if (editMetricsBtn) {
         editMetricsBtn.disabled = !canEditOrDeleteByGmail;
@@ -4158,43 +4240,63 @@
           : 'sum-period-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200';
       });
 
-      const list = periodFilter === 'ALL' ? orders : orders.filter(o => o.period === periodFilter);
-      const sumTon = list.reduce((s, o) => s + (Number(o.ton) || 0), 0);
-      const sumProd = list.reduce((s, o) => s + getProd(o), 0);
-      const sumRest = Math.max(0, sumTon - sumProd);
-      const pct = sumTon > 0 ? Math.min(100, Math.round((sumProd / sumTon) * 100)) : 0;
-      const prioCount = list.filter(o => !o.closed && o.priority).length;
+      const filtered = orders.filter(o => {
+        if (o.cancelled) return false;
+        if (!periodFilter || periodFilter === 'ALL') return true;
+        return String(o.period || '') === periodFilter;
+      });
 
-      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-      setTxt('sumTon', `${fmt(sumTon)} KG`);
-      setTxt('sumOrderCount', t('work_orders_count', list.length));
-      setTxt('sumProd', `${fmt(sumProd)} KG`);
-      setTxt('sumPercent', t('pct_completed', pct));
-      setTxt('sumRest', `${fmt(sumRest)} KG`);
-      setTxt('sumPriority', String(prioCount));
-      setTxt('sumOverallBarLabel', `%${pct}`);
+      const totalTon = filtered.reduce((acc, o) => acc + (Number(o.ton) || 0), 0);
+      const totalProd = filtered.reduce((acc, o) => acc + getProd(o), 0);
+      const totalRest = totalTon - totalProd;
+      const priorityCount = filtered.filter(o => Boolean(o.priority)).length;
+      const pct = totalTon > 0 ? Math.max(0, Math.min(100, Math.round((totalProd / totalTon) * 100))) : 0;
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setText('sumOverallBarLabel', `%${pct}`);
       const barFill = document.getElementById('sumOverallBarFill');
       if (barFill) barFill.style.width = `${pct}%`;
 
-      const opWrap = document.getElementById('summaryOperators');
-      if (opWrap) {
-        const opTotals = [
-          { name: 'İSA', val: list.reduce((s, o) => s + (Number(o.isa) || 0), 0), color: 'bg-blue-600' },
-          { name: 'MUHİDDİN', val: list.reduce((s, o) => s + (Number(o.muhiddin) || 0), 0), color: 'bg-[#146C53]' },
-          { name: 'KADDUR', val: list.reduce((s, o) => s + (Number(o.kaddur) || 0), 0), color: 'bg-amber-500' },
-          { name: 'MUHAMMED', val: list.reduce((s, o) => s + (Number(o.muhammed) || 0), 0), color: 'bg-purple-600' }
-        ];
-        const maxOp = Math.max(1, ...opTotals.map(x => x.val));
-        opWrap.innerHTML = opTotals.map(op => {
-          const w = Math.round((op.val / maxOp) * 100);
+      setText('sumTon', `${fmt(totalTon)} KG`);
+      setText('sumOrderCount', t('work_orders_count', filtered.length));
+      setText('sumProd', `${fmt(totalProd)} KG`);
+      setText('sumPercent', t('pct_completed', pct));
+      setText('sumRest', `${fmt(totalRest)} KG`);
+      setText('sumPriority', String(priorityCount));
+
+      const opTotals = {
+        İSA: filtered.reduce((s, o) => s + (Number(o.isa) || 0), 0),
+        MUHİDDİN: filtered.reduce((s, o) => s + (Number(o.muhiddin) || 0), 0),
+        KADDUR: filtered.reduce((s, o) => s + (Number(o.kaddur) || 0), 0),
+        MUHAMMED: filtered.reduce((s, o) => s + (Number(o.muhammed) || 0), 0)
+      };
+
+      const opContainer = document.getElementById('summaryOperators');
+      if (opContainer) {
+        const maxOpKg = Math.max(1, ...Object.values(opTotals));
+        const opColors = {
+          İSA: { bar: 'bg-blue-600', badge: 'text-blue-700 bg-blue-50 border-blue-200' },
+          MUHİDDİN: { bar: 'bg-[#146C53]', badge: 'text-[#0F5C45] bg-emerald-50 border-emerald-200' },
+          KADDUR: { bar: 'bg-amber-500', badge: 'text-amber-700 bg-amber-50 border-amber-200' },
+          MUHAMMED: { bar: 'bg-purple-600', badge: 'text-purple-700 bg-purple-50 border-purple-200' }
+        };
+
+        opContainer.innerHTML = OPERATORS.map(opName => {
+          const kg = opTotals[opName] || 0;
+          const widthPct = kg > 0 ? Math.max(4, Math.min(100, Math.round((kg / maxOpKg) * 100))) : 0;
+          const palette = opColors[opName] || { bar: 'bg-[#146C53]', badge: 'text-slate-700 bg-slate-100 border-slate-200' };
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs font-bold">
-                <span class="text-slate-800">${op.name}</span>
-                <span class="text-slate-900 tabular-nums">${fmt(op.val)} KG</span>
+                <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold ${palette.badge}">${escapeHtml(opName)}</span>
+                <span class="tabular-nums text-slate-800">${fmt(kg)} KG</span>
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full ${op.color} rounded-full" style="width: ${w}%"></div>
+                <div class="h-full ${palette.bar} rounded-full transition-all duration-300" style="width: ${widthPct}%"></div>
               </div>
             </div>`;
         }).join('');
@@ -4858,6 +4960,7 @@
 
         if (isCompactListItem && !isExpanded) {
           const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
+          const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
           const rowCellBorderClass = 'border-[#B7DEC9]';
           return `
           <div data-order-card-id="${o.id}"
@@ -4894,7 +4997,7 @@
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                 </div>
                 <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-prod-3d min-w-0">
-                  <span class="text-[8.5px] sm:text-[10px] tracking-tight pending-num-prod-3d whitespace-nowrap">${prodCellText}</span>
+                  <span class="text-[8.5px] sm:text-[10px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                 </div>
                 <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-rem-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
@@ -4988,7 +5091,7 @@
       const remTotalOrderKg = remainingList.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
       const remTotalProdKg = remainingList.reduce((acc, item) => acc + getProd(item), 0);
       const remTotalDiffKg = remTotalOrderKg - remTotalProdKg;
-      const remFooterDiffClass = remTotalDiffKg < 0 ? 'text-rose-700' : 'text-[#0F5C45]';
+      const remFooterDiffClass = 'text-[#DC2626]';
 
       const excelHeaderRowHtml = remainingCardsHtml
         ? `
@@ -5010,7 +5113,7 @@
             <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase">${escapeHtml(t('yearly_grand_total_short'))}</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
               <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 text-[#0F5C45] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
               <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
             </div>
           </div>`
@@ -5932,6 +6035,79 @@
       }
     }
 
+    async function pushAllStateToCloud() {
+      if (isApplyingRemoteCloudSnapshot) return;
+      const payload = buildSyncSnapshotPayload();
+      safeWriteLocalCache(payload);
+
+      if (!cloudSyncDb || !cloudSyncUser) {
+        if (navigator && navigator.onLine === false) {
+          updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
+        }
+        return;
+      }
+
+      const fsMod = window.__fsMod;
+      if (!fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.setDoc !== 'function') {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
+      const isPermissionDeniedError = (err) => {
+        const code = String(err?.code || '').toLowerCase();
+        const msg = String(err?.message || '').toLowerCase();
+        return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+      };
+
+      updateLiveSyncStatusUI('SYNCING');
+      try {
+        const { doc, setDoc, collection, writeBatch } = fsMod;
+        const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+        const metaDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
+        const listsDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
+
+        await Promise.all([
+          setDoc(unifiedDocRef, payload, { merge: true }),
+          setDoc(metaDocRef, sanitizeForCloud({
+            roleEmailAssignments: payload.roleEmailAssignments,
+            registeredGmailAccounts: payload.registeredGmailAccounts,
+            pendingGmailAssignments: payload.pendingGmailAssignments,
+            addedOrderTimestamps: payload.addedOrderTimestamps,
+            updatedAt: payload.updatedAt
+          }), { merge: true }),
+          setDoc(listsDocRef, sanitizeForCloud({
+            notes: payload.notes,
+            auditLogs: payload.auditLogs,
+            deletedOrdersTrash: payload.deletedOrdersTrash,
+            updatedAt: payload.updatedAt
+          }), { merge: true })
+        ]);
+
+        if (typeof collection === 'function' && typeof writeBatch === 'function' && Array.isArray(payload.orders)) {
+          const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
+          const batch = writeBatch(cloudSyncDb);
+          payload.orders.forEach((ord) => {
+            if (!ord || ord.id === undefined || ord.id === null) return;
+            const orderDocRef = doc(ordersCol, String(ord.id));
+            batch.set(orderDocRef, sanitizeForCloud({
+              ...ord,
+              _syncUpdatedAt: payload.updatedAt
+            }), { merge: true });
+          });
+          await batch.commit();
+        }
+
+        updateLiveSyncStatusUI('LIVE');
+      } catch (err) {
+        if (isPermissionDeniedError(err)) {
+          // Firestore kuralları yazmaya izin vermediğinde yerel kayıt ve sekme senkronizasyonu aktif kalır
+          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          return;
+        }
+        updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
+      }
+    }
+
     function loadStateFromStorage() {
       orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
       notes = [...INITIAL_NOTES];
@@ -6014,73 +6190,6 @@
       }
     }
 
-    async function pushAllStateToCloud() {
-      if (!cloudSyncDb || !cloudSyncUser || !window.__fsMod) return;
-      const { doc, setDoc, deleteDoc, getDocs, collection } = window.__fsMod;
-      try {
-        updateLiveSyncStatusUI('SYNCING');
-        const roleEmailAssignments = {};
-        ROLE_PROFILES.forEach(r => {
-          roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
-        });
-
-        const metaRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
-        await setDoc(metaRef, sanitizeForCloud({
-          roleEmailAssignments,
-          registeredGmailAccounts,
-          pendingGmailAssignments,
-          addedOrderTimestamps,
-          updatedAt: Date.now()
-        }), { merge: true });
-
-        const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
-        const activeIds = new Set(orders.map(o => String(o.id)));
-
-        await Promise.all(orders.map(o => {
-          const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(o.id));
-          return setDoc(orderDocRef, sanitizeForCloud({
-            ...o,
-            _syncUpdatedAt: Date.now()
-          }));
-        }));
-
-        const existingOrdersSnap = await getDocs(ordersCol);
-        const deletePromises = [];
-        existingOrdersSnap.forEach(d => {
-          if (!activeIds.has(String(d.id))) {
-            deletePromises.push(deleteDoc(doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(d.id))));
-          }
-        });
-        if (deletePromises.length) await Promise.all(deletePromises);
-
-        const listsRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
-        await setDoc(listsRef, sanitizeForCloud({
-          notes: notes.slice(0, 150),
-          auditLogs: auditLogs.slice(0, 200),
-          deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
-          updatedAt: Date.now()
-        }));
-
-        const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        await setDoc(unifiedDocRef, sanitizeForCloud({
-          orders,
-          notes: notes.slice(0, 150),
-          auditLogs: auditLogs.slice(0, 200),
-          deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
-          roleEmailAssignments,
-          registeredGmailAccounts,
-          pendingGmailAssignments,
-          addedOrderTimestamps,
-          updatedAt: Date.now()
-        }), { merge: true });
-
-        safeWriteLocalCache(buildSyncSnapshotPayload());
-        updateLiveSyncStatusUI('LIVE');
-      } catch (err) {
-        updateLiveSyncStatusUI('LIVE');
-      }
-    }
-
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
       try {
@@ -6115,11 +6224,16 @@
         }
 
         const { collection, doc, onSnapshot, getDocs, getDoc } = fsMod;
+        const isPermissionDeniedError = (err) => {
+          const code = String(err?.code || '').toLowerCase();
+          const msg = String(err?.message || '').toLowerCase();
+          return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+        };
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
         const [unifiedSnap, initialSnap] = await Promise.all([
-          getDoc(unifiedDocRef).catch(() => null),
-          getDocs(ordersCol).catch(() => null)
+          getDoc(unifiedDocRef).catch((err) => isPermissionDeniedError(err) ? null : null),
+          getDocs(ordersCol).catch((err) => isPermissionDeniedError(err) ? null : null)
         ]);
 
         const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
@@ -6247,7 +6361,12 @@
         cloudCollectionsUnsubscribers = [unsubUnified, unsubOrders, unsubMeta, unsubLists];
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
-        console.error('Firebase senkronizasyon hatası:', e);
+        const code = String(e?.code || '').toLowerCase();
+        const msg = String(e?.message || '').toLowerCase();
+        if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
+          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          return;
+        }
         updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
       }
     }
