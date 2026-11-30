@@ -5385,6 +5385,31 @@
     let pendingOrderSyncTimers = new Map();
     let cloudInitializedOnce = false;
     let broadcastChannelSync = null;
+    let localSessionCache = {};
+
+    function safeReadLocalCache() {
+      try {
+        const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            localSessionCache = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return localSessionCache && typeof localSessionCache === 'object' ? localSessionCache : {};
+    }
+
+    function safeWriteLocalCache(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      localSessionCache = { ...localSessionCache, ...payload };
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
+        }
+      } catch (e) {}
+    }
 
     function updateLiveSyncStatusUI(state, customLabel = '') {
       const badgeEl = document.getElementById('liveSyncBadge');
@@ -5399,11 +5424,11 @@
       } else if (state === 'SYNCING') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
-        textEl.textContent = customLabel || 'Canlı';
+        textEl.textContent = customLabel || 'Kaydediliyor';
       } else {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-        textEl.textContent = customLabel || 'Canlı';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
+        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+        textEl.textContent = customLabel || 'Bağlanıyor';
       }
     }
 
@@ -5425,11 +5450,14 @@
         registeredGmailAccounts,
         pendingGmailAssignments,
         addedOrderTimestamps,
+        savedAccountEmail: currentAccountEmail || '',
+        savedRoleKey: currentRoleKey || 'IZLEYICI',
+        hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
         updatedAt: Date.now()
       });
     }
 
-    function applySyncSnapshotPayload(data) {
+    function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
       isApplyingRemoteCloudSnapshot = true;
       try {
@@ -5460,6 +5488,11 @@
         if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
 
+        if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
+          currentAccountEmail = data.savedAccountEmail.trim().toLowerCase();
+          hasCompletedInitialGmailRegistration = true;
+        }
+
         if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
           const assignedProf = getActiveRoleProfile();
           currentRoleKey = assignedProf.key;
@@ -5476,13 +5509,10 @@
 
     function saveStateToStorage() {
       pruneExpiredAddedOrders();
-      updateLiveSyncStatusUI('LIVE');
       if (isApplyingRemoteCloudSnapshot) return;
 
       const payload = buildSyncSnapshotPayload();
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      } catch (e) {}
+      safeWriteLocalCache(payload);
 
       try {
         if (broadcastChannelSync) {
@@ -5492,6 +5522,8 @@
 
       if (cloudSyncDb && cloudSyncUser) {
         pushAllStateToCloud();
+      } else {
+        updateLiveSyncStatusUI('LIVE');
       }
     }
 
@@ -5508,6 +5540,12 @@
       currentRoleKey = 'IZLEYICI';
       draftRoleKey = 'IZLEYICI';
       hasCompletedInitialGmailRegistration = false;
+
+      const cached = safeReadLocalCache();
+      if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+        applySyncSnapshotPayload(cached, true);
+      }
+
       normalizeOrderNumbers();
       updateAuditTrashBadges();
     }
@@ -5519,7 +5557,8 @@
           broadcastChannelSync.onmessage = (event) => {
             const msg = event && event.data;
             if (msg && msg.type === 'STATE_SYNC' && msg.payload) {
-              applySyncSnapshotPayload(msg.payload);
+              safeWriteLocalCache(msg.payload);
+              applySyncSnapshotPayload(msg.payload, false);
             }
           };
         }
@@ -5529,7 +5568,8 @@
         if (event.key === STORAGE_KEY && event.newValue) {
           try {
             const parsed = JSON.parse(event.newValue);
-            applySyncSnapshotPayload(parsed);
+            safeWriteLocalCache(parsed);
+            applySyncSnapshotPayload(parsed, false);
           } catch (e) {}
         }
       });
@@ -5612,6 +5652,7 @@
           updatedAt: Date.now()
         }));
 
+        safeWriteLocalCache(buildSyncSnapshotPayload());
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         updateLiveSyncStatusUI('LIVE');
@@ -5619,7 +5660,7 @@
     }
 
     async function initRealtimeCloudSync() {
-      updateLiveSyncStatusUI('LIVE');
+      updateLiveSyncStatusUI('CONNECTING');
       try {
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
           updateLiveSyncStatusUI('LIVE');
@@ -5656,6 +5697,26 @@
         if (initialSnap.empty && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
+        } else if (!initialSnap.empty) {
+          const remoteInitialOrders = [];
+          initialSnap.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && typeof data === 'object') {
+              const { _syncUpdatedAt, ...cleanOrder } = data;
+              remoteInitialOrders.push(ensureOrderDates(cleanOrder));
+            }
+          });
+          if (remoteInitialOrders.length > 0) {
+            isApplyingRemoteCloudSnapshot = true;
+            try {
+              orders = remoteInitialOrders;
+              normalizeOrderNumbers();
+              safeWriteLocalCache(buildSyncSnapshotPayload());
+              refreshAllVisibleViewsFromCloud();
+            } finally {
+              isApplyingRemoteCloudSnapshot = false;
+            }
+          }
         }
 
         const unsubOrders = onSnapshot(ordersCol, (snapshot) => {
@@ -5673,6 +5734,7 @@
             if (remoteOrders.length > 0) {
               orders = remoteOrders;
               normalizeOrderNumbers();
+              safeWriteLocalCache(buildSyncSnapshotPayload());
               refreshAllVisibleViewsFromCloud();
             }
             updateLiveSyncStatusUI('LIVE');
@@ -5715,6 +5777,7 @@
               addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
               pruneExpiredAddedOrders();
             }
+            safeWriteLocalCache(buildSyncSnapshotPayload());
             refreshAllVisibleViewsFromCloud();
           } finally {
             isApplyingRemoteCloudSnapshot = false;
@@ -5730,6 +5793,7 @@
             if (Array.isArray(data.notes)) notes = data.notes;
             if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
             if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
+            safeWriteLocalCache(buildSyncSnapshotPayload());
             refreshAllVisibleViewsFromCloud();
           } finally {
             isApplyingRemoteCloudSnapshot = false;
@@ -5758,6 +5822,21 @@
       } else if (isCurrentUserAwaitingGmailAssignment()) {
         openGmailOnboardingModal(true);
       }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          saveStateToStorage();
+        } else if (document.visibilityState === 'visible') {
+          const latestCached = safeReadLocalCache();
+          if (latestCached && Object.keys(latestCached).length > 0) {
+            applySyncSnapshotPayload(latestCached, false);
+          }
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        saveStateToStorage();
+      });
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
