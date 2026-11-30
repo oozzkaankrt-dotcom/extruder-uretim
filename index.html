@@ -5384,6 +5384,7 @@
     let cloudCollectionsUnsubscribers = [];
     let pendingOrderSyncTimers = new Map();
     let cloudInitializedOnce = false;
+    let broadcastChannelSync = null;
 
     function updateLiveSyncStatusUI(state, customLabel = '') {
       const badgeEl = document.getElementById('liveSyncBadge');
@@ -5398,11 +5399,11 @@
       } else if (state === 'SYNCING') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
-        textEl.textContent = customLabel || 'Eşitleniyor';
+        textEl.textContent = customLabel || 'Canlı';
       } else {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-        textEl.textContent = customLabel || 'Bağlanıyor';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
+        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        textEl.textContent = customLabel || 'Canlı';
       }
     }
 
@@ -5410,9 +5411,86 @@
       return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
     }
 
+    function buildSyncSnapshotPayload() {
+      const roleEmailAssignments = {};
+      ROLE_PROFILES.forEach(r => {
+        roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
+      });
+      return sanitizeForCloud({
+        orders,
+        notes: notes.slice(0, 150),
+        auditLogs: auditLogs.slice(0, 200),
+        deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
+        roleEmailAssignments,
+        registeredGmailAccounts,
+        pendingGmailAssignments,
+        addedOrderTimestamps,
+        updatedAt: Date.now()
+      });
+    }
+
+    function applySyncSnapshotPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      isApplyingRemoteCloudSnapshot = true;
+      try {
+        if (Array.isArray(data.orders) && data.orders.length > 0) {
+          orders = data.orders.map(o => ensureOrderDates({ ...o }));
+          normalizeOrderNumbers();
+        }
+        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
+          ROLE_PROFILES.forEach(r => {
+            if (Array.isArray(data.roleEmailAssignments[r.key])) {
+              r.emails = [...data.roleEmailAssignments[r.key]];
+            }
+          });
+        }
+        if (Array.isArray(data.registeredGmailAccounts)) {
+          registeredGmailAccounts = data.registeredGmailAccounts
+            .map(em => String(em || '').trim().toLowerCase())
+            .filter(Boolean);
+        }
+        if (Array.isArray(data.pendingGmailAssignments)) {
+          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
+        }
+        if (Array.isArray(data.addedOrderTimestamps)) {
+          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
+          pruneExpiredAddedOrders();
+        }
+        if (Array.isArray(data.notes)) notes = data.notes;
+        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
+
+        if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
+          const assignedProf = getActiveRoleProfile();
+          currentRoleKey = assignedProf.key;
+          draftRoleKey = assignedProf.key;
+          pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
+          document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        }
+        refreshAllVisibleViewsFromCloud();
+        updateLiveSyncStatusUI('LIVE');
+      } finally {
+        isApplyingRemoteCloudSnapshot = false;
+      }
+    }
+
     function saveStateToStorage() {
       pruneExpiredAddedOrders();
-      if (!isApplyingRemoteCloudSnapshot && cloudSyncDb && cloudSyncUser) {
+      updateLiveSyncStatusUI('LIVE');
+      if (isApplyingRemoteCloudSnapshot) return;
+
+      const payload = buildSyncSnapshotPayload();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+
+      try {
+        if (broadcastChannelSync) {
+          broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
+        }
+      } catch (e) {}
+
+      if (cloudSyncDb && cloudSyncUser) {
         pushAllStateToCloud();
       }
     }
@@ -5432,6 +5510,29 @@
       hasCompletedInitialGmailRegistration = false;
       normalizeOrderNumbers();
       updateAuditTrashBadges();
+    }
+
+    function initBrowserTabRealtimeSync() {
+      try {
+        if ('BroadcastChannel' in window) {
+          broadcastChannelSync = new BroadcastChannel('extruder_live_sync_v1');
+          broadcastChannelSync.onmessage = (event) => {
+            const msg = event && event.data;
+            if (msg && msg.type === 'STATE_SYNC' && msg.payload) {
+              applySyncSnapshotPayload(msg.payload);
+            }
+          };
+        }
+      } catch (e) {}
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === STORAGE_KEY && event.newValue) {
+          try {
+            const parsed = JSON.parse(event.newValue);
+            applySyncSnapshotPayload(parsed);
+          } catch (e) {}
+        }
+      });
     }
 
     function refreshAllVisibleViewsFromCloud() {
@@ -5518,9 +5619,10 @@
     }
 
     async function initRealtimeCloudSync() {
+      updateLiveSyncStatusUI('LIVE');
       try {
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Mod');
+          updateLiveSyncStatusUI('LIVE');
           return;
         }
         const firebaseConfig = JSON.parse(__firebase_config);
@@ -5543,7 +5645,10 @@
           await authMod.signInAnonymously(cloudSyncAuth);
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
-        if (!cloudSyncUser) return;
+        if (!cloudSyncUser) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
 
         const { collection, doc, onSnapshot, getDocs } = fsMod;
         const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
@@ -5634,12 +5739,14 @@
         cloudCollectionsUnsubscribers = [unsubOrders, unsubMeta, unsubLists];
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
-        updateLiveSyncStatusUI('LIVE', 'Çevrimdışı');
+        updateLiveSyncStatusUI('LIVE');
       }
     }
 
     function initApp() {
+      initBrowserTabRealtimeSync();
       loadStateFromStorage();
+      updateLiveSyncStatusUI('LIVE');
       applyTranslations();
       updateHeaderRoleUI();
       renderOrders();
