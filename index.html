@@ -2493,6 +2493,12 @@
                 onchange="updateCurrentAccountEmail(this.value)"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();updateCurrentAccountEmail(this.value);}"
                 class="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-800" />
+              ${currentAccountEmail ? `
+                <button type="button" onclick="logoutCurrentGmailAccount()"
+                  class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0 transition">
+                  Çıkış Yap
+                </button>
+              ` : ''}
             </div>
           </div>`;
 
@@ -2536,7 +2542,12 @@
 
     function updateCurrentAccountEmail(nextEmail) {
       const cleaned = String(nextEmail || '').trim().toLowerCase();
+      if (!cleaned) {
+        logoutCurrentGmailAccount();
+        return;
+      }
       currentAccountEmail = cleaned;
+      hasCompletedInitialGmailRegistration = true;
       if (cleaned && !registeredGmailAccounts.includes(cleaned)) {
         registeredGmailAccounts.push(cleaned);
       }
@@ -2570,6 +2581,26 @@
       } else {
         showToast(`Gmail atamaları yalnızca ${GMAIL_ADMIN_EMAIL} içindir`);
       }
+    }
+
+    function logoutCurrentGmailAccount() {
+      currentAccountEmail = '';
+      currentRoleKey = 'IZLEYICI';
+      draftRoleKey = 'IZLEYICI';
+      hasCompletedInitialGmailRegistration = false;
+      try {
+        if (window.localStorage) {
+          window.localStorage.removeItem(GMAIL_SESSION_STORAGE_KEY);
+        }
+      } catch (e) {}
+      const onboardingInput = document.getElementById('onboardingGmailInput');
+      if (onboardingInput) onboardingInput.value = '';
+      closeModal('accountModal');
+      updateHeaderRoleUI();
+      renderOrders();
+      saveStateToStorage();
+      openGmailOnboardingModal(false);
+      showToast('Gmail oturumundan çıkış yapıldı');
     }
 
     function addRoleEmail(roleKey) {
@@ -5376,10 +5407,21 @@
     }
 
     const STORAGE_KEY = 'extruder_app_state_v1';
+    const GMAIL_SESSION_STORAGE_KEY = 'extruder_gmail_session_v1';
+    // APK ve Web'in aynı bulut veritabanına bağlanması için sabit proje ayarları:
+    const FIXED_SHARED_APP_ID = 'extruder-production-v1';
+    const FALLBACK_FIREBASE_CONFIG = {
+      apiKey: "BURAYA_FIREBASE_API_KEY_YAZIN",
+      authDomain: "BURAYA_PROJE_ID.firebaseapp.com",
+      projectId: "BURAYA_PROJE_ID",
+      storageBucket: "BURAYA_PROJE_ID.appspot.com",
+      messagingSenderId: "BURAYA_SENDER_ID",
+      appId: "BURAYA_APP_ID"
+    };
     let cloudSyncDb = null;
     let cloudSyncAuth = null;
     let cloudSyncUser = null;
-    let cloudAppId = 'default-app-id';
+    let cloudAppId = FIXED_SHARED_APP_ID;
     let isApplyingRemoteCloudSnapshot = false;
     let cloudCollectionsUnsubscribers = [];
     let pendingOrderSyncTimers = new Map();
@@ -5388,16 +5430,28 @@
     let localSessionCache = {};
 
     function safeReadLocalCache() {
+      let merged = {};
       try {
         const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
-            localSessionCache = parsed;
-            return parsed;
+            merged = { ...parsed };
+          }
+        }
+        const rawSession = window.localStorage ? window.localStorage.getItem(GMAIL_SESSION_STORAGE_KEY) : null;
+        if (rawSession) {
+          const parsedSession = JSON.parse(rawSession);
+          if (parsedSession && typeof parsedSession.savedAccountEmail === 'string' && parsedSession.savedAccountEmail.trim()) {
+            merged.savedAccountEmail = parsedSession.savedAccountEmail.trim().toLowerCase();
+            merged.hasCompletedInitialGmailRegistration = true;
           }
         }
       } catch (e) {}
+      if (Object.keys(merged).length > 0) {
+        localSessionCache = { ...localSessionCache, ...merged };
+        return localSessionCache;
+      }
       return localSessionCache && typeof localSessionCache === 'object' ? localSessionCache : {};
     }
 
@@ -5407,6 +5461,13 @@
       try {
         if (window.localStorage) {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
+          const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
+          if (activeMail) {
+            window.localStorage.setItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
+              savedAccountEmail: activeMail,
+              hasCompletedInitialGmailRegistration: true
+            }));
+          }
         }
       } catch (e) {}
     }
@@ -5425,6 +5486,10 @@
         badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.textContent = customLabel || 'Kaydediliyor';
+      } else if (state === 'OFFLINE') {
+        badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
+        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+        textEl.textContent = customLabel || 'Yerel Mod';
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
@@ -5493,12 +5558,15 @@
           hasCompletedInitialGmailRegistration = true;
         }
 
-        if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
-          const assignedProf = getActiveRoleProfile();
-          currentRoleKey = assignedProf.key;
-          draftRoleKey = assignedProf.key;
-          pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
-          document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        if (currentAccountEmail) {
+          hasCompletedInitialGmailRegistration = true;
+          if (isGmailAssignedToAnyRole(currentAccountEmail)) {
+            const assignedProf = getActiveRoleProfile();
+            currentRoleKey = assignedProf.key;
+            draftRoleKey = assignedProf.key;
+            pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
+            document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+          }
         }
         refreshAllVisibleViewsFromCloud();
         updateLiveSyncStatusUI('LIVE');
@@ -5523,7 +5591,7 @@
       if (cloudSyncDb && cloudSyncUser) {
         pushAllStateToCloud();
       } else {
-        updateLiveSyncStatusUI('LIVE');
+        updateLiveSyncStatusUI('OFFLINE');
       }
     }
 
@@ -5544,6 +5612,10 @@
       const cached = safeReadLocalCache();
       if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
         applySyncSnapshotPayload(cached, true);
+      }
+
+      if (currentAccountEmail) {
+        hasCompletedInitialGmailRegistration = true;
       }
 
       normalizeOrderNumbers();
@@ -5662,12 +5734,23 @@
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
       try {
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateLiveSyncStatusUI('LIVE');
+        let firebaseConfig = null;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = JSON.parse(__firebase_config);
+        } else if (
+          FALLBACK_FIREBASE_CONFIG &&
+          FALLBACK_FIREBASE_CONFIG.apiKey &&
+          !FALLBACK_FIREBASE_CONFIG.apiKey.startsWith('BURAYA_')
+        ) {
+          firebaseConfig = FALLBACK_FIREBASE_CONFIG;
+        }
+
+        if (!firebaseConfig) {
+          updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
           return;
         }
-        const firebaseConfig = JSON.parse(__firebase_config);
-        cloudAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'default-app-id';
+
+        cloudAppId = (typeof __app_id !== 'undefined' && __app_id) ? __app_id : FIXED_SHARED_APP_ID;
 
         const [appMod, authMod, fsMod] = await Promise.all([
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
@@ -5687,7 +5770,7 @@
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
         if (!cloudSyncUser) {
-          updateLiveSyncStatusUI('LIVE');
+          updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
           return;
         }
 
@@ -5803,24 +5886,28 @@
         cloudCollectionsUnsubscribers = [unsubOrders, unsubMeta, unsubLists];
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
-        updateLiveSyncStatusUI('LIVE');
+        console.error('Firebase senkronizasyon hatası:', e);
+        updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
       }
     }
 
     function initApp() {
       initBrowserTabRealtimeSync();
       loadStateFromStorage();
-      updateLiveSyncStatusUI('LIVE');
+      updateLiveSyncStatusUI('CONNECTING');
       applyTranslations();
       updateHeaderRoleUI();
       renderOrders();
       renderCompletedOrders();
       switchTab('emirler');
       initRealtimeCloudSync();
-      if (!hasCompletedInitialGmailRegistration || !currentAccountEmail) {
+      const hasSavedGmailSession = Boolean(String(currentAccountEmail || '').trim());
+      if (!hasSavedGmailSession) {
         openGmailOnboardingModal(false);
       } else if (isCurrentUserAwaitingGmailAssignment()) {
         openGmailOnboardingModal(true);
+      } else {
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
       }
 
       document.addEventListener('visibilitychange', () => {
