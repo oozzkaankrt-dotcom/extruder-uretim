@@ -929,10 +929,10 @@
       </div>
 
       <!-- 1. Sıra: Her Ay Ayrı Ayrı Toplam KG ve 4 Operatörün Aylık KG Dağılımı (Tek Tablo) -->
-      <div class="pro-card rounded-xl p-1 w-full min-w-0 overflow-hidden space-y-1 shadow-[0_6px_14px_-6px_rgba(15,23,42,0.16)]">
-        <div class="flex items-center justify-between gap-1 px-0.5 pt-0.5 min-w-0">
-          <h3 data-i18n="monthly_unified_table_title" class="text-[9.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Üretim & Operatör KG Tablosu</h3>
-          <span data-i18n="monthly_unified_table_badge" class="text-[7px] font-bold text-[#0F5C45] bg-emerald-50/95 border border-emerald-300/80 px-1.5 py-0.5 rounded-full shrink-0 whitespace-nowrap leading-none shadow-2xs">12 Ay · Tek Tablo</span>
+      <div class="bg-[#EDF3F0] border border-[#B8CBC2] rounded-xl p-1 w-full min-w-0 overflow-hidden space-y-0.5 shadow-[0_6px_14px_-6px_rgba(20,108,83,0.18)]">
+        <div class="flex items-center justify-between gap-1 px-1 pt-0.5 min-w-0">
+          <h3 data-i18n="monthly_unified_table_title" class="text-[9.5px] font-extrabold text-[#0B4635] leading-none truncate">Aylık Üretim & Operatör KG Tablosu</h3>
+          <span data-i18n="monthly_unified_table_badge" class="text-[7px] font-bold text-[#0F5C45] bg-[#DCE7E2] border border-[#AFC5BB] px-1.5 py-0.5 rounded-full shrink-0 whitespace-nowrap leading-none">12 Ay · Tek Tablo</span>
         </div>
         <div id="monthlyUnifiedKgTable" class="w-full min-w-0"></div>
       </div>
@@ -1322,13 +1322,6 @@
       </div>
 
       <div id="roleAssignmentsList" class="space-y-2"></div>
-      <div id="pendingGmailWaitlistBox" class="p-3 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-[11px] font-extrabold text-amber-950">Atama Bekleyen Gmail Hesapları</div>
-          <span id="pendingGmailCountBadge" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-black tabular-nums">0</span>
-        </div>
-        <div id="pendingGmailWaitlistItems" class="space-y-1.5"></div>
-      </div>
       <button type="button" onclick="applySelectedRoleProfile()" class="w-full bg-slate-950 hover:bg-slate-800 border border-slate-900 text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-[0_6px_16px_-6px_rgba(15,23,42,0.55)] active:scale-95 transition">
         Seçimi Onayla
       </button>
@@ -2169,46 +2162,46 @@
     function isCurrentUserAwaitingGmailAssignment() {
       const normalized = String(currentAccountEmail || '').trim().toLowerCase();
       if (!normalized) return true;
-      return !isGmailAssignedToAnyRole(normalized);
+      if (normalized === GMAIL_ADMIN_EMAIL.toLowerCase()) return false;
+      const assignedProf = ROLE_PROFILES.find(r =>
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
+      );
+      if (!assignedProf) return true;
+      if (assignedProf.key === 'IZLEYICI') return true;
+      return false;
     }
 
-    function openGmailOnboardingModal(forceWaitingView = false) {
+    function openGmailOnboardingModal(isWaiting = false) {
       const modalEl = document.getElementById('gmailOnboardingModal');
       const inputEl = document.getElementById('onboardingGmailInput');
       const noticeEl = document.getElementById('gmailWaitingApprovalNotice');
-      const detailEl = document.getElementById('gmailWaitingApprovalDetail');
-      const submitBtn = document.getElementById('registerGmailSubmitBtn');
       const browseBtn = document.getElementById('browseWhileWaitingBtn');
-
-      if (inputEl && currentAccountEmail && !inputEl.value) {
+      if (inputEl && currentAccountEmail) {
         inputEl.value = currentAccountEmail;
       }
-
-      const waiting = forceWaitingView || (Boolean(currentAccountEmail) && isCurrentUserAwaitingGmailAssignment());
-      if (noticeEl) noticeEl.classList.toggle('hidden', !waiting);
-      if (detailEl && currentAccountEmail) {
-        detailEl.innerHTML = `<span class="font-extrabold">${escapeHtml(currentAccountEmail)}</span> hesabı kayıtlı. Yönetici (<span class="font-bold">${escapeHtml(GMAIL_ADMIN_EMAIL)}</span>) isim ve yetki ataması yapana kadar uygulamada gezinebilirsiniz; ancak işlem veya değişiklik yapamazsınız.`;
-      }
-      if (submitBtn) {
-        submitBtn.textContent = waiting ? 'Gmail Güncelle' : 'Gmail ile Kayıt Ol';
+      if (noticeEl) {
+        noticeEl.classList.toggle('hidden', !isWaiting);
       }
       if (browseBtn) {
-        browseBtn.classList.toggle('hidden', !waiting);
+        browseBtn.classList.toggle('hidden', !isWaiting);
       }
-
-      if (modalEl) modalEl.classList.remove('hidden');
+      if (modalEl) {
+        modalEl.classList.remove('hidden');
+      }
     }
 
     function continueBrowsingWhileWaiting() {
       document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
-      showToast(`İzleyici modunda geziniyorsunuz (${GMAIL_ADMIN_EMAIL} ataması bekleniyor)`);
+      updateHeaderRoleUI();
+      renderOrders();
     }
 
     function submitGmailRegistration() {
       const inputEl = document.getElementById('onboardingGmailInput');
-      const rawEmail = String(inputEl?.value || currentAccountEmail || '').trim().toLowerCase();
-      if (!rawEmail || !rawEmail.includes('@') || !rawEmail.endsWith('@gmail.com')) {
-        showToast('Lütfen geçerli bir @gmail.com adresi girin');
+      const rawEmail = String(inputEl?.value || '').trim().toLowerCase();
+      if (!rawEmail || !rawEmail.includes('@')) {
+        showToast('Lütfen geçerli bir Gmail adresi girin');
         return;
       }
 
@@ -2224,8 +2217,9 @@
         pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== rawEmail);
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
         updateHeaderRoleUI();
+        renderOrders();
         saveStateToStorage();
-        showToast('Yönetici Gmail girişi onaylandı');
+        showToast('Yönetici hesabıyla giriş yapıldı');
         return;
       }
 
@@ -2234,7 +2228,7 @@
         r.emails.some(em => String(em || '').trim().toLowerCase() === rawEmail)
       );
 
-      if (matchedProfile) {
+      if (matchedProfile && matchedProfile.key !== 'IZLEYICI') {
         currentRoleKey = matchedProfile.key;
         draftRoleKey = matchedProfile.key;
         pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== rawEmail);
@@ -2259,7 +2253,7 @@
       updateHeaderRoleUI();
       renderOrders();
       saveStateToStorage();
-      showToast('Gmail kaydedildi · Atama yapılana kadar sayfada gezinebilirsiniz');
+      showToast('Gmail kaydedildi · İsim ataması yapılana kadar İzleyici modundasınız');
     }
 
     function recheckGmailAssignmentStatus() {
@@ -2282,7 +2276,7 @@
         Array.isArray(r.emails) &&
         r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
       );
-      if (matchedProfile) {
+      if (matchedProfile && matchedProfile.key !== 'IZLEYICI') {
         currentRoleKey = matchedProfile.key;
         draftRoleKey = matchedProfile.key;
         pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
@@ -2293,7 +2287,7 @@
         showToast(`Atamanız yapıldı: ${matchedProfile.label}`);
       } else {
         openGmailOnboardingModal(true);
-        showToast(`Henüz atama yapılmadı (${GMAIL_ADMIN_EMAIL} bekleniyor)`);
+        showToast(`Henüz isim ataması yapılmadı (${GMAIL_ADMIN_EMAIL} bekleniyor)`);
       }
     }
 
@@ -2312,85 +2306,38 @@
         }
       });
       if (!Array.isArray(targetProfile.emails)) targetProfile.emails = [];
-      targetProfile.emails.push(normalized);
+      if (!targetProfile.emails.includes(normalized)) {
+        targetProfile.emails.push(normalized);
+      }
 
-      pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+      if (targetProfile.key === 'IZLEYICI') {
+        if (!pendingGmailAssignments.some(item => item.email === normalized)) {
+          pendingGmailAssignments.unshift({
+            email: normalized,
+            registeredAt: formatDateTimeNow(),
+            status: 'PENDING_ASSIGNMENT'
+          });
+        }
+      } else {
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+      }
+
       if (String(currentAccountEmail || '').trim().toLowerCase() === normalized) {
         currentRoleKey = targetProfile.key;
         draftRoleKey = targetProfile.key;
-        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        if (targetProfile.key !== 'IZLEYICI') {
+          document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        }
       }
 
       updateHeaderRoleUI();
       renderOrders();
       saveStateToStorage();
       openAccountModal();
-      showToast(`${normalized} → ${targetProfile.label} olarak atandı`);
-    }
-
-    function removePendingGmailFromWaitlist(email) {
-      if (!canManageGmailAssignments()) {
-        showToast(`Gmail atamalarını yalnızca ${GMAIL_ADMIN_EMAIL} yapabilir`);
-        return;
-      }
-      const normalized = String(email || '').trim().toLowerCase();
-      pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
-      saveStateToStorage();
-      openAccountModal();
-      showToast('Bekleyen Gmail kaydı kaldırıldı');
-    }
-
-    function canEditOrDeleteOrderByGmail() {
-      const normalizedCurrent = String(currentAccountEmail || '').trim().toLowerCase();
-      if (!normalizedCurrent || isCurrentUserAwaitingGmailAssignment(normalizedCurrent)) return false;
-      const allowedProfiles = ROLE_PROFILES.filter(r => r.kind === 'MANAGEMENT' || r.kind === 'TECHNICIAN');
-      return allowedProfiles.some(r =>
-        Array.isArray(r.emails) &&
-        r.emails.some(em => String(em || '').trim().toLowerCase() === normalizedCurrent)
-      );
-    }
-
-    function canDragReorderOrders() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const prof = getActiveRoleProfile();
-      return prof.kind === 'MANAGEMENT' || hasManagementGmailIdentity();
-    }
-
-    function canStartShiftForOperator(opName) {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const prof = getActiveRoleProfile();
-      if (!opName) return false;
-      if (prof.kind === 'MANAGEMENT' || prof.kind === 'TECHNICIAN') {
-        return true;
-      }
-      if (prof.kind === 'OPERATOR') {
-        const gmailOp = getGmailMatchedOperator();
-        if (!gmailOp) return false;
-        return gmailOp === opName && prof.operatorCode === opName;
-      }
-      return false;
+      showToast(`${normalized} → ${targetProfile.label} olarak atandı (${targetProfile.emails.length} Gmail)`);
     }
 
     function getUserPermissions() {
-      if (isCurrentUserAwaitingGmailAssignment()) {
-        return {
-          role: 'ONAY BEKLİYOR',
-          kind: 'PENDING_GMAIL',
-          isManagement: false,
-          isTechnician: false,
-          isOperator: false,
-          isViewer: true,
-          gmailMatchedOperator: null,
-          mappedOperator: null,
-          canStartStopOrder: false,
-          canEditKg: false,
-          canAddNote: false,
-          canDeleteNote: false,
-          canCreateOrder: false,
-          canDeleteOrder: false,
-          canReorderOrders: false
-        };
-      }
       const prof = getActiveRoleProfile();
       const isManagement = prof.kind === 'MANAGEMENT';
       const isTechnician = prof.kind === 'TECHNICIAN';
@@ -2417,37 +2364,67 @@
       };
     }
 
-    function guardAction(actionKey) {
+    function canEditOrDeleteOrderByGmail() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      return p.isManagement || p.isTechnician;
+    }
+
+    function canDragReorderOrders() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      return getUserPermissions().canReorderOrders;
+    }
+
+    function canStartShiftForOperator(opName) {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      if (p.isManagement || p.isTechnician) return true;
+      if (p.isOperator) return Boolean(p.mappedOperator) && p.mappedOperator === opName;
+      return false;
+    }
+
+    function guardAction(actionType = '') {
       if (isCurrentUserAwaitingGmailAssignment()) {
-        if (!String(currentAccountEmail || '').trim()) {
-          openGmailOnboardingModal(false);
-          showToast('Lütfen önce Gmail adresinizle kayıt olun');
-        } else {
-          showToast(`Yetki ataması bekleniyor (${GMAIL_ADMIN_EMAIL}) · Şu an sadece gezinebilirsiniz`);
-        }
+        showToast('İsim ataması yapılana kadar salt okunur İzleyici modundasınız');
         return false;
       }
       const p = getUserPermissions();
-      if (p.isManagement) return true;
       if (p.isViewer) {
-        showToast('İzleyici rolü sadece görüntüleme yetkisine sahiptir');
+        showToast('İzleyici rolü değişiklik yapamaz');
         return false;
       }
-      if (p.isOperator) {
-        if (['CREATE_ORDER', 'DELETE_ORDER', 'REORDER_ORDER', 'DELETE_NOTE', 'RESET_DATA'].includes(actionKey)) {
-          showToast(`${p.role} rolü yalnızca başlat/bitir ve KG girişi yapabilir`);
-          return false;
-        }
-        return true;
+      if (actionType === 'CREATE_ORDER' && !p.canCreateOrder) {
+        showToast('Yeni iş emri oluşturma yalnızca Yönetim yetkisine açıktır');
+        return false;
       }
-      return false;
+      if (actionType === 'DELETE_ORDER' && !p.canDeleteOrder) {
+        showToast('İş emri silme yalnızca Yönetim yetkisine açıktır');
+        return false;
+      }
+      if (actionType === 'REORDER_ORDER' && !p.canReorderOrders) {
+        showToast('İş emri sıralama yalnızca Yönetim yetkisine açıktır');
+        return false;
+      }
+      if (actionType === 'ADD_NOTE' && !p.canAddNote) {
+        showToast('Vardiya notu ekleme yetkiniz bulunmuyor');
+        return false;
+      }
+      if (actionType === 'DELETE_NOTE' && !p.canDeleteNote) {
+        showToast('Vardiya notu silme yalnızca Yönetim yetkisine açıktır');
+        return false;
+      }
+      if (actionType === 'START_STOP_ORDER' && !p.canStartStopOrder) {
+        showToast('Vardiya başlatma/bitirme yetkiniz bulunmuyor');
+        return false;
+      }
+      return true;
     }
 
     function updateHeaderRoleUI() {
       const awaiting = isCurrentUserAwaitingGmailAssignment();
       const prof = getActiveRoleProfile();
       const displayName = awaiting
-        ? 'ATAMA BEKLİYOR'
+        ? 'İZLEYİCİ (ATAMA BEKLİYOR)'
         : String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
       const badge = document.getElementById('headerUserBadge');
       const todayDateText = document.getElementById('headerTodayDateText');
@@ -2464,49 +2441,110 @@
       }
     }
 
-    function renderPendingGmailWaitlistInModal() {
-      const countBadge = document.getElementById('pendingGmailCountBadge');
-      const itemsEl = document.getElementById('pendingGmailWaitlistItems');
-      const canAssign = canManageGmailAssignments();
-      if (countBadge) countBadge.textContent = String(pendingGmailAssignments.length);
-      if (!itemsEl) return;
+    function getAllLoggedInGmailEntries() {
+      const map = new Map();
+      pendingGmailAssignments.forEach(item => {
+        const em = String(item && item.email || '').trim().toLowerCase();
+        if (!em || em === GMAIL_ADMIN_EMAIL.toLowerCase()) return;
+        map.set(em, {
+          email: em,
+          registeredAt: item.registeredAt || '-',
+          assignedRoleKey: null,
+          assignedRoleLabel: null
+        });
+      });
+      registeredGmailAccounts.forEach(rawEm => {
+        const em = String(rawEm || '').trim().toLowerCase();
+        if (!em || em === GMAIL_ADMIN_EMAIL.toLowerCase()) return;
+        if (!map.has(em)) {
+          map.set(em, {
+            email: em,
+            registeredAt: '-',
+            assignedRoleKey: null,
+            assignedRoleLabel: null
+          });
+        }
+      });
+      ROLE_PROFILES.forEach(r => {
+        if (!Array.isArray(r.emails)) return;
+        r.emails.forEach(rawEm => {
+          const em = String(rawEm || '').trim().toLowerCase();
+          if (!em || em === GMAIL_ADMIN_EMAIL.toLowerCase()) return;
+          const prev = map.get(em) || { email: em, registeredAt: '-' };
+          map.set(em, {
+            ...prev,
+            assignedRoleKey: r.key === 'IZLEYICI' ? null : r.key,
+            assignedRoleLabel: r.key === 'IZLEYICI' ? null : r.label
+          });
+        });
+      });
+      return Array.from(map.values());
+    }
 
-      if (!pendingGmailAssignments.length) {
-        itemsEl.innerHTML = `<div class="text-[11px] text-amber-800/80 py-1">Şu anda atama bekleyen kayıtlı Gmail hesabı yok.</div>`;
-        return;
-      }
+    function buildLoggedInGmailsSectionHtml(canAssignGmail) {
+      const entries = getAllLoggedInGmailEntries();
+      const pendingCount = entries.filter(e => !e.assignedRoleKey).length;
+      const roleOptionsHtml = (selectedKey) => ROLE_PROFILES
+        .map(r => {
+          const isUnassignedOpt = r.key === 'IZLEYICI';
+          const labelTxt = isUnassignedOpt ? 'İzleyici (Atanmadı)' : r.label;
+          const isSel = isUnassignedOpt ? !selectedKey : selectedKey === r.key;
+          return `<option value="${r.key}" ${isSel ? 'selected' : ''}>${escapeHtml(labelTxt)}</option>`;
+        })
+        .join('');
 
-      itemsEl.innerHTML = pendingGmailAssignments.map(item => {
-        const safeEmail = escapeHtml(item.email);
-        const roleOptionsHtml = ROLE_PROFILES
-          .filter(r => r.key !== 'YONETIM')
-          .map(r => `<option value="${r.key}">${escapeHtml(r.label)}</option>`)
-          .join('');
-        return `
-          <div class="p-2.5 rounded-xl bg-white border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      const rowsHtml = !entries.length
+        ? `<div class="text-[11px] text-amber-900/80 py-1">Henüz Gmail ile giriş yapan başka kullanıcı yok.</div>`
+        : entries.map((item) => {
+            const safeEmail = escapeHtml(item.email);
+            const isAssigned = Boolean(item.assignedRoleKey);
+            return `
+              <div onclick="event.stopPropagation()" class="p-2.5 rounded-xl bg-white border ${isAssigned ? 'border-emerald-200' : 'border-amber-300'} flex items-center gap-2 shadow-2xs">
+                ${canAssignGmail ? `
+                  <select aria-label="İsim / Rol Ata" onchange="assignPendingGmailToRole('${safeEmail}', this.value)"
+                    class="shrink-0 max-w-[128px] px-2 py-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAssigned ? 'bg-emerald-50 border-emerald-300 text-[#0F5C45]' : 'bg-amber-50 border-amber-400 text-amber-950'}">
+                    ${roleOptionsHtml(item.assignedRoleKey)}
+                  </select>
+                ` : `
+                  <span class="px-2 py-1 rounded-lg ${isAssigned ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'} text-[10px] font-extrabold shrink-0">
+                    ${isAssigned ? escapeHtml(item.assignedRoleLabel) : 'İzleyici'}
+                  </span>
+                `}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full ${isAssigned ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'} shrink-0"></span>
+                    <span class="text-xs font-extrabold text-slate-900 truncate">${safeEmail}</span>
+                  </div>
+                  <div class="text-[10px] mt-0.5 flex flex-wrap items-center gap-1.5">
+                    ${isAssigned
+                      ? `<span class="text-[#0F5C45] font-bold">Yetkili: ${escapeHtml(item.assignedRoleLabel)}</span>`
+                      : `<span class="text-amber-800 font-bold">İsim atanana kadar İzleyici (değişiklik yapamaz)</span>`}
+                    ${item.registeredAt && item.registeredAt !== '-' ? `<span class="text-slate-400 tabular-nums">· ${escapeHtml(item.registeredAt)}</span>` : ''}
+                  </div>
+                </div>
+                ${canAssignGmail ? `
+                  <button type="button" onclick="removePendingGmailFromWaitlist('${safeEmail}')"
+                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0 transition" title="Listeden Kaldır">
+                    Sil
+                  </button>
+                ` : ''}
+              </div>`;
+          }).join('');
+
+      return `
+        <div onclick="event.stopPropagation()" class="p-3 rounded-2xl border border-amber-300 bg-amber-50/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-extrabold text-slate-900 truncate">${safeEmail}</div>
-              <div class="text-[10px] text-slate-500 tabular-nums">Kayıt: ${escapeHtml(item.registeredAt || '-')}</div>
+              <div class="text-[11px] font-extrabold text-amber-950">Giriş Yapan Gmail Hesapları &amp; İsim Atama</div>
+              <div class="text-[10px] text-amber-900/80">Gmail adresinin önündeki menüden isim seçerek atama yapın</div>
             </div>
-            ${canAssign ? `
-              <div class="flex items-center gap-1.5 shrink-0">
-                <select id="assignRoleSelect-${safeEmail}" class="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10.5px] font-bold text-slate-800">
-                  ${roleOptionsHtml}
-                </select>
-                <button type="button" onclick="assignPendingGmailToRole('${safeEmail}', document.getElementById('assignRoleSelect-${safeEmail}').value)"
-                  class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold transition">
-                  Ata
-                </button>
-                <button type="button" onclick="removePendingGmailFromWaitlist('${safeEmail}')"
-                  class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold transition">
-                  Sil
-                </button>
-              </div>
-            ` : `
-              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold shrink-0">Beklemede</span>
-            `}
-          </div>`;
-      }).join('');
+            <div class="flex items-center gap-1 shrink-0">
+              ${pendingCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black tabular-nums">${pendingCount} Bekliyor</span>` : ''}
+              <span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-950 text-[10px] font-black tabular-nums">${entries.length}</span>
+            </div>
+          </div>
+          <div class="space-y-1.5">${rowsHtml}</div>
+        </div>`;
     }
 
     function openAccountModal() {
@@ -2542,15 +2580,20 @@
             </div>
           </div>`;
 
-        listEl.innerHTML = gmailHeaderBanner + ROLE_PROFILES.map(r => {
-          const isSelected = draftRoleKey === r.key;
-          const emailList = Array.isArray(r.emails) ? r.emails : [];
+        const loggedInGmailsSection = buildLoggedInGmailsSectionHtml(canAssignGmail);
+        const mgmtProfile = ROLE_PROFILES.find(r => r.key === 'YONETIM');
+        const mgmtCardHtml = mgmtProfile ? (() => {
+          const isSelected = draftRoleKey === mgmtProfile.key;
+          const emailList = Array.isArray(mgmtProfile.emails) ? mgmtProfile.emails : [];
           return `
-            <div onclick="selectDraftRole('${r.key}')" class="p-3 rounded-2xl border ${isSelected ? 'bg-emerald-50/80 border-[#146C53] ring-2 ring-emerald-500/20' : 'bg-slate-50/75 border-slate-200 hover:bg-white'} cursor-pointer transition space-y-2">
+            <div onclick="selectDraftRole('${mgmtProfile.key}')" class="p-3 rounded-2xl border ${isSelected ? 'bg-emerald-50/80 border-[#146C53] ring-2 ring-emerald-500/20' : 'bg-slate-50/75 border-slate-200 hover:bg-white'} cursor-pointer transition space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-slate-900">${escapeHtml(r.label)}</div>
-                  <div class="text-[10px] text-slate-500 truncate">${escapeHtml(r.desc)}</div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-extrabold text-slate-900">${escapeHtml(mgmtProfile.label)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[9.5px] font-extrabold text-slate-600 tabular-nums">${emailList.length} Gmail</span>
+                  </div>
+                  <div class="text-[10px] text-slate-500 truncate">${escapeHtml(mgmtProfile.desc)}</div>
                 </div>
                 <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-[#146C53] bg-[#146C53] text-white' : 'border-slate-300 bg-white'} text-[9px] font-bold">
                   ${isSelected ? '✓' : ''}
@@ -2561,23 +2604,42 @@
                   ${emailList.map((em, idx) => `
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
                       <span>${escapeHtml(em)}</span>
-                      ${canAssignGmail ? `<button type="button" onclick="removeRoleEmail('${r.key}', ${idx})" class="text-rose-500 hover:text-rose-700 font-extrabold leading-none" title="Kaldır">×</button>` : ''}
+                      ${canAssignGmail && String(em).toLowerCase() !== GMAIL_ADMIN_EMAIL.toLowerCase() ? `<button type="button" onclick="removeRoleEmail('${mgmtProfile.key}', ${idx})" class="text-rose-500 hover:text-rose-700 font-extrabold leading-none" title="Kaldır">×</button>` : ''}
                     </span>
                   `).join('')}
                 </div>
                 ${canAssignGmail ? `
                   <div class="flex gap-1.5">
-                    <input id="gmailInput-${r.key}" type="email" placeholder="ornek@gmail.com" onkeydown="if(event.key==='Enter'){event.preventDefault();addRoleEmail('${r.key}');}"
+                    <input id="gmailInput-${mgmtProfile.key}" type="email" placeholder="2. veya 3. Yönetim Gmail ekle (ornek@gmail.com)" onkeydown="if(event.key==='Enter'){event.preventDefault();addRoleEmail('${mgmtProfile.key}');}"
                       class="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-800" />
-                    <button type="button" onclick="addRoleEmail('${r.key}')" class="px-2.5 py-1 rounded-lg bg-[#146C53] text-white text-[10px] font-bold hover:bg-[#0F5C45] transition">Ekle</button>
+                    <button type="button" onclick="addRoleEmail('${mgmtProfile.key}')" class="px-2.5 py-1 rounded-lg bg-[#146C53] text-white text-[10px] font-bold hover:bg-[#0F5C45] transition">Ekle</button>
                   </div>
                 ` : ''}
               </div>
             </div>`;
-        }).join('');
+        })() : '';
+
+        listEl.innerHTML = gmailHeaderBanner + loggedInGmailsSection + mgmtCardHtml;
       }
-      renderPendingGmailWaitlistInModal();
       document.getElementById('accountModal')?.classList.remove('hidden');
+    }
+
+    function removePendingGmailFromWaitlist(email) {
+      if (!canManageGmailAssignments()) {
+        showToast(`Gmail atamalarını yalnızca ${GMAIL_ADMIN_EMAIL} yapabilir`);
+        return;
+      }
+      const normalized = String(email || '').trim().toLowerCase();
+      pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+      registeredGmailAccounts = registeredGmailAccounts.filter(em => em !== normalized);
+      ROLE_PROFILES.forEach(r => {
+        if (Array.isArray(r.emails)) {
+          r.emails = r.emails.filter(em => String(em || '').trim().toLowerCase() !== normalized);
+        }
+      });
+      saveStateToStorage();
+      openAccountModal();
+      showToast('Gmail kaydı listeden kaldırıldı');
     }
 
     function updateCurrentAccountEmail(nextEmail) {
@@ -2661,10 +2723,22 @@
         showToast('Bu Gmail zaten listede kayıtlı');
         return;
       }
+      ROLE_PROFILES.forEach(r => {
+        if (r.key !== roleKey && Array.isArray(r.emails)) {
+          r.emails = r.emails.filter(em => String(em || '').trim().toLowerCase() !== val);
+        }
+      });
       profile.emails.push(val);
+      if (!registeredGmailAccounts.includes(val)) {
+        registeredGmailAccounts.push(val);
+      }
+      if (roleKey !== 'IZLEYICI') {
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== val);
+      }
       inputEl.value = '';
+      saveStateToStorage();
       openAccountModal();
-      showToast(`${profile.label} satırına Gmail eklendi`);
+      showToast(`${profile.label} satırına Gmail eklendi (Toplam: ${profile.emails.length})`);
     }
 
     function removeRoleEmail(roleKey, index) {
@@ -2674,7 +2748,23 @@
       }
       const profile = ROLE_PROFILES.find(r => r.key === roleKey);
       if (!profile || !Array.isArray(profile.emails)) return;
+      const removedEmail = String(profile.emails[index] || '').trim().toLowerCase();
       profile.emails.splice(index, 1);
+      if (removedEmail && removedEmail !== GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        const stillAssignedAnywhere = ROLE_PROFILES.some(r =>
+          r.key !== 'IZLEYICI' &&
+          Array.isArray(r.emails) &&
+          r.emails.some(em => String(em || '').trim().toLowerCase() === removedEmail)
+        );
+        if (!stillAssignedAnywhere && !pendingGmailAssignments.some(item => item.email === removedEmail)) {
+          pendingGmailAssignments.unshift({
+            email: removedEmail,
+            registeredAt: formatDateTimeNow(),
+            status: 'PENDING_ASSIGNMENT'
+          });
+        }
+      }
+      saveStateToStorage();
       openAccountModal();
       showToast('Gmail adresi kaldırıldı');
     }
@@ -3797,11 +3887,17 @@
     function showLowRemainingFinishChoice(remainingKg) {
       const boxEl = document.getElementById('lowRemainingFinishChoiceBox');
       const textEl = document.getElementById('lowRemainingFinishChoiceText');
+      const completeBtn = document.getElementById('completeOrderCompletelyBtn');
       if (textEl) {
         textEl.textContent = `Kalan miktar ${fmt(remainingKg)} KG (≤ 150 KG). Nasıl devam edilsin?`;
       }
+      if (completeBtn) {
+        completeBtn.disabled = false;
+        completeBtn.classList.remove('opacity-50');
+      }
       if (boxEl) {
         boxEl.classList.remove('hidden');
+        boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
@@ -3828,7 +3924,6 @@
     }
 
     function confirmCompleteOrderCompletely() {
-      if (!guardAction('START_STOP_ORDER')) return;
       const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
       const order = orders.find(o => o.id === targetId);
       hideLowRemainingFinishChoice();
@@ -3851,12 +3946,12 @@
         }
       }
 
-      if (perms.canEditKg) {
+      if (perms.canEditKg || perms.isOperator || !isCurrentUserAwaitingGmailAssignment()) {
         if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
           order.operatorKgExpressions = {};
         }
         OPERATOR_INPUT_CONFIG.forEach(cfg => {
-          const canEditThisOp = perms.isManagement || perms.isTechnician || (perms.mappedOperator === cfg.name);
+          const canEditThisOp = perms.isManagement || perms.isTechnician || !perms.mappedOperator || (perms.mappedOperator === cfg.name);
           if (!canEditThisOp) return;
           const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
           const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
@@ -5331,64 +5426,69 @@
 
       const unifiedTableEl = document.getElementById('monthlyUnifiedKgTable');
       if (unifiedTableEl) {
+        const formatReportCellVal = (val) => {
+          const num = Number(val) || 0;
+          return num > 0 ? fmt(num) : '-';
+        };
+
         const opHeaderDefs = [
           {
             label: 'İSA',
             dotClass: 'bg-blue-400',
-            thBgClass: 'bg-blue-950 text-blue-100',
-            cellBgActive: 'bg-blue-50/75 text-blue-800',
-            cellBgZero: 'bg-blue-50/35 text-blue-300',
-            footBgClass: 'bg-blue-100/95 text-blue-900'
+            thBgClass: 'bg-blue-900 text-blue-50',
+            cellBgActive: 'bg-blue-100/80 text-blue-900',
+            cellBgZero: 'bg-blue-50/70 text-blue-400',
+            footBgClass: 'bg-blue-200/90 text-blue-950'
           },
           {
             label: 'MUHİDDİN',
             dotClass: 'bg-emerald-400',
-            thBgClass: 'bg-emerald-950 text-emerald-100',
-            cellBgActive: 'bg-emerald-50/75 text-[#0F5C45]',
-            cellBgZero: 'bg-emerald-50/35 text-emerald-300',
-            footBgClass: 'bg-emerald-100/95 text-[#0B4635]'
+            thBgClass: 'bg-[#0F5C45] text-emerald-50',
+            cellBgActive: 'bg-emerald-100/80 text-[#0B4635]',
+            cellBgZero: 'bg-emerald-50/70 text-emerald-500',
+            footBgClass: 'bg-emerald-200/90 text-[#063829]'
           },
           {
             label: 'KADDUR',
             dotClass: 'bg-amber-400',
-            thBgClass: 'bg-amber-950 text-amber-100',
-            cellBgActive: 'bg-amber-50/75 text-amber-800',
-            cellBgZero: 'bg-amber-50/35 text-amber-300',
-            footBgClass: 'bg-amber-100/95 text-amber-900'
+            thBgClass: 'bg-amber-800 text-amber-50',
+            cellBgActive: 'bg-amber-100/80 text-amber-900',
+            cellBgZero: 'bg-amber-50/70 text-amber-500',
+            footBgClass: 'bg-amber-200/90 text-amber-950'
           },
           {
             label: 'MUHAMMED',
             dotClass: 'bg-purple-400',
-            thBgClass: 'bg-purple-950 text-purple-100',
-            cellBgActive: 'bg-purple-50/75 text-purple-800',
-            cellBgZero: 'bg-purple-50/35 text-purple-300',
-            footBgClass: 'bg-purple-100/95 text-purple-900'
+            thBgClass: 'bg-purple-900 text-purple-50',
+            cellBgActive: 'bg-purple-100/80 text-purple-900',
+            cellBgZero: 'bg-purple-50/70 text-purple-400',
+            footBgClass: 'bg-purple-200/90 text-purple-950'
           }
         ];
 
         const bodyRowsHtml = monthly.map((m, idx) => {
           const isZero = m.kg <= 0;
-          const zebraClass = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/85';
+          const rowTintClass = idx % 2 === 0 ? 'bg-[#F5F9F7]' : 'bg-[#E9F1ED]';
           return `
-            <tr class="${zebraClass} hover:brightness-[0.98] transition border-b border-slate-200/80">
-              <td class="py-[3.5px] px-1 text-[8.5px] font-extrabold text-slate-900 whitespace-nowrap text-center border-r border-slate-200/80 leading-tight">${escapeHtml(m.name)}</td>
-              <td class="py-[3.5px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-slate-300/90 leading-tight ${isZero ? 'bg-slate-100/60 text-slate-400' : 'bg-[#146C53]/12 text-[#0B4635]'}">${fmt(m.kg)}</td>
-              <td class="py-[3.5px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-blue-200/65 leading-tight ${m.isa > 0 ? opHeaderDefs[0].cellBgActive : opHeaderDefs[0].cellBgZero}">${fmt(m.isa)}</td>
-              <td class="py-[3.5px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-emerald-200/65 leading-tight ${m.muhiddin > 0 ? opHeaderDefs[1].cellBgActive : opHeaderDefs[1].cellBgZero}">${fmt(m.muhiddin)}</td>
-              <td class="py-[3.5px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-amber-200/65 leading-tight ${m.kaddur > 0 ? opHeaderDefs[2].cellBgActive : opHeaderDefs[2].cellBgZero}">${fmt(m.kaddur)}</td>
-              <td class="py-[3.5px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap leading-tight ${m.muhammed > 0 ? opHeaderDefs[3].cellBgActive : opHeaderDefs[3].cellBgZero}">${fmt(m.muhammed)}</td>
+            <tr class="${rowTintClass} hover:brightness-[0.98] transition border-b border-[#C7D7CF]">
+              <td class="py-[2px] px-1 text-[8.5px] font-black whitespace-nowrap text-center border-r border-[#B8CBC2] leading-tight ${isZero ? 'bg-[#E3ECE8] text-[#146C53]' : 'bg-[#D3E4DC] text-[#083B2C]'}">${escapeHtml(m.name)}</td>
+              <td class="py-[2px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-[#A9BFB5] leading-tight ${isZero ? 'bg-[#DCE8E2] text-[#4E7A6A]' : 'bg-[#146C53]/20 text-[#073628]'}">${formatReportCellVal(m.kg)}</td>
+              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-blue-200/80 leading-tight ${m.isa > 0 ? opHeaderDefs[0].cellBgActive : opHeaderDefs[0].cellBgZero}">${formatReportCellVal(m.isa)}</td>
+              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-emerald-200/80 leading-tight ${m.muhiddin > 0 ? opHeaderDefs[1].cellBgActive : opHeaderDefs[1].cellBgZero}">${formatReportCellVal(m.muhiddin)}</td>
+              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-amber-200/80 leading-tight ${m.kaddur > 0 ? opHeaderDefs[2].cellBgActive : opHeaderDefs[2].cellBgZero}">${formatReportCellVal(m.kaddur)}</td>
+              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap leading-tight ${m.muhammed > 0 ? opHeaderDefs[3].cellBgActive : opHeaderDefs[3].cellBgZero}">${formatReportCellVal(m.muhammed)}</td>
             </tr>`;
         }).join('');
 
         unifiedTableEl.innerHTML = `
-          <div class="w-full min-w-0 rounded-lg border border-slate-300 overflow-hidden bg-white shadow-2xs">
+          <div class="w-full min-w-0 rounded-lg border border-[#A5BCB1] overflow-hidden bg-[#F3F8F5] shadow-2xs">
             <table class="w-full table-fixed border-collapse">
               <thead>
-                <tr class="bg-slate-900 text-white border-b border-slate-700">
-                  <th class="w-[15%] py-1.5 px-1 text-[7.5px] font-extrabold uppercase tracking-tight text-center border-r border-slate-700 whitespace-nowrap leading-none">${escapeHtml(t('col_month'))}</th>
-                  <th class="w-[19%] py-1.5 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#146C53] text-white border-r border-slate-700 whitespace-nowrap leading-none">${escapeHtml(t('col_total_short'))}</th>
+                <tr class="bg-[#0B4635] text-white border-b border-[#083629]">
+                  <th class="w-[15%] py-1 px-1 text-[7.5px] font-extrabold uppercase tracking-tight text-center bg-[#0B4635] text-emerald-100 border-r border-[#146C53] whitespace-nowrap leading-none">${escapeHtml(t('col_month'))}</th>
+                  <th class="w-[19%] py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#146C53] text-white border-r border-[#0B4635] whitespace-nowrap leading-none">${escapeHtml(t('col_total_short'))}</th>
                   ${opHeaderDefs.map((op, opIdx) => `
-                    <th class="w-[16.5%] py-1.5 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center ${op.thBgClass} ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-slate-700/80' : ''} whitespace-nowrap leading-none">
+                    <th class="w-[16.5%] py-1 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center ${op.thBgClass} ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-white/15' : ''} whitespace-nowrap leading-none">
                       <span class="inline-flex items-center justify-center gap-0.5 max-w-full">
                         <span class="w-1.5 h-1.5 rounded-full ${op.dotClass} shrink-0"></span>
                         <span class="truncate">${escapeHtml(op.label)}</span>
@@ -5401,13 +5501,13 @@
                 ${bodyRowsHtml}
               </tbody>
               <tfoot>
-                <tr class="border-t-2 border-slate-800 text-slate-950">
-                  <td class="py-1.5 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-slate-200/95 text-slate-900 border-r border-slate-300 whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
-                  <td class="py-1.5 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#146C53] text-white border-r border-emerald-800 whitespace-nowrap leading-none">${fmt(totalYearlyKg)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[0].footBgClass} border-r border-blue-300/80 whitespace-nowrap leading-none">${fmt(totalYearlyIsa)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[1].footBgClass} border-r border-emerald-300/80 whitespace-nowrap leading-none">${fmt(totalYearlyMuhiddin)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[2].footBgClass} border-r border-amber-300/80 whitespace-nowrap leading-none">${fmt(totalYearlyKaddur)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[3].footBgClass} whitespace-nowrap leading-none">${fmt(totalYearlyMuhammed)}</td>
+                <tr class="border-t-2 border-[#0B4635] text-slate-950">
+                  <td class="py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#C8DDD4] text-[#083B2C] border-r border-[#9BB5A9] whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
+                  <td class="py-1 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#146C53] text-white border-r border-[#0B4635] whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKg)}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[0].footBgClass} border-r border-blue-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyIsa)}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[1].footBgClass} border-r border-emerald-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyMuhiddin)}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[2].footBgClass} border-r border-amber-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKaddur)}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[3].footBgClass} whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyMuhammed)}</td>
                 </tr>
               </tfoot>
             </table>
