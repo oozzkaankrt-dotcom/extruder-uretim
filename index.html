@@ -1301,9 +1301,54 @@
       </div>
 
       <div id="roleAssignmentsList" class="space-y-2"></div>
+      <div id="pendingGmailWaitlistBox" class="p-3 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-extrabold text-amber-950">Atama Bekleyen Gmail Hesapları</div>
+          <span id="pendingGmailCountBadge" class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-black tabular-nums">0</span>
+        </div>
+        <div id="pendingGmailWaitlistItems" class="space-y-1.5"></div>
+      </div>
       <button type="button" onclick="applySelectedRoleProfile()" class="w-full bg-slate-950 hover:bg-slate-800 border border-slate-900 text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-[0_6px_16px_-6px_rgba(15,23,42,0.55)] active:scale-95 transition">
         Seçimi Onayla
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL 5: İLK GİRİŞ GMAIL KAYIT & ATAMA BEKLEME EKRANI -->
+  <div id="gmailOnboardingModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-[#146C53] text-white flex items-center justify-center font-extrabold text-base shadow-xs shrink-0">@</div>
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold text-slate-900">Gmail ile Kayıt &amp; Erişim</h3>
+          <p class="text-[11px] text-slate-500">Devam etmek için Gmail adresinizi kaydedin</p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label for="onboardingGmailInput" class="block text-[11px] font-extrabold text-slate-700">Gmail Adresiniz</label>
+        <input id="onboardingGmailInput" type="email" autocomplete="email" placeholder="ornek@gmail.com"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();submitGmailRegistration();}"
+          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:border-[#146C53] rounded-xl text-xs font-bold text-slate-900" />
+      </div>
+
+      <div id="gmailWaitingApprovalNotice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 space-y-1">
+        <div class="text-xs font-extrabold text-amber-950">İsim / Rol Ataması Bekleniyor</div>
+        <p id="gmailWaitingApprovalDetail" class="text-[11px] text-amber-900 leading-relaxed">
+          Kaydınız alındı. Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) Gmail hesabınıza isim ve yetki ataması yapana kadar uygulamada değişiklik yapılamaz.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button id="registerGmailSubmitBtn" type="button" onclick="submitGmailRegistration()"
+          class="flex-1 bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-md active:scale-95 transition">
+          Gmail ile Kayıt Ol
+        </button>
+        <button id="recheckGmailAssignmentBtn" type="button" onclick="recheckGmailAssignmentStatus()"
+          class="hidden px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs active:scale-95 transition">
+          Atamayı Kontrol Et
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1572,8 +1617,10 @@
     const OPERATORS = ['İSA', 'MUHİDDİN', 'KADDUR', 'MUHAMMED'];
 
     const GMAIL_ADMIN_EMAIL = 'oozzkaankrt@gmail.com';
-    let currentAccountEmail = 'oozzkaankrt@gmail.com';
-
+    let currentAccountEmail = '';
+    let registeredGmailAccounts = [];
+    let pendingGmailAssignments = [];
+    let hasCompletedInitialGmailRegistration = false;
     const ROLE_PROFILES = [
       {
         key: 'YONETIM',
@@ -2082,9 +2129,188 @@
       return prof.kind === 'MANAGEMENT' && isCurrentMgmtGmail;
     }
 
+    function isGmailAssignedToAnyRole(emailStr = currentAccountEmail) {
+      const normalized = String(emailStr || '').trim().toLowerCase();
+      if (!normalized) return false;
+      if (normalized === GMAIL_ADMIN_EMAIL.toLowerCase()) return true;
+      return ROLE_PROFILES.some(r =>
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
+      );
+    }
+
+    function isCurrentUserAwaitingGmailAssignment() {
+      const normalized = String(currentAccountEmail || '').trim().toLowerCase();
+      if (!normalized) return true;
+      return !isGmailAssignedToAnyRole(normalized);
+    }
+
+    function openGmailOnboardingModal(forceWaitingView = false) {
+      const modalEl = document.getElementById('gmailOnboardingModal');
+      const inputEl = document.getElementById('onboardingGmailInput');
+      const noticeEl = document.getElementById('gmailWaitingApprovalNotice');
+      const detailEl = document.getElementById('gmailWaitingApprovalDetail');
+      const submitBtn = document.getElementById('registerGmailSubmitBtn');
+      const recheckBtn = document.getElementById('recheckGmailAssignmentBtn');
+
+      if (inputEl && currentAccountEmail && !inputEl.value) {
+        inputEl.value = currentAccountEmail;
+      }
+
+      const waiting = forceWaitingView || (Boolean(currentAccountEmail) && isCurrentUserAwaitingGmailAssignment());
+      if (noticeEl) noticeEl.classList.toggle('hidden', !waiting);
+      if (detailEl && currentAccountEmail) {
+        detailEl.innerHTML = `<span class="font-extrabold">${escapeHtml(currentAccountEmail)}</span> hesabı kayıtlı. Yönetici (<span class="font-bold">${escapeHtml(GMAIL_ADMIN_EMAIL)}</span>) isim ve yetki ataması yapana kadar uygulamada değişiklik yapamazsınız.`;
+      }
+      if (submitBtn) {
+        submitBtn.textContent = waiting ? 'Gmail Güncelle' : 'Gmail ile Kayıt Ol';
+      }
+      if (recheckBtn) {
+        recheckBtn.classList.toggle('hidden', !waiting);
+      }
+
+      if (modalEl) modalEl.classList.remove('hidden');
+    }
+
+    function submitGmailRegistration() {
+      const inputEl = document.getElementById('onboardingGmailInput');
+      const rawEmail = String(inputEl?.value || currentAccountEmail || '').trim().toLowerCase();
+      if (!rawEmail || !rawEmail.includes('@') || !rawEmail.endsWith('@gmail.com')) {
+        showToast('Lütfen geçerli bir @gmail.com adresi girin');
+        return;
+      }
+
+      currentAccountEmail = rawEmail;
+      hasCompletedInitialGmailRegistration = true;
+      if (!registeredGmailAccounts.includes(rawEmail)) {
+        registeredGmailAccounts.push(rawEmail);
+      }
+
+      if (rawEmail === GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        currentRoleKey = 'YONETIM';
+        draftRoleKey = 'YONETIM';
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== rawEmail);
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        updateHeaderRoleUI();
+        saveStateToStorage();
+        showToast('Yönetici Gmail girişi onaylandı');
+        return;
+      }
+
+      const matchedProfile = ROLE_PROFILES.find(r =>
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === rawEmail)
+      );
+
+      if (matchedProfile) {
+        currentRoleKey = matchedProfile.key;
+        draftRoleKey = matchedProfile.key;
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== rawEmail);
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        updateHeaderRoleUI();
+        renderOrders();
+        saveStateToStorage();
+        showToast(`${matchedProfile.label} yetkisi tanımlandı`);
+        return;
+      }
+
+      currentRoleKey = 'IZLEYICI';
+      draftRoleKey = 'IZLEYICI';
+      if (!pendingGmailAssignments.some(item => item.email === rawEmail)) {
+        pendingGmailAssignments.unshift({
+          email: rawEmail,
+          registeredAt: formatDateTimeNow(),
+          status: 'PENDING_ASSIGNMENT'
+        });
+      }
+      updateHeaderRoleUI();
+      renderOrders();
+      saveStateToStorage();
+      openGmailOnboardingModal(true);
+      showToast('Gmail kaydedildi; isim ataması için beklemeye alındı');
+    }
+
+    function recheckGmailAssignmentStatus() {
+      const normalized = String(currentAccountEmail || '').trim().toLowerCase();
+      if (!normalized) {
+        openGmailOnboardingModal(false);
+        return;
+      }
+      if (normalized === GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        currentRoleKey = 'YONETIM';
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        updateHeaderRoleUI();
+        renderOrders();
+        saveStateToStorage();
+        showToast('Yönetici erişimi aktif');
+        return;
+      }
+      const matchedProfile = ROLE_PROFILES.find(r =>
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
+      );
+      if (matchedProfile) {
+        currentRoleKey = matchedProfile.key;
+        draftRoleKey = matchedProfile.key;
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+        updateHeaderRoleUI();
+        renderOrders();
+        saveStateToStorage();
+        showToast(`Atamanız yapıldı: ${matchedProfile.label}`);
+      } else {
+        openGmailOnboardingModal(true);
+        showToast(`Henüz atama yapılmadı (${GMAIL_ADMIN_EMAIL} bekleniyor)`);
+      }
+    }
+
+    function assignPendingGmailToRole(email, roleKey) {
+      if (!canManageGmailAssignments()) {
+        showToast(`Gmail atamalarını yalnızca ${GMAIL_ADMIN_EMAIL} yapabilir`);
+        return;
+      }
+      const normalized = String(email || '').trim().toLowerCase();
+      const targetProfile = ROLE_PROFILES.find(r => r.key === roleKey);
+      if (!normalized || !targetProfile) return;
+
+      ROLE_PROFILES.forEach(r => {
+        if (Array.isArray(r.emails)) {
+          r.emails = r.emails.filter(em => String(em || '').trim().toLowerCase() !== normalized);
+        }
+      });
+      if (!Array.isArray(targetProfile.emails)) targetProfile.emails = [];
+      targetProfile.emails.push(normalized);
+
+      pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+      if (String(currentAccountEmail || '').trim().toLowerCase() === normalized) {
+        currentRoleKey = targetProfile.key;
+        draftRoleKey = targetProfile.key;
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+      }
+
+      updateHeaderRoleUI();
+      renderOrders();
+      saveStateToStorage();
+      openAccountModal();
+      showToast(`${normalized} → ${targetProfile.label} olarak atandı`);
+    }
+
+    function removePendingGmailFromWaitlist(email) {
+      if (!canManageGmailAssignments()) {
+        showToast(`Gmail atamalarını yalnızca ${GMAIL_ADMIN_EMAIL} yapabilir`);
+        return;
+      }
+      const normalized = String(email || '').trim().toLowerCase();
+      pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== normalized);
+      saveStateToStorage();
+      openAccountModal();
+      showToast('Bekleyen Gmail kaydı kaldırıldı');
+    }
+
     function canEditOrDeleteOrderByGmail() {
       const normalizedCurrent = String(currentAccountEmail || '').trim().toLowerCase();
-      if (!normalizedCurrent) return false;
+      if (!normalizedCurrent || isCurrentUserAwaitingGmailAssignment(normalizedCurrent)) return false;
       const allowedProfiles = ROLE_PROFILES.filter(r => r.kind === 'MANAGEMENT' || r.kind === 'TECHNICIAN');
       return allowedProfiles.some(r =>
         Array.isArray(r.emails) &&
@@ -2093,11 +2319,13 @@
     }
 
     function canDragReorderOrders() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
       const prof = getActiveRoleProfile();
       return prof.kind === 'MANAGEMENT' || hasManagementGmailIdentity();
     }
 
     function canStartShiftForOperator(opName) {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
       const prof = getActiveRoleProfile();
       if (!opName) return false;
       if (prof.kind === 'MANAGEMENT' || prof.kind === 'TECHNICIAN') {
@@ -2112,6 +2340,25 @@
     }
 
     function getUserPermissions() {
+      if (isCurrentUserAwaitingGmailAssignment()) {
+        return {
+          role: 'ONAY BEKLİYOR',
+          kind: 'PENDING_GMAIL',
+          isManagement: false,
+          isTechnician: false,
+          isOperator: false,
+          isViewer: true,
+          gmailMatchedOperator: null,
+          mappedOperator: null,
+          canStartStopOrder: false,
+          canEditKg: false,
+          canAddNote: false,
+          canDeleteNote: false,
+          canCreateOrder: false,
+          canDeleteOrder: false,
+          canReorderOrders: false
+        };
+      }
       const prof = getActiveRoleProfile();
       const isManagement = prof.kind === 'MANAGEMENT';
       const isTechnician = prof.kind === 'TECHNICIAN';
@@ -2139,6 +2386,11 @@
     }
 
     function guardAction(actionKey) {
+      if (isCurrentUserAwaitingGmailAssignment()) {
+        openGmailOnboardingModal(Boolean(currentAccountEmail));
+        showToast(`Gmail hesabınız için ${GMAIL_ADMIN_EMAIL} ataması bekleniyor`);
+        return false;
+      }
       const p = getUserPermissions();
       if (p.isManagement) return true;
       if (p.isViewer) {
@@ -2156,8 +2408,11 @@
     }
 
     function updateHeaderRoleUI() {
+      const awaiting = isCurrentUserAwaitingGmailAssignment();
       const prof = getActiveRoleProfile();
-      const displayName = String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+      const displayName = awaiting
+        ? 'ATAMA BEKLİYOR'
+        : String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
       const badge = document.getElementById('headerUserBadge');
       const todayDateText = document.getElementById('headerTodayDateText');
       const newOrderBtn = document.getElementById('newOrderMainBtn');
@@ -2165,12 +2420,57 @@
       if (badge) badge.textContent = displayName;
       if (todayDateText) todayDateText.textContent = formatTodayDate();
       if (newOrderBtn) {
-        newOrderBtn.classList.toggle('opacity-50', prof.kind !== 'MANAGEMENT');
+        newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
       }
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
         noteOwnerEl.textContent = `${displayName}${mailText}`;
       }
+    }
+
+    function renderPendingGmailWaitlistInModal() {
+      const countBadge = document.getElementById('pendingGmailCountBadge');
+      const itemsEl = document.getElementById('pendingGmailWaitlistItems');
+      const canAssign = canManageGmailAssignments();
+      if (countBadge) countBadge.textContent = String(pendingGmailAssignments.length);
+      if (!itemsEl) return;
+
+      if (!pendingGmailAssignments.length) {
+        itemsEl.innerHTML = `<div class="text-[11px] text-amber-800/80 py-1">Şu anda atama bekleyen kayıtlı Gmail hesabı yok.</div>`;
+        return;
+      }
+
+      itemsEl.innerHTML = pendingGmailAssignments.map(item => {
+        const safeEmail = escapeHtml(item.email);
+        const roleOptionsHtml = ROLE_PROFILES
+          .filter(r => r.key !== 'YONETIM')
+          .map(r => `<option value="${r.key}">${escapeHtml(r.label)}</option>`)
+          .join('');
+        return `
+          <div class="p-2.5 rounded-xl bg-white border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-slate-900 truncate">${safeEmail}</div>
+              <div class="text-[10px] text-slate-500 tabular-nums">Kayıt: ${escapeHtml(item.registeredAt || '-')}</div>
+            </div>
+            ${canAssign ? `
+              <div class="flex items-center gap-1.5 shrink-0">
+                <select id="assignRoleSelect-${safeEmail}" class="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10.5px] font-bold text-slate-800">
+                  ${roleOptionsHtml}
+                </select>
+                <button type="button" onclick="assignPendingGmailToRole('${safeEmail}', document.getElementById('assignRoleSelect-${safeEmail}').value)"
+                  class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold transition">
+                  Ata
+                </button>
+                <button type="button" onclick="removePendingGmailFromWaitlist('${safeEmail}')"
+                  class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold transition">
+                  Sil
+                </button>
+              </div>
+            ` : `
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold shrink-0">Beklemede</span>
+            `}
+          </div>`;
+      }).join('');
     }
 
     function openAccountModal() {
@@ -2230,12 +2530,16 @@
             </div>`;
         }).join('');
       }
+      renderPendingGmailWaitlistInModal();
       document.getElementById('accountModal')?.classList.remove('hidden');
     }
 
     function updateCurrentAccountEmail(nextEmail) {
       const cleaned = String(nextEmail || '').trim().toLowerCase();
       currentAccountEmail = cleaned;
+      if (cleaned && !registeredGmailAccounts.includes(cleaned)) {
+        registeredGmailAccounts.push(cleaned);
+      }
       const matchedProfile = ROLE_PROFILES.find(r =>
         cleaned &&
         Array.isArray(r.emails) &&
@@ -2244,6 +2548,17 @@
       if (matchedProfile) {
         currentRoleKey = matchedProfile.key;
         draftRoleKey = matchedProfile.key;
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== cleaned);
+      } else if (cleaned && cleaned !== GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        currentRoleKey = 'IZLEYICI';
+        draftRoleKey = 'IZLEYICI';
+        if (!pendingGmailAssignments.some(item => item.email === cleaned)) {
+          pendingGmailAssignments.unshift({
+            email: cleaned,
+            registeredAt: formatDateTimeNow(),
+            status: 'PENDING_ASSIGNMENT'
+          });
+        }
       }
       updateHeaderRoleUI();
       saveStateToStorage();
@@ -5109,6 +5424,12 @@
       addedOrdersCount = 0;
       auditLogs = [];
       deletedOrdersTrash = [];
+      registeredGmailAccounts = [];
+      pendingGmailAssignments = [];
+      currentAccountEmail = '';
+      currentRoleKey = 'IZLEYICI';
+      draftRoleKey = 'IZLEYICI';
+      hasCompletedInitialGmailRegistration = false;
       normalizeOrderNumbers();
       updateAuditTrashBadges();
     }
@@ -5156,6 +5477,8 @@
         const metaRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
         await setDoc(metaRef, sanitizeForCloud({
           roleEmailAssignments,
+          registeredGmailAccounts,
+          pendingGmailAssignments,
           addedOrderTimestamps,
           updatedAt: Date.now()
         }), { merge: true });
@@ -5264,15 +5587,24 @@
             if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
               ROLE_PROFILES.forEach(r => {
                 if (Array.isArray(data.roleEmailAssignments[r.key])) {
-                  r.emails = data.roleEmailAssignments[r.key]
-                    .map(em => String(em || '').trim().toLowerCase())
-                    .filter(Boolean);
+                  r.emails = [...data.roleEmailAssignments[r.key]];
                 }
               });
-              const mgmt = ROLE_PROFILES.find(r => r.key === 'YONETIM');
-              if (mgmt && !mgmt.emails.includes(GMAIL_ADMIN_EMAIL.toLowerCase())) {
-                mgmt.emails.unshift(GMAIL_ADMIN_EMAIL.toLowerCase());
-              }
+            }
+            if (Array.isArray(data.registeredGmailAccounts)) {
+              registeredGmailAccounts = data.registeredGmailAccounts
+                .map(em => String(em || '').trim().toLowerCase())
+                .filter(Boolean);
+            }
+            if (Array.isArray(data.pendingGmailAssignments)) {
+              pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
+            }
+            if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
+              const assignedProf = getActiveRoleProfile();
+              currentRoleKey = assignedProf.key;
+              draftRoleKey = assignedProf.key;
+              pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
+              document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
             }
             if (Array.isArray(data.addedOrderTimestamps)) {
               addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
@@ -5314,6 +5646,11 @@
       renderCompletedOrders();
       switchTab('emirler');
       initRealtimeCloudSync();
+      if (!hasCompletedInitialGmailRegistration || !currentAccountEmail) {
+        openGmailOnboardingModal(false);
+      } else if (isCurrentUserAwaitingGmailAssignment()) {
+        openGmailOnboardingModal(true);
+      }
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
