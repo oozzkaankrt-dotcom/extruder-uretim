@@ -1335,7 +1335,7 @@
       <div id="gmailWaitingApprovalNotice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 space-y-1">
         <div class="text-xs font-extrabold text-amber-950">İsim / Rol Ataması Bekleniyor</div>
         <p id="gmailWaitingApprovalDetail" class="text-[11px] text-amber-900 leading-relaxed">
-          Kaydınız alındı. Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) Gmail hesabınıza isim ve yetki ataması yapana kadar uygulamada değişiklik yapılamaz.
+          Kaydınız alındı. Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) Gmail hesabınıza isim ve yetki ataması yapana kadar sayfada gezinebilirsiniz; ancak değişiklik yapamazsınız.
         </p>
       </div>
 
@@ -1344,9 +1344,9 @@
           class="flex-1 bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-md active:scale-95 transition">
           Gmail ile Kayıt Ol
         </button>
-        <button id="recheckGmailAssignmentBtn" type="button" onclick="recheckGmailAssignmentStatus()"
+        <button id="browseWhileWaitingBtn" type="button" onclick="continueBrowsingWhileWaiting()"
           class="hidden px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs active:scale-95 transition">
-          Atamayı Kontrol Et
+          Sayfada Gezin
         </button>
       </div>
     </div>
@@ -2151,7 +2151,7 @@
       const noticeEl = document.getElementById('gmailWaitingApprovalNotice');
       const detailEl = document.getElementById('gmailWaitingApprovalDetail');
       const submitBtn = document.getElementById('registerGmailSubmitBtn');
-      const recheckBtn = document.getElementById('recheckGmailAssignmentBtn');
+      const browseBtn = document.getElementById('browseWhileWaitingBtn');
 
       if (inputEl && currentAccountEmail && !inputEl.value) {
         inputEl.value = currentAccountEmail;
@@ -2160,16 +2160,21 @@
       const waiting = forceWaitingView || (Boolean(currentAccountEmail) && isCurrentUserAwaitingGmailAssignment());
       if (noticeEl) noticeEl.classList.toggle('hidden', !waiting);
       if (detailEl && currentAccountEmail) {
-        detailEl.innerHTML = `<span class="font-extrabold">${escapeHtml(currentAccountEmail)}</span> hesabı kayıtlı. Yönetici (<span class="font-bold">${escapeHtml(GMAIL_ADMIN_EMAIL)}</span>) isim ve yetki ataması yapana kadar uygulamada değişiklik yapamazsınız.`;
+        detailEl.innerHTML = `<span class="font-extrabold">${escapeHtml(currentAccountEmail)}</span> hesabı kayıtlı. Yönetici (<span class="font-bold">${escapeHtml(GMAIL_ADMIN_EMAIL)}</span>) isim ve yetki ataması yapana kadar uygulamada gezinebilirsiniz; ancak işlem veya değişiklik yapamazsınız.`;
       }
       if (submitBtn) {
         submitBtn.textContent = waiting ? 'Gmail Güncelle' : 'Gmail ile Kayıt Ol';
       }
-      if (recheckBtn) {
-        recheckBtn.classList.toggle('hidden', !waiting);
+      if (browseBtn) {
+        browseBtn.classList.toggle('hidden', !waiting);
       }
 
       if (modalEl) modalEl.classList.remove('hidden');
+    }
+
+    function continueBrowsingWhileWaiting() {
+      document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+      showToast(`İzleyici modunda geziniyorsunuz (${GMAIL_ADMIN_EMAIL} ataması bekleniyor)`);
     }
 
     function submitGmailRegistration() {
@@ -2223,11 +2228,11 @@
           status: 'PENDING_ASSIGNMENT'
         });
       }
+      document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
       updateHeaderRoleUI();
       renderOrders();
       saveStateToStorage();
-      openGmailOnboardingModal(true);
-      showToast('Gmail kaydedildi; isim ataması için beklemeye alındı');
+      showToast('Gmail kaydedildi · Atama yapılana kadar sayfada gezinebilirsiniz');
     }
 
     function recheckGmailAssignmentStatus() {
@@ -2387,8 +2392,12 @@
 
     function guardAction(actionKey) {
       if (isCurrentUserAwaitingGmailAssignment()) {
-        openGmailOnboardingModal(Boolean(currentAccountEmail));
-        showToast(`Gmail hesabınız için ${GMAIL_ADMIN_EMAIL} ataması bekleniyor`);
+        if (!String(currentAccountEmail || '').trim()) {
+          openGmailOnboardingModal(false);
+          showToast('Lütfen önce Gmail adresinizle kayıt olun');
+        } else {
+          showToast(`Yetki ataması bekleniyor (${GMAIL_ADMIN_EMAIL}) · Şu an sadece gezinebilirsiniz`);
+        }
         return false;
       }
       const p = getUserPermissions();
@@ -2493,6 +2502,10 @@
                 onchange="updateCurrentAccountEmail(this.value)"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();updateCurrentAccountEmail(this.value);}"
                 class="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-800" />
+              <button type="button" onclick="recheckGmailAssignmentStatus()"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-extrabold shrink-0 transition">
+                Durum Kontrol
+              </button>
               ${currentAccountEmail ? `
                 <button type="button" onclick="logoutCurrentGmailAccount()"
                   class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0 transition">
@@ -5429,14 +5442,46 @@
     let broadcastChannelSync = null;
     let localSessionCache = {};
 
-    function safeReadLocalCache() {
-      let merged = {};
+    function resolveSharedAppId() {
       try {
-        const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            merged = { ...parsed };
+        if (typeof window !== 'undefined' && window.__EXTRUDER_SHARED_APP_ID__) {
+          return String(window.__EXTRUDER_SHARED_APP_ID__).trim() || FIXED_SHARED_APP_ID;
+        }
+        if (typeof __app_id !== 'undefined' && __app_id) {
+          return String(__app_id).trim() || FIXED_SHARED_APP_ID;
+        }
+      } catch (e) {}
+      return FIXED_SHARED_APP_ID;
+    }
+
+    function resolveFirebaseConfig() {
+      try {
+        if (typeof window !== 'undefined' && window.__EXTRUDER_FIREBASE_CONFIG__ && typeof window.__EXTRUDER_FIREBASE_CONFIG__ === 'object') {
+          return window.__EXTRUDER_FIREBASE_CONFIG__;
+        }
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch (e) {}
+      if (
+        FALLBACK_FIREBASE_CONFIG &&
+        FALLBACK_FIREBASE_CONFIG.apiKey &&
+        !String(FALLBACK_FIREBASE_CONFIG.apiKey).startsWith('BURAYA_')
+      ) {
+        return FALLBACK_FIREBASE_CONFIG;
+      }
+      return null;
+    }
+
+    function safeReadLocalCache() {
+      const merged = {};
+      try {
+        const rawMain = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+        if (rawMain) {
+          const parsedMain = JSON.parse(rawMain);
+          if (parsedMain && typeof parsedMain === 'object') {
+            Object.assign(merged, parsedMain);
           }
         }
         const rawSession = window.localStorage ? window.localStorage.getItem(GMAIL_SESSION_STORAGE_KEY) : null;
@@ -5590,8 +5635,10 @@
 
       if (cloudSyncDb && cloudSyncUser) {
         pushAllStateToCloud();
+      } else if (navigator && navigator.onLine === false) {
+        updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
-        updateLiveSyncStatusUI('OFFLINE');
+        updateLiveSyncStatusUI('CONNECTING', 'Bağlanıyor');
       }
     }
 
@@ -5734,23 +5781,13 @@
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
       try {
-        let firebaseConfig = null;
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          firebaseConfig = JSON.parse(__firebase_config);
-        } else if (
-          FALLBACK_FIREBASE_CONFIG &&
-          FALLBACK_FIREBASE_CONFIG.apiKey &&
-          !FALLBACK_FIREBASE_CONFIG.apiKey.startsWith('BURAYA_')
-        ) {
-          firebaseConfig = FALLBACK_FIREBASE_CONFIG;
-        }
-
+        const firebaseConfig = resolveFirebaseConfig();
         if (!firebaseConfig) {
           updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
           return;
         }
 
-        cloudAppId = (typeof __app_id !== 'undefined' && __app_id) ? __app_id : FIXED_SHARED_APP_ID;
+        cloudAppId = resolveSharedAppId();
 
         const [appMod, authMod, fsMod] = await Promise.all([
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
@@ -5904,8 +5941,6 @@
       const hasSavedGmailSession = Boolean(String(currentAccountEmail || '').trim());
       if (!hasSavedGmailSession) {
         openGmailOnboardingModal(false);
-      } else if (isCurrentUserAwaitingGmailAssignment()) {
-        openGmailOnboardingModal(true);
       } else {
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
       }
@@ -5923,6 +5958,18 @@
 
       window.addEventListener('pagehide', () => {
         saveStateToStorage();
+      });
+
+      window.addEventListener('online', () => {
+        if (cloudSyncDb && cloudSyncUser) {
+          pushAllStateToCloud();
+        } else {
+          initRealtimeCloudSync();
+        }
+      });
+
+      window.addEventListener('offline', () => {
+        updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       });
     }
 
