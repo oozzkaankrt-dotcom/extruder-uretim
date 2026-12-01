@@ -2371,19 +2371,34 @@
       const isOperator = prof.kind === 'OPERATOR';
       const isViewer = prof.kind === 'VIEWER';
       const gmailMatchedOp = getGmailMatchedOperator();
-      const effectiveOp = isOperator ? gmailMatchedOp : null;
+      const effectiveOp = isOperator ? (gmailMatchedOp || prof.operatorCode || null) : null;
+
+      const runningOrder = getCurrentlyRunningOrder();
+      const runningOpName = runningOrder ? getActiveOperatorName(runningOrder) : '';
+      const hasActiveRunningOperator = Boolean(runningOrder && runningOpName);
+
+      const isBlockedByAnotherActiveOperator = Boolean(
+        isOperator &&
+        hasActiveRunningOperator &&
+        (!effectiveOp || runningOpName !== effectiveOp)
+      );
+
+      const canOperateNow = isManagement || isTechnician || (isOperator && Boolean(effectiveOp) && !isBlockedByAnotherActiveOperator);
+
       return {
         role: prof.label,
         kind: prof.kind,
         isManagement,
         isTechnician,
         isOperator,
-        isViewer,
+        isViewer: isViewer || isBlockedByAnotherActiveOperator,
+        isBlockedByAnotherActiveOperator,
+        activeRunningOperator: runningOpName,
         gmailMatchedOperator: gmailMatchedOp,
         mappedOperator: effectiveOp,
-        canStartStopOrder: isManagement || isTechnician || Boolean(effectiveOp),
-        canEditKg: isManagement || isTechnician || Boolean(effectiveOp),
-        canAddNote: isManagement || isTechnician || Boolean(effectiveOp),
+        canStartStopOrder: canOperateNow,
+        canEditKg: canOperateNow,
+        canAddNote: canOperateNow,
         canDeleteNote: isManagement,
         canCreateOrder: isManagement,
         canDeleteOrder: isManagement,
@@ -2400,6 +2415,7 @@
     function canRestartOrderByGmail() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
+      if (p.isBlockedByAnotherActiveOperator) return false;
       return p.isManagement || p.isTechnician || p.isOperator;
     }
 
@@ -2411,6 +2427,7 @@
     function canStartShiftForOperator(opName) {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
+      if (p.isBlockedByAnotherActiveOperator) return false;
       if (p.isManagement || p.isTechnician) return true;
       if (p.isOperator) return Boolean(p.mappedOperator) && p.mappedOperator === opName;
       return false;
@@ -2422,6 +2439,10 @@
         return false;
       }
       const p = getUserPermissions();
+      if (p.isBlockedByAnotherActiveOperator) {
+        showToast(`Aktif iş emrinde ${p.activeRunningOperator} çalışıyor · Şu an İzleyici modundasınız`);
+        return false;
+      }
       if (p.isViewer) {
         showToast('İzleyici rolü değişiklik yapamaz');
         return false;
@@ -2456,14 +2477,25 @@
     function updateHeaderRoleUI() {
       const awaiting = isCurrentUserAwaitingGmailAssignment();
       const prof = getActiveRoleProfile();
+      const perms = getUserPermissions();
+      const rawLabel = String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
       const displayName = awaiting
         ? 'İZLEYİCİ (ATAMA BEKLİYOR)'
-        : String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+        : (perms.isBlockedByAnotherActiveOperator
+            ? `${rawLabel} · İZLEYİCİ`
+            : rawLabel);
       const badge = document.getElementById('headerUserBadge');
+      const roleBtn = document.getElementById('headerRoleBtn');
       const todayDateText = document.getElementById('headerTodayDateText');
       const newOrderBtn = document.getElementById('newOrderMainBtn');
       const noteOwnerEl = document.getElementById('noteOwnerDisplay');
+      const noteInputEl = document.getElementById('noteInput');
       if (badge) badge.textContent = displayName;
+      if (roleBtn) {
+        roleBtn.className = perms.isBlockedByAnotherActiveOperator
+          ? 'inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-400 px-2.5 py-1 rounded-full text-[10px] font-extrabold text-amber-900 shadow-2xs active:scale-95 transition'
+          : 'inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition';
+      }
       if (todayDateText) todayDateText.textContent = formatTodayDate();
       if (newOrderBtn) {
         newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
@@ -2471,6 +2503,13 @@
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
         noteOwnerEl.textContent = `${displayName}${mailText}`;
+      }
+      if (noteInputEl) {
+        const canWriteNote = !awaiting && perms.canAddNote;
+        noteInputEl.disabled = !canWriteNote;
+        noteInputEl.placeholder = perms.isBlockedByAnotherActiveOperator
+          ? `${perms.activeRunningOperator} aktif olduğu için İzleyici modundasınız...`
+          : t('note_ph');
       }
     }
 
@@ -3847,7 +3886,15 @@
       }
 
       if (endBtn) {
-        const canEnd = Boolean(order) && !order.closed;
+        const perms = getUserPermissions();
+        const activeOpOnOrder = getActiveOperatorName(order);
+        const canEndByRole = perms.isManagement || perms.isTechnician || (
+          perms.isOperator &&
+          !perms.isBlockedByAnotherActiveOperator &&
+          Boolean(perms.mappedOperator) &&
+          (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
+        );
+        const canEnd = Boolean(order) && !order.closed && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-50', !canEnd);
       }
@@ -3919,6 +3966,7 @@
       updateModalShiftBanner();
       syncModalOperatorRowsUI();
       normalizeOrderNumbers();
+      updateHeaderRoleUI();
       renderOrders();
       recordAuditLog('SHIFT_START', `Üretim başladı (${op})`, `Başlangıç saati: ${nowClock}`, order, 0);
       saveStateToStorage();
@@ -4062,6 +4110,7 @@
 
       closeModal('editModal');
       normalizeOrderNumbers();
+      updateHeaderRoleUI();
       renderOrders();
       renderCompletedOrders();
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
@@ -4144,6 +4193,7 @@
       syncModalOperatorRowsUI();
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
+      updateHeaderRoleUI();
       renderOrders();
       renderCompletedOrders();
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
@@ -4162,6 +4212,10 @@
       }
 
       const perms = getUserPermissions();
+      if (perms.isBlockedByAnotherActiveOperator) {
+        showToast(`Aktif iş emrinde ${perms.activeRunningOperator} çalışıyor · Şu an İzleyici modundasınız`);
+        return;
+      }
       if (isEditingMetricsMode && canEditOrDeleteOrderByGmail()) {
         const manualTon = parseFloat(document.getElementById('manualTonInput')?.value);
         if (Number.isFinite(manualTon) && manualTon > 0) {
@@ -4194,6 +4248,7 @@
       const savedTotalProd = getProd(order);
       order.lastActionDateTime = formatDateTimeNow();
       closeModal('editModal');
+      updateHeaderRoleUI();
       renderOrders();
       renderCompletedOrders();
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
@@ -4435,6 +4490,7 @@
       }
 
       normalizeOrderNumbers();
+      updateHeaderRoleUI();
       renderOrders();
       renderCompletedOrders();
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) {
@@ -5779,6 +5835,7 @@
       if (tabName === 'raporlar') renderReports();
       if (tabName === 'notlar') renderNotes();
       if (tabName === 'gecmis-cop') renderAuditAndTrashView();
+      updateHeaderRoleUI();
     }
 
     function applyTranslations() {
