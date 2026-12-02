@@ -39,8 +39,31 @@
       overscroll-behavior-y: none;
     }
 
-    html[dir="rtl"] body {
-      font-family: 'Cairo', 'Inter', sans-serif;
+    /* Ağır GPU gölgelerini ve blur katmanlarını sadeleştirerek kaydırmayı akıcılaştır */
+    .order-card-3d,
+    .order-card-3d-orange,
+    .order-card-3d-yellow,
+    #tab-emirler .order-card-3d-empty-amber,
+    #tab-emirler .order-card-3d-running,
+    #tab-emirler .order-card-3d-running-ended,
+    #tab-emirler .pending-rows-stack,
+    #tab-tamamlanan .completed-excel-sheet,
+    .completed-card,
+    .pro-card {
+      box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.1) !important;
+    }
+
+    header.backdrop-blur-md,
+    #bottomNavBar.backdrop-blur-md {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    /* Alt navigasyon barı: gölgesiz ve açık zeminli görünüm */
+    #bottomNavBar {
+      background-color: #F4F8F6 !important;
+      border-top-color: #CBD5E1 !important;
+      box-shadow: none !important;
     }
     html[dir="rtl"] select {
       background-position: left 0.75rem center;
@@ -299,20 +322,23 @@
 
     /* Alt navigasyon ikon ve etiket çerçeve stilleri */
     #bottomNavBar .nav-icon-wrap {
-      border: 1.5px solid #CBD5E1;
-      background-color: #F8FAFC;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border: 1.5px solid #0B4635;
+      background-color: #146C53;
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px -1px rgba(20, 108, 83, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
 
     #bottomNavBar .nav-btn:hover .nav-icon-wrap {
-      border-color: #94A3B8;
-      background-color: #F1F5F9;
+      border-color: #08382A;
+      background-color: #0F5C45;
+      color: #FFFFFF;
     }
 
     #bottomNavBar .nav-btn-active .nav-icon-wrap {
-      border: 1.5px solid #0B4635;
-      background-color: #146C53;
-      box-shadow: 0 2px 6px -1px rgba(20, 108, 83, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      border: 1.5px solid #08382A;
+      background-color: #0F5C45;
+      color: #FFFFFF;
+      box-shadow: 0 3px 8px -1px rgba(11, 70, 53, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
     }
 
     #bottomNavBar .nav-label-chip {
@@ -1172,7 +1198,7 @@
   </main>
 
   <!-- BOTTOM NAVIGATION BAR -->
-  <nav id="bottomNavBar" class="fixed bottom-0 inset-x-0 z-40 bg-white/98 backdrop-blur-md border-t border-slate-200/90 px-2 py-1 pb-1.5 shadow-[0_-6px_20px_-6px_rgba(15,23,42,0.08)]">
+  <nav id="bottomNavBar" class="fixed bottom-0 inset-x-0 z-40 bg-[#F4F8F6] border-t border-slate-300 px-2 py-1 pb-1.5">
     <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
       <button type="button" data-nav="emirler" onclick="switchTab('emirler')" class="nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-emerald-50/95 ring-1 ring-emerald-600/35 text-[#0F5C45] transition">
         <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center shadow-xs ring-2 ring-emerald-200/90">
@@ -1181,25 +1207,25 @@
         <span data-i18n="nav_orders" class="nav-label-chip text-[9.5px] font-extrabold leading-none mt-1 tracking-tight text-[#0F5C45]">Emirler</span>
       </button>
       <button type="button" data-nav="tamamlanan" onclick="switchTab('tamamlanan')" class="nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
-        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-transparent text-slate-500 flex items-center justify-center">
+        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
         </span>
         <span data-i18n="nav_done" class="nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight">Bitenler</span>
       </button>
       <button type="button" data-nav="raporlar" onclick="switchTab('raporlar')" class="nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
-        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-transparent text-slate-500 flex items-center justify-center">
+        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
         </span>
         <span data-i18n="nav_reports" class="nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight">Raporlar</span>
       </button>
       <button type="button" data-nav="gecmis-cop" onclick="switchTab('gecmis-cop')" class="nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
-        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-transparent text-slate-500 flex items-center justify-center">
+        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         </span>
         <span data-i18n="nav_history_trash" class="nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight">Geçmiş</span>
       </button>
       <button type="button" data-nav="notlar" onclick="switchTab('notlar')" class="nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
-        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-transparent text-slate-500 flex items-center justify-center">
+        <span class="nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
         </span>
         <span data-i18n="nav_notes" class="nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight">Notlar</span>
@@ -5400,7 +5426,9 @@
       }
       if (openCompletedMenuId !== null && !e.target.closest('[onclick*="toggleCompletedMenu"]')) {
         openCompletedMenuId = null;
-        renderCompletedOrders();
+        if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) {
+          renderCompletedOrders();
+        }
       }
       const editSelectWrap = document.getElementById('editModalActionMenuWrap');
       if (editSelectWrap && !editSelectWrap.contains(e.target)) {
@@ -6394,7 +6422,7 @@
           if (labelSpan) labelSpan.className = 'nav-label-chip text-[9.5px] font-extrabold leading-none mt-1 tracking-tight text-[#0F5C45]';
         } else {
           btn.className = 'nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition';
-          if (iconWrap) iconWrap.className = 'nav-icon-wrap w-7 h-6 rounded-xl bg-transparent text-slate-500 flex items-center justify-center';
+          if (iconWrap) iconWrap.className = 'nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center';
           if (labelSpan) labelSpan.className = 'nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight';
         }
       });
@@ -6474,11 +6502,17 @@
     let hasQueuedCloudPush = false;
     let ordersSearchDebounceTimer = null;
     let completedSearchDebounceTimer = null;
+    let isCompletedTabDirty = true;
 
     function refreshAllVisibleViewsFromCloud() {
       updateHeaderRoleUI();
       if (!document.getElementById('tab-emirler')?.classList.contains('hidden')) renderOrders();
-      if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) renderCompletedOrders();
+      if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) {
+        renderCompletedOrders();
+        isCompletedTabDirty = false;
+      } else {
+        isCompletedTabDirty = true;
+      }
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
@@ -7084,7 +7118,7 @@
       applyTranslations();
       updateHeaderRoleUI();
       renderOrders();
-      renderCompletedOrders();
+      isCompletedTabDirty = true;
       switchTab('emirler');
       initRealtimeCloudSync();
       const hasSavedGmailSession = Boolean(String(currentAccountEmail || '').trim());
