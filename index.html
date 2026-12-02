@@ -82,9 +82,67 @@
     @keyframes tabEnterFromRight {
       0% {
         opacity: 0;
-        transform: translate3d(var(--ux-shift-distance), 10px, 0) scale(0.988);
-        filter: blur(2px);
+        transform: translate3d(var(--ux-shift-distance), 8px, 0) scale(0.992);
       }
+      60% {
+        opacity: 0.94;
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabEnterFromLeft {
+      0% {
+        opacity: 0;
+        transform: translate3d(calc(var(--ux-shift-distance) * -1), 8px, 0) scale(0.992);
+      }
+      60% {
+        opacity: 0.94;
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabEnterFade {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.994);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabContentStagger {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .tab-page-enter-right {
+      animation: tabEnterFromRight var(--ux-page-duration) var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
+
+    .tab-page-enter-left {
+      animation: tabEnterFromLeft var(--ux-page-duration) var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
+
+    .tab-page-enter-fade {
+      animation: tabEnterFade 260ms var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
       55% {
         opacity: 0.92;
       }
@@ -803,7 +861,7 @@
           <svg class="w-4 h-4 text-slate-400 ltr:left-3.5 rtl:right-3.5 top-1/2 -translate-y-1/2 absolute pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
           </svg>
-          <input id="searchInput" type="search" enterkeyhint="search" oninput="renderOrders()" onkeydown="if(event.key==='Enter'){this.blur();renderOrders();}" data-i18n-placeholder="search_order_ph" placeholder="ARTIVE veya ARTICLE THERMOFM"
+          <input id="searchInput" type="search" enterkeyhint="search" oninput="scheduleRenderOrders()" onkeydown="if(event.key==='Enter'){this.blur();renderOrders();}" data-i18n-placeholder="search_order_ph" placeholder="ARTIVE veya ARTICLE THERMOFM"
             class="w-full ltr:pl-10 ltr:pr-3.5 rtl:pr-10 rtl:pl-3.5 py-2 bg-white/95 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 shadow-inner focus:outline-none focus:border-[#146C53]" />
         </div>
       </div>
@@ -839,7 +897,7 @@
 
       <div class="pro-card rounded-xl p-2.5">
         <label for="completedSearch" data-i18n="completed_search_label" class="block text-[10.5px] font-semibold text-slate-600 mb-1">Tamamlanan emirlerde ara</label>
-        <input id="completedSearch" type="search" oninput="renderCompletedOrders()" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs" />
+        <input id="completedSearch" type="search" oninput="scheduleRenderCompletedOrders()" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs" />
       </div>
       <div id="completedOrdersList" class="space-y-1.5"></div>
     </section>
@@ -6331,6 +6389,129 @@
     let hasRemoteCloudDataLoaded = false;
     let broadcastChannelSync = null;
     let localSessionCache = {};
+    let cloudPushDebounceTimer = null;
+    let isCloudPushInFlight = false;
+    let hasQueuedCloudPush = false;
+    let ordersSearchDebounceTimer = null;
+    let completedSearchDebounceTimer = null;
+
+    function refreshAllVisibleViewsFromCloud() {
+      updateHeaderRoleUI();
+      if (!document.getElementById('tab-emirler')?.classList.contains('hidden')) renderOrders();
+      if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) renderCompletedOrders();
+      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
+      if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
+      if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
+    }
+
+    function loadStateFromStorage() {
+      try {
+        orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
+        notes = [...INITIAL_NOTES];
+        auditLogs = [];
+        deletedOrdersTrash = [];
+        addedOrderTimestamps = [];
+        registeredGmailAccounts = [];
+        pendingGmailAssignments = [];
+        currentAccountEmail = '';
+        currentRoleKey = 'YONETIM';
+        draftRoleKey = 'YONETIM';
+        hasCompletedInitialGmailRegistration = false;
+
+        const cached = safeReadLocalCache();
+        if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+          if (Array.isArray(cached.orders) && cached.orders.length > 0) {
+            orders = cached.orders.map(o => ensureOrderDates({ ...o }));
+          }
+          if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
+            ROLE_PROFILES.forEach(r => {
+              if (Array.isArray(cached.roleEmailAssignments[r.key])) {
+                r.emails = [...cached.roleEmailAssignments[r.key]];
+              }
+            });
+          }
+          if (Array.isArray(cached.registeredGmailAccounts)) {
+            registeredGmailAccounts = cached.registeredGmailAccounts
+              .map(em => String(em || '').trim().toLowerCase())
+              .filter(Boolean);
+          }
+          if (Array.isArray(cached.pendingGmailAssignments)) {
+            pendingGmailAssignments = cached.pendingGmailAssignments.filter(item => item && item.email);
+          }
+          if (Array.isArray(cached.addedOrderTimestamps)) {
+            addedOrderTimestamps = cached.addedOrderTimestamps.map(Number).filter(Number.isFinite);
+            pruneExpiredAddedOrders();
+          }
+          if (Array.isArray(cached.notes)) notes = cached.notes;
+          if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
+          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
+
+          if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
+            currentAccountEmail = cached.savedAccountEmail.trim().toLowerCase();
+            hasCompletedInitialGmailRegistration = true;
+          }
+          if (typeof cached.savedRoleKey === 'string' && ROLE_PROFILES.some(r => r.key === cached.savedRoleKey)) {
+            currentRoleKey = cached.savedRoleKey;
+            draftRoleKey = cached.savedRoleKey;
+          }
+          if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
+            const assignedProf = getActiveRoleProfile();
+            currentRoleKey = assignedProf.key;
+            draftRoleKey = assignedProf.key;
+          }
+        }
+        normalizeOrderNumbers();
+      } catch (e) {
+        orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
+        normalizeOrderNumbers();
+      }
+    }
+
+    function initBrowserTabRealtimeSync() {
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          if (broadcastChannelSync) {
+            try { broadcastChannelSync.close(); } catch (e) {}
+          }
+          broadcastChannelSync = new BroadcastChannel(`extruder_sync_${cloudAppId || FIXED_SHARED_APP_ID}`);
+          broadcastChannelSync.onmessage = (event) => {
+            const msg = event && event.data;
+            if (!msg || msg.type !== 'STATE_SYNC' || !msg.payload) return;
+            applySyncSnapshotPayload(msg.payload, false);
+          };
+        }
+      } catch (e) {}
+
+      try {
+        window.addEventListener('storage', (event) => {
+          if (!event || event.key !== STORAGE_KEY || !event.newValue) return;
+          try {
+            const parsed = JSON.parse(event.newValue);
+            if (parsed && typeof parsed === 'object') {
+              applySyncSnapshotPayload(parsed, false);
+            }
+          } catch (err) {}
+        });
+      } catch (e) {}
+    }
+
+    function scheduleRenderOrders() {
+      if (ordersSearchDebounceTimer) clearTimeout(ordersSearchDebounceTimer);
+      ordersSearchDebounceTimer = setTimeout(() => {
+        ordersSearchDebounceTimer = null;
+        window.requestAnimationFrame(() => renderOrders());
+      }, 90);
+    }
+
+    function scheduleRenderCompletedOrders() {
+      if (completedSearchDebounceTimer) clearTimeout(completedSearchDebounceTimer);
+      completedSearchDebounceTimer = setTimeout(() => {
+        completedSearchDebounceTimer = null;
+        window.requestAnimationFrame(() => renderCompletedOrders());
+      }, 90);
+    }
 
     function resolveSharedAppId() {
       try {
@@ -6529,7 +6710,11 @@
       } catch (e) {}
 
       if (cloudSyncDb && cloudSyncUser) {
-        pushAllStateToCloud();
+        if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+        cloudPushDebounceTimer = setTimeout(() => {
+          cloudPushDebounceTimer = null;
+          pushAllStateToCloud();
+        }, 220);
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -6539,10 +6724,16 @@
 
     async function pushAllStateToCloud() {
       if (isApplyingRemoteCloudSnapshot) return;
+      if (isCloudPushInFlight) {
+        hasQueuedCloudPush = true;
+        return;
+      }
+      isCloudPushInFlight = true;
       const payload = buildSyncSnapshotPayload();
       safeWriteLocalCache(payload);
 
       if (!cloudSyncDb || !cloudSyncUser) {
+        isCloudPushInFlight = false;
         if (navigator && navigator.onLine === false) {
           updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
         }
@@ -6551,6 +6742,7 @@
 
       const fsMod = window.__fsMod;
       if (!fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.setDoc !== 'function') {
+        isCloudPushInFlight = false;
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6602,92 +6794,19 @@
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
-          // Firestore kuralları yazmaya izin vermediğinde yerel kayıt ve sekme senkronizasyonu aktif kalır
           updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
-      }
-    }
-
-    function loadStateFromStorage() {
-      orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
-      notes = [...INITIAL_NOTES];
-      addedOrderTimestamps = [];
-      addedOrdersCount = 0;
-      auditLogs = [];
-      deletedOrdersTrash = [];
-      registeredGmailAccounts = [];
-      pendingGmailAssignments = [];
-      currentAccountEmail = '';
-      currentRoleKey = 'IZLEYICI';
-      draftRoleKey = 'IZLEYICI';
-      hasCompletedInitialGmailRegistration = false;
-
-      const cached = safeReadLocalCache();
-      if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
-        applySyncSnapshotPayload(cached, true);
-      }
-
-      if (currentAccountEmail) {
-        hasCompletedInitialGmailRegistration = true;
-      }
-
-      normalizeOrderNumbers();
-      updateAuditTrashBadges();
-    }
-
-    function initBrowserTabRealtimeSync() {
-      try {
-        if ('BroadcastChannel' in window) {
-          broadcastChannelSync = new BroadcastChannel('extruder_live_sync_v1');
-          broadcastChannelSync.onmessage = (event) => {
-            const msg = event && event.data;
-            if (msg && msg.type === 'STATE_SYNC' && msg.payload) {
-              safeWriteLocalCache(msg.payload);
-              applySyncSnapshotPayload(msg.payload, false);
-            }
-          };
-        }
-      } catch (e) {}
-
-      window.addEventListener('storage', (event) => {
-        if (event.key === STORAGE_KEY && event.newValue) {
-          try {
-            const parsed = JSON.parse(event.newValue);
-            safeWriteLocalCache(parsed);
-            applySyncSnapshotPayload(parsed, false);
-          } catch (e) {}
-        }
-      });
-    }
-
-    function refreshAllVisibleViewsFromCloud() {
-      updateHeaderRoleUI();
-      updateAddedOrdersBadge();
-      updateAuditTrashBadges();
-      renderOrders();
-      renderCompletedOrders();
-      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
-      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
-      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
-      if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
-
-      if (editingOrderId !== null) {
-        const activeModalOrder = orders.find(o => o.id === editingOrderId);
-        if (activeModalOrder) {
-          const singleKgInput = document.getElementById('activeOperatorKgInput');
-          const isTypingKg = singleKgInput && document.activeElement === singleKgInput;
-          const selectedOp = pendingModalShift ? pendingModalShift.operator : null;
-          OPERATOR_INPUT_CONFIG.forEach(cfg => {
-            if (isTypingKg && selectedOp === cfg.name) return;
-            draftOperatorKgValues[cfg.field] = Number(activeModalOrder[cfg.field]) || 0;
-            draftOperatorKgExpressions[cfg.field] = getOrderOperatorExpression(activeModalOrder, cfg.field);
-          });
-          syncModalOperatorRowsUI();
-          updateModalCalculatedTotals();
-          updateModalShiftBanner();
+      } finally {
+        isCloudPushInFlight = false;
+        if (hasQueuedCloudPush) {
+          hasQueuedCloudPush = false;
+          if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+          cloudPushDebounceTimer = setTimeout(() => {
+            cloudPushDebounceTimer = null;
+            pushAllStateToCloud();
+          }, 180);
         }
       }
     }
