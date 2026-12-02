@@ -3413,6 +3413,12 @@
         working = working.slice(0, trailingNumMatch.index).trim();
       }
 
+      // Baştaki sıra/kod değerini temizle (örn: "31\tBARQUETTE..." veya "31 BARQUETTE...")
+      working = working.replace(/^(?:[A-Za-z0-9_-]{1,6}(?:\t+|\s{2,})|\d{1,4}\s+)/, '').trim();
+
+      // SILICONE ifadesi ve sonrasını metinden çıkar
+      working = working.replace(/\bSILICONE\b[\s\S]*$/i, '').trim();
+
       let article = '';
       let artive = '';
 
@@ -3437,6 +3443,9 @@
           }
         }
       }
+
+      article = article.replace(/\bSILICONE\b[\s\S]*$/i, '').trim();
+      artive = artive.replace(/\bSILICONE\b[\s\S]*$/i, '').trim();
 
       if (!article && !artive) return null;
       return {
