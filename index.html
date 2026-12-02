@@ -757,9 +757,9 @@
     <div class="flex items-center gap-1.5 shrink-0">
       <!-- Canlı Senkronizasyon Durum Rozeti -->
       <span id="liveSyncBadge" title="Canlı Çok Kullanıcılı Senkronizasyon Durumu" class="inline-flex items-center gap-1 bg-white/85 border border-[#B5C9C0] px-2 py-1 rounded-full text-[9.5px] font-extrabold text-slate-600 shadow-2xs transition">
-        <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-        <span id="liveSyncText">Bağlanıyor</span>
-      </span>
+          <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="liveSyncText" data-i18n-dynamic="sync_connecting">Bağlanıyor</span>
+        </span>
       <!-- Rol / Hesap Rozeti -->
       <button id="headerRoleBtn" type="button" onclick="openAccountModal()" title="Rol & Hesap Seçimi" class="inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition">
         <span class="w-1.5 h-1.5 rounded-full bg-[#146C53]"></span>
@@ -993,22 +993,22 @@
     <section id="tab-gecmis-cop" class="hidden space-y-3 pb-2">
       <div class="flex items-start justify-between gap-2 pt-1">
         <div>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Geçmiş &amp; Çöp Kutusu</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.</p>
+          <h2 data-i18n="history_trash_title" class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Geçmiş &amp; Çöp Kutusu</h2>
+          <p data-i18n="history_trash_subtitle" class="text-xs text-slate-500 mt-0.5">Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.</p>
         </div>
         <button type="button" onclick="switchTab('emirler')" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-extrabold text-slate-800 shadow-2xs active:scale-95 transition">
-          <span>← Emirler</span>
+          <span data-i18n="back_to_orders_btn">← Emirler</span>
         </button>
       </div>
 
       <!-- Alt Alan Seçicisi: İşlem Geçmişi / Çöp Kutusu -->
       <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/80 border border-slate-200/90 shadow-2xs">
         <button id="subTabHistoryBtn" type="button" onclick="setAuditTrashSubTab('HISTORY')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5">
-          <span>🕒 İşlem Geçmişi</span>
+          <span data-i18n="subtab_history">🕒 İşlem Geçmişi</span>
           <span id="subTabHistoryCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] tabular-nums">0</span>
         </button>
         <button id="subTabTrashBtn" type="button" onclick="setAuditTrashSubTab('TRASH')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          <span>🗑️ Çöp Kutusu</span>
+          <span data-i18n="subtab_trash">🗑️ Çöp Kutusu</span>
           <span id="subTabTrashCount" class="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] tabular-nums">0</span>
         </button>
       </div>
@@ -1016,8 +1016,8 @@
       <!-- İşlem Geçmişi Listesi -->
       <div id="auditHistoryPanel" class="space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span class="text-[11px] font-extrabold text-slate-600">Son Hareket Kayıtları</span>
-          <button type="button" onclick="clearAuditLogs()" class="text-[10.5px] font-bold text-rose-600 hover:underline">Geçmişi Temizle</button>
+          <span data-i18n="recent_movements_label" class="text-[11px] font-extrabold text-slate-600">Son Hareket Kayıtları</span>
+          <button type="button" onclick="clearAuditLogs()" data-i18n="clear_history_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Geçmişi Temizle</button>
         </div>
         <div id="auditLogList" class="space-y-2"></div>
       </div>
@@ -1025,8 +1025,8 @@
       <!-- Çöp Kutusu / Silinenler Listesi -->
       <div id="trashBinPanel" class="hidden space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span class="text-[11px] font-extrabold text-slate-600">Silinen İş Emirleri</span>
-          <button type="button" onclick="emptyTrashBin()" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
+          <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Silinen İş Emirleri</span>
+          <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
         </div>
         <div id="trashOrdersList" class="space-y-2"></div>
       </div>
@@ -1097,7 +1097,7 @@
           <div id="editModalActionMenuWrap" class="relative shrink-0">
             <button id="editModalSelectMenuBtn" type="button" onclick="toggleEditModalSelectMenu(event)"
               class="inline-flex items-center justify-center gap-0.5 h-[20px] px-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[9.5px] leading-none font-extrabold tracking-wide active:scale-95 transition">
-              <span class="leading-none">GİRİŞ</span>
+              <span data-i18n="status_select" class="leading-none">GİRİŞ</span>
               <svg class="w-2.5 h-2.5 opacity-85 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
               </svg>
@@ -1105,19 +1105,19 @@
             <div id="editModalSelectDropdown" class="hidden absolute ltr:right-0 rtl:left-0 top-full mt-1 z-30 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-1 space-y-0.5">
               <button id="editOrderMetricsBtn" type="button" onclick="handleEditModalSelectAction('EDIT')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-                <span>DÜZENLE</span>
+                <span data-i18n="menu_edit">DÜZENLE</span>
               </button>
               <button id="deleteOrderModalBtn" type="button" onclick="handleEditModalSelectAction('DELETE')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
-                <span>SİL</span>
+                <span data-i18n="delete_note_btn">SİL</span>
               </button>
               <button id="restartOrderModalBtn" type="button" onclick="handleEditModalSelectAction('RESTART')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span>
-                <span>YENİDEN BAŞLAT</span>
+                <span data-i18n="menu_restart">YENİDEN BAŞLAT</span>
               </button>
               <button id="finishOrderMenuBtn" type="button" onclick="handleEditModalSelectAction('FINISH')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-red-600 shrink-0"></span>
-                <span>BİTİR</span>
+                <span data-i18n="menu_finish_action">BİTİR</span>
               </button>
             </div>
           </div>
@@ -1187,8 +1187,8 @@
             onkeydown="if(event.key==='Enter'){event.preventDefault();applyOperatorBelowKgEdit();}else if(event.key==='Escape'){cancelOperatorBelowKgEdit();}"
             placeholder="500+200 veya 700"
             class="flex-1 min-w-0 px-2.5 py-1 bg-white border border-amber-300 focus:border-[#146C53] rounded-lg text-xs font-bold text-slate-900 tabular-nums" />
-          <button type="button" onclick="applyOperatorBelowKgEdit()" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10.5px] font-extrabold shrink-0 transition">Kaydet</button>
-          <button type="button" onclick="cancelOperatorBelowKgEdit()" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
+          <button type="button" onclick="applyOperatorBelowKgEdit()" data-i18n="save_btn" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10.5px] font-extrabold shrink-0 transition">Kaydet</button>
+          <button type="button" onclick="cancelOperatorBelowKgEdit()" data-i18n="cancel_btn" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
         </div>
 
         <!-- Single Unified Operator Selector + KG Input Row -->
@@ -1196,7 +1196,7 @@
           <div class="relative flex-1 min-w-[132px]">
             <select id="operatorSelectDropdown" onchange="onOperatorDropdownChange(this.value)" aria-label="Operatör Seç"
               class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold tracking-tight shadow-2xs cursor-pointer transition">
-              <option value="" class="text-slate-500 font-bold">Operatör Seçin...</option>
+              <option value="" data-i18n="select_operator_ph" class="text-slate-500 font-bold">Operatör Seçin...</option>
               <option value="İSA" class="text-blue-700 font-extrabold">● İSA</option>
               <option value="MUHİDDİN" class="text-[#146C53] font-extrabold">● MUHİDDİN</option>
               <option value="KADDUR" class="text-amber-700 font-extrabold">● KADDUR</option>
@@ -1226,8 +1226,8 @@
       </div>
 
       <!-- Kalan KG <= 150 olduğunda doğrudan açılan tam genişlikte kırmızı TAMAMEN BİTİR butonu -->
-      <div id="lowRemainingFinishChoiceBox" class="hidden pt-0.5">
-        <button id="completeOrderCompletelyBtn" type="button" onclick="confirmCompleteOrderCompletely()" class="w-full py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 border border-red-700 border-b-[3px] border-b-red-900 text-white font-extrabold text-xs tracking-wider uppercase shadow-sm active:scale-95 transition">
+      <div id="lowRemainingFinishChoiceBox" class="hidden pt-0">
+        <button id="completeOrderCompletelyBtn" type="button" onclick="confirmCompleteOrderCompletely()" data-i18n="complete_completely_btn" class="w-full py-1.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 border border-red-700 border-b-2 border-b-red-900 text-white font-extrabold text-[11px] leading-tight tracking-wider uppercase shadow-sm active:scale-95 transition">
           TAMAMEN BİTİR
         </button>
       </div>
@@ -1244,28 +1244,28 @@
           </svg>
         </div>
         <div>
-          <h3 class="text-base font-extrabold text-slate-900 leading-tight">Gmail ile Giriş Yapın</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Yetki ve operatör eşleşmesi için Gmail adresinizi girin.</p>
+          <h3 data-i18n="gmail_login_title" class="text-base font-extrabold text-slate-900 leading-tight">Gmail ile Giriş Yapın</h3>
+          <p data-i18n="gmail_login_sub" class="text-[11px] text-slate-500 mt-0.5">Yetki ve operatör eşleşmesi için Gmail adresinizi girin.</p>
         </div>
       </div>
 
       <div class="space-y-1.5">
-        <label for="onboardingGmailInput" class="block text-[11px] font-bold text-slate-700">Gmail Adresiniz</label>
+        <label for="onboardingGmailInput" data-i18n="gmail_addr_label" class="block text-[11px] font-bold text-slate-700">Gmail Adresiniz</label>
         <input id="onboardingGmailInput" type="email" inputmode="email" autocomplete="email" placeholder="ornek@gmail.com"
           onkeydown="if(event.key==='Enter'){event.preventDefault();submitGmailRegistration();}"
           class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:border-[#146C53] rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400" />
       </div>
 
       <div id="gmailWaitingApprovalNotice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-[11px] font-semibold space-y-1">
-        <div class="font-extrabold">⏳ Yönetici İsim Ataması Bekleniyor</div>
-        <p class="text-[10.5px] text-amber-900/90 leading-snug">Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) size rol atayana kadar salt okunur <strong>İzleyici</strong> modunda devam edebilirsiniz.</p>
+        <div data-i18n="gmail_waiting_title" class="font-extrabold">⏳ Yönetici İsim Ataması Bekleniyor</div>
+        <p data-i18n="gmail_waiting_desc" class="text-[10.5px] text-amber-900/90 leading-snug">Yönetici (oozzkaankrt@gmail.com) size rol atayana kadar salt okunur İzleyici modunda devam edebilirsiniz.</p>
       </div>
 
       <div class="flex flex-col gap-2 pt-1">
-        <button type="button" onclick="submitGmailRegistration()" class="w-full py-2.5 px-4 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide shadow-sm active:scale-95 transition">
+        <button type="button" onclick="submitGmailRegistration()" data-i18n="gmail_login_btn" class="w-full py-2.5 px-4 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide shadow-sm active:scale-95 transition">
           GİRİŞ YAP VE DEVAM ET
         </button>
-        <button id="browseWhileWaitingBtn" type="button" onclick="continueBrowsingWhileWaiting()" class="hidden w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+        <button id="browseWhileWaitingBtn" type="button" onclick="continueBrowsingWhileWaiting()" data-i18n="viewer_continue_btn" class="hidden w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
           İzleyici Olarak Devam Et
         </button>
       </div>
@@ -1277,8 +1277,8 @@
     <div onclick="event.stopPropagation()" class="bg-white w-full max-w-lg rounded-3xl p-4 shadow-2xl max-h-[88vh] overflow-y-auto space-y-3 bottom-sheet-enter">
       <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
         <div>
-          <h3 class="text-sm font-extrabold text-slate-900">Hesap &amp; Gmail Rol Atamaları</h3>
-          <p class="text-[10.5px] text-slate-500">Giriş yapan hesapları yönetin ve operatör ataması yapın.</p>
+          <h3 data-i18n="account_modal_title" class="text-sm font-extrabold text-slate-900">Hesap &amp; Gmail Rol Atamaları</h3>
+          <p data-i18n="account_modal_sub" class="text-[10.5px] text-slate-500">Giriş yapan hesapları yönetin ve operatör ataması yapın.</p>
         </div>
         <button type="button" onclick="closeModal('accountModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
@@ -1290,7 +1290,7 @@
       <div id="roleAssignmentsList" class="space-y-2.5"></div>
 
       <div class="pt-1 flex justify-end gap-2">
-        <button type="button" onclick="closeModal('accountModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Kapat</button>
+        <button type="button" onclick="closeModal('accountModal')" data-i18n="close_btn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Kapat</button>
       </div>
     </div>
   </div>
@@ -1301,7 +1301,7 @@
       <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
         <h3 data-i18n="new_order_modal_title" class="text-sm font-extrabold text-slate-900">Yeni Üretim Emri</h3>
         <div class="flex items-center gap-1.5">
-          <button type="button" onclick="toggleBulkOrderPastePanel()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-200 text-[10.5px] font-extrabold transition">
+          <button type="button" onclick="toggleBulkOrderPastePanel()" data-i18n="bulk_paste_btn" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-200 text-[10.5px] font-extrabold transition">
             Toplu Yapıştır
           </button>
           <button type="button" onclick="closeModal('newOrderModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
@@ -1313,10 +1313,10 @@
       </div>
 
       <div id="bulkOrderPastePanel" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-        <label for="bulkOrderPasteInput" class="block text-[10.5px] font-bold text-slate-700">Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)</label>
+        <label for="bulkOrderPasteInput" data-i18n="bulk_paste_label" class="block text-[10.5px] font-bold text-slate-700">Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)</label>
         <textarea id="bulkOrderPasteInput" rows="4" placeholder="BARQUETTE PLASTIQUE...	BOBINE SF-PET 340 760...	12.500"
           class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900"></textarea>
-        <button type="button" onclick="createOrdersFromBulkPaste()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+        <button type="button" onclick="createOrdersFromBulkPaste()" data-i18n="add_pasted_rows_btn" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
           Yapıştırılan Satırları Ekle
         </button>
       </div>
@@ -1337,7 +1337,7 @@
       </div>
 
       <div class="pt-1 flex gap-2">
-        <button type="button" onclick="closeModal('newOrderModal')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">İptal</button>
+        <button type="button" onclick="closeModal('newOrderModal')" data-i18n="cancel_btn" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">İptal</button>
         <button type="button" onclick="createNewOrder()" data-i18n="create_order_btn" class="flex-1 py-2.5 px-3 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs transition">Emri Oluştur</button>
       </div>
     </div>
@@ -1380,6 +1380,51 @@
         menu_paused: 'Durdu',
         menu_finished: 'Bitti',
         menu_reset: 'GİRİŞ',
+        menu_edit: 'DÜZENLE',
+        menu_restart: 'YENİDEN BAŞLAT',
+        menu_finish_action: 'BİTİR',
+        complete_completely_btn: 'TAMAMEN BİTİR',
+        save_btn: 'Kaydet',
+        cancel_btn: 'İptal',
+        close_btn: 'Kapat',
+        select_operator_ph: 'Operatör Seçin...',
+        history_trash_title: 'Geçmiş & Çöp Kutusu',
+        history_trash_subtitle: 'Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.',
+        back_to_orders_btn: '← Emirler',
+        subtab_history: '🕒 İşlem Geçmişi',
+        subtab_trash: '🗑️ Çöp Kutusu',
+        recent_movements_label: 'Son Hareket Kayıtları',
+        clear_history_btn: 'Geçmişi Temizle',
+        deleted_orders_label: 'Silinen İş Emirleri',
+        empty_trash_btn: 'Çöp Kutusunu Boşalt',
+        no_audit_logs: 'Henüz kayıtlı işlem geçmişi bulunmuyor.',
+        no_trash_orders: 'Çöp kutusunda silinen iş emri bulunmuyor.',
+        restore_btn: 'Geri Al',
+        delete_notification_btn: 'Sil',
+        gmail_login_title: 'Gmail ile Giriş Yapın',
+        gmail_login_sub: 'Yetki ve operatör eşleşmesi için Gmail adresinizi girin.',
+        gmail_addr_label: 'Gmail Adresiniz',
+        gmail_waiting_title: '⏳ Yönetici İsim Ataması Bekleniyor',
+        gmail_waiting_desc: 'Yönetici (oozzkaankrt@gmail.com) size rol atayana kadar salt okunur İzleyici modunda devam edebilirsiniz.',
+        gmail_login_btn: 'GİRİŞ YAP VE DEVAM ET',
+        viewer_continue_btn: 'İzleyici Olarak Devam Et',
+        account_modal_title: 'Hesap & Gmail Rol Atamaları',
+        account_modal_sub: 'Giriş yapan hesapları yönetin ve operatör ataması yapın.',
+        bulk_paste_btn: 'Toplu Yapıştır',
+        bulk_paste_label: 'Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)',
+        add_pasted_rows_btn: 'Yapıştırılan Satırları Ekle',
+        sync_connecting: 'Bağlanıyor',
+        sync_live: 'Canlı',
+        sync_syncing: 'Kaydediliyor',
+        sync_offline: 'Yerel Mod',
+        sync_local_live: 'Yerel Canlı',
+        sync_no_conn: 'Bağlantı Yok',
+        role_mgmt: 'YÖNETİM',
+        role_tech: 'TEKNİSYEN',
+        role_viewer: 'İZLEYİCİ',
+        role_viewer_awaiting: 'İZLEYİCİ (ATAMA BEKLİYOR)',
+        role_viewer_short: 'İZLEYİCİ',
+        no_notes_yet: 'Henüz vardiya notu eklenmedi.',
         progress_label: 'İlerleme',
         excess_label: 'Fazla',
         remaining_label: 'Kalan',
@@ -1476,7 +1521,7 @@
       },
       ar: {
         orders_title: 'أوامر الإنتاج',
-        orders_subtitle: 'ابحث عن أوامر الإنتاج وقم بتحديث مدخلات المشغلين.',
+        orders_subtitle: 'ابحث عن أوامر الإنتاج وقم بتحديث مدخلات الإنتاج.',
         new_order_btn: 'أمر جديد',
         search_order_ph: 'ابحث عن ARTIVE أو ARTICLE THERMOFM',
         filter_period: 'الفترة',
@@ -1498,7 +1543,7 @@
         tap_card_hint: 'اضغط على البطاقة لإدخال الإنتاج',
         orders_listed: (n) => `عرض ${n} أمر إنتاج`,
         no_orders_found: 'لا توجد أوامر تطابق معايير البحث.',
-        no_running_order_box: 'Çalışan Bir iş Emri Yok',
+        no_running_order_box: 'لا يوجد أمر إنتاج قيد التشغيل',
         status_select: 'دخول',
         status_running: '● قيد التشغيل',
         status_paused: '⏸ متوقف',
@@ -1509,6 +1554,51 @@
         menu_paused: 'متوقف',
         menu_finished: 'منتهي',
         menu_reset: 'دخول',
+        menu_edit: 'تعديل',
+        menu_restart: 'إعادة البدء',
+        menu_finish_action: 'إنهاء',
+        complete_completely_btn: 'إنهاء بالكامل',
+        save_btn: 'حفظ',
+        cancel_btn: 'إلغاء',
+        close_btn: 'إغلاق',
+        select_operator_ph: 'اختر المشغل...',
+        history_trash_title: 'السجل وسلة المهملات',
+        history_trash_subtitle: 'تابع جميع سجلات العمليات وأدر أوامر الإنتاج المحذوفة.',
+        back_to_orders_btn: '→ الأوامر',
+        subtab_history: '🕒 سجل العمليات',
+        subtab_trash: '🗑️ سلة المهملات',
+        recent_movements_label: 'أحدث سجلات الحركة',
+        clear_history_btn: 'مسح السجل',
+        deleted_orders_label: 'أوامر الإنتاج المحذوفة',
+        empty_trash_btn: 'إفراغ سلة المهملات',
+        no_audit_logs: 'لا توجد سجلات عمليات محفوظة حتى الآن.',
+        no_trash_orders: 'لا توجد أوامر إنتاج محذوفة في سلة المهملات.',
+        restore_btn: 'استعادة',
+        delete_notification_btn: 'حذف',
+        gmail_login_title: 'تسجيل الدخول عبر Gmail',
+        gmail_login_sub: 'أدخل عنوان Gmail الخاص بك لمطابقة الصلاحيات والمشغل.',
+        gmail_addr_label: 'عنوان Gmail الخاص بك',
+        gmail_waiting_title: '⏳ بانتظار تعيين الاسم من الإدارة',
+        gmail_waiting_desc: 'يمكنك المتابعة في وضع المشاهد للقراءة فقط حتى يقوم المسؤول (oozzkaankrt@gmail.com) بتعيين دور لك.',
+        gmail_login_btn: 'تسجيل الدخول والمتابعة',
+        viewer_continue_btn: 'المتابعة كمشاهد',
+        account_modal_title: 'الحسابات وتعيين أدوار Gmail',
+        account_modal_sub: 'إدارة الحسابات المسجلة وتعيين المشغلين.',
+        bulk_paste_btn: 'لصق جماعي',
+        bulk_paste_label: 'الصق أسطر Excel / القائمة (المنتج · البوبين · كغ)',
+        add_pasted_rows_btn: 'إضافة الأسطر الملصقة',
+        sync_connecting: 'جارٍ الاتصال',
+        sync_live: 'مباشر',
+        sync_syncing: 'جارٍ الحفظ',
+        sync_offline: 'وضع محلي',
+        sync_local_live: 'مباشر محلي',
+        sync_no_conn: 'لا يوجد اتصال',
+        role_mgmt: 'الإدارة',
+        role_tech: 'فني',
+        role_viewer: 'مشاهد',
+        role_viewer_awaiting: 'مشاهد (بانتظار التعيين)',
+        role_viewer_short: 'مشاهد',
+        no_notes_yet: 'لم تتم إضافة ملاحظات وردية بعد.',
         progress_label: 'التقدم',
         excess_label: 'زيادة',
         remaining_label: 'المتبقي',
@@ -1596,7 +1686,7 @@
         end_shift_btn: 'إنهاء',
         shift_started_toast: (op, time) => `تم بدء وردية ${op} (${time})`,
         shift_ended_toast: (op, time) => `تم إنهاء وردية ${op} (${time})`,
-        active_order_running_warning: (orderNo) => `ÇALIŞAN BİR İŞ EMRİ VAR! (#${orderNo} قيد التشغيل)`,
+        active_order_running_warning: (orderNo) => `يوجد أمر إنتاج قيد التشغيل! (#${orderNo} نشط)`,
         select_operator_first_toast: 'يرجى تحديد مربع المشغل أولاً قبل بدء الوردية',
         shift_active_info: (op, startTime) => `✓ ${op} — الوردية نشطة (البدء: ${startTime})`,
         shift_finished_info: (op, startTime, endTime) => `${op} — انتهت الوردية (${startTime || '-'} ← ${endTime})`,
@@ -1616,60 +1706,87 @@
       {
         key: 'YONETIM',
         label: 'YÖNETİM',
+        arLabel: 'الإدارة',
         kind: 'MANAGEMENT',
         operatorCode: null,
         desc: 'Sınırsız yetki · Emir ekle/sil/sırala · KG & Vardiya',
+        arDesc: 'صلاحيات كاملة · إضافة/حذف/ترتيب الأوامر · كغ والوردية',
         emails: ['oozzkaankrt@gmail.com']
       },
       {
         key: 'TEKNISYEN',
         label: 'TEKNİSYEN',
+        arLabel: 'فني',
         kind: 'TECHNICIAN',
         operatorCode: null,
         desc: 'Emir başlat/bitir · Tüm KG girişleri · Vardiya notu',
+        arDesc: 'بدء/إنهاء الأمر · جميع مدخلات الكغ · ملاحظات الوردية',
         emails: []
       },
       {
         key: 'ISA',
         label: 'İSA',
+        arLabel: 'İSA',
         kind: 'OPERATOR',
         operatorCode: 'İSA',
         desc: 'Başlat/Bitir · İsa KG girişi · Vardiya notu',
+        arDesc: 'بدء/إنهاء · إدخال كغ İSA · ملاحظات الوردية',
         emails: []
       },
       {
         key: 'MUHIDDIN',
         label: 'MUHİDDİN',
+        arLabel: 'MUHİDDİN',
         kind: 'OPERATOR',
         operatorCode: 'MUHİDDİN',
         desc: 'Başlat/Bitir · Muhiddin KG girişi · Vardiya notu',
+        arDesc: 'بدء/إنهاء · إدخال كغ MUHİDDİN · ملاحظات الوردية',
         emails: []
       },
       {
         key: 'KADDUR',
         label: 'KADDUR',
+        arLabel: 'KADDUR',
         kind: 'OPERATOR',
         operatorCode: 'KADDUR',
         desc: 'Başlat/Bitir · Kaddur KG girişi · Vardiya notu',
+        arDesc: 'بدء/إنهاء · إدخال كغ KADDUR · ملاحظات الوردية',
         emails: []
       },
       {
         key: 'MUHAMMED',
         label: 'MUHAMMED',
+        arLabel: 'MUHAMMED',
         kind: 'OPERATOR',
         operatorCode: 'MUHAMMED',
         desc: 'Başlat/Bitir · Muhammed KG girişi · Vardiya notu',
+        arDesc: 'بدء/إنهاء · إدخال كغ MUHAMMED · ملاحظات الوردية',
         emails: []
       },
       {
         key: 'IZLEYICI',
         label: 'İZLEYİCİ',
+        arLabel: 'مشاهد',
         kind: 'VIEWER',
         operatorCode: null,
         desc: 'Sadece görüntüleme yetkisi',
+        arDesc: 'صلاحية العرض فقط',
         emails: []
       }
     ];
+
+    function getLocalizedRoleLabel(prof) {
+      if (!prof) return currentLang === 'ar' ? 'الإدارة' : 'YÖNETİM';
+      if (currentLang === 'ar') {
+        return prof.arLabel || prof.label || 'الإدارة';
+      }
+      return String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+    }
+
+    function getLocalizedRoleDesc(prof) {
+      if (!prof) return '';
+      return currentLang === 'ar' ? (prof.arDesc || prof.desc || '') : (prof.desc || '');
+    }
 
     const INITIAL_ORDERS = [
       { id: 1, orderNo: 1, priority: true, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: 'İSA', shiftActive: true, shiftSession: { operator: 'İSA', status: 'ACTIVE', startedAt: '08:00', endedAt: null }, code: 'G1', article: 'ALVEOLE PLASTIQUE PET ŒUF - 15 COMPARTIMENTS - TRANSPARENT 39 GR', artive: 'BOBINE SF-PET 340 760 TRANSPARENT F2', ton: 6131, isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, closed: false, workStatus: 'RUNNING' },
@@ -1971,7 +2088,7 @@
       if (histEl) {
         if (!auditLogs.length) {
           longPressDeleteLogId = null;
-          histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">Henüz kayıtlı işlem geçmişi bulunmuyor.</div>`;
+          histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`;
         } else {
           const seenKeys = new Set();
           const uniqueLogs = auditLogs.filter((item) => {
@@ -2017,9 +2134,9 @@
                     <button type="button"
                       onpointerdown="event.stopPropagation()"
                       onclick="event.stopPropagation(); deleteSingleAuditLog('${safeLogId}')"
-                      title="Bildirimi Sil" aria-label="Bildirimi Sil"
+                      title="${escapeHtml(t('delete_notification_btn'))}" aria-label="${escapeHtml(t('delete_notification_btn'))}"
                       class="px-2.5 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shadow-2xs active:scale-95 transition">
-                      Sil
+                      ${escapeHtml(t('delete_notification_btn'))}
                     </button>
                   ` : ''}
                 </div>
@@ -2033,7 +2150,7 @@
 
       if (trashEl) {
         if (!deletedOrdersTrash.length) {
-          trashEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">Çöp kutusunda silinen iş emri bulunmuyor.</div>`;
+          trashEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_trash_orders'))}</div>`;
         } else {
           trashEl.innerHTML = deletedOrdersTrash.map((entry, idx) => {
             const ord = entry && entry.order ? entry.order : {};
@@ -2041,12 +2158,12 @@
             return `
             <div class="pro-card rounded-2xl p-3 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.artive || ord.article || 'İş Emri')}</span>
-                <button type="button" onclick="restoreOrderFromTrash(${idx})" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold shrink-0 transition">Geri Al</button>
+                <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.artive || ord.article || (currentLang === 'ar' ? 'أمر إنتاج' : 'İş Emri'))}</span>
+                <button type="button" onclick="restoreOrderFromTrash(${idx})" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold shrink-0 transition">${escapeHtml(t('restore_btn'))}</button>
               </div>
               <div class="text-[10.5px] text-slate-600 truncate">${escapeHtml(ord.article || '')}</div>
               <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 tabular-nums">
-                <span>Sipariş: ${fmt(ord.ton)} KG · Üretim: ${fmt(totalKg)} KG</span>
+                <span>${escapeHtml(t('metric_order'))}: ${fmt(ord.ton)} KG · ${escapeHtml(t('metric_prod'))}: ${fmt(totalKg)} KG</span>
                 <span>${escapeHtml(entry.deletedAt || '')}</span>
               </div>
             </div>`;
@@ -2470,11 +2587,11 @@
       const awaiting = isCurrentUserAwaitingGmailAssignment();
       const prof = getActiveRoleProfile();
       const perms = getUserPermissions();
-      const rawLabel = String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+      const rawLabel = getLocalizedRoleLabel(prof);
       const displayName = awaiting
-        ? 'İZLEYİCİ (ATAMA BEKLİYOR)'
+        ? t('role_viewer_awaiting')
         : (perms.isBlockedByAnotherActiveOperator
-            ? `${rawLabel} · İZLEYİCİ`
+            ? `${rawLabel} · ${t('role_viewer_short')}`
             : rawLabel);
       const badge = document.getElementById('headerUserBadge');
       const roleBtn = document.getElementById('headerRoleBtn');
@@ -2500,7 +2617,7 @@
         const canWriteNote = !awaiting && perms.canAddNote;
         noteInputEl.disabled = !canWriteNote;
         noteInputEl.placeholder = perms.isBlockedByAnotherActiveOperator
-          ? `${perms.activeRunningOperator} aktif olduğu için İzleyici modundasınız...`
+          ? `${perms.activeRunningOperator} (${t('running_banner_upper')})`
           : t('note_ph');
       }
     }
@@ -2558,20 +2675,20 @@
         .join('');
 
       const rowsHtml = !entries.length
-        ? `<div class="text-[11px] text-amber-900/80 py-1">Henüz Gmail ile giriş yapan başka kullanıcı yok.</div>`
+        ? `<div class="text-[11px] text-amber-900/80 py-1">${currentLang === 'ar' ? 'لا يوجد مستخدمون آخرون سجلوا دخولهم عبر Gmail حتى الآن.' : 'Henüz Gmail ile giriş yapan başka kullanıcı yok.'}</div>`
         : entries.map((item) => {
             const safeEmail = escapeHtml(item.email);
             const isAssigned = Boolean(item.assignedRoleKey);
             return `
               <div onclick="event.stopPropagation()" class="p-2.5 rounded-xl bg-white border ${isAssigned ? 'border-emerald-200' : 'border-amber-300'} flex items-center gap-2 shadow-2xs">
                 ${canAssignGmail ? `
-                  <select aria-label="İsim / Rol Ata" onchange="assignPendingGmailToRole('${safeEmail}', this.value)"
+                  <select aria-label="${currentLang === 'ar' ? 'تعيين الاسم / الدور' : 'İsim / Rol Ata'}" onchange="assignPendingGmailToRole('${safeEmail}', this.value)"
                     class="shrink-0 max-w-[128px] px-2 py-1.5 rounded-lg border text-[10.5px] font-extrabold cursor-pointer transition ${isAssigned ? 'bg-emerald-50 border-emerald-300 text-[#0F5C45]' : 'bg-amber-50 border-amber-400 text-amber-950'}">
                     ${roleOptionsHtml(item.assignedRoleKey)}
                   </select>
                 ` : `
                   <span class="px-2 py-1 rounded-lg ${isAssigned ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'} text-[10px] font-extrabold shrink-0">
-                    ${isAssigned ? escapeHtml(item.assignedRoleLabel) : 'İzleyici'}
+                    ${isAssigned ? escapeHtml(item.assignedRoleLabel) : escapeHtml(t('role_viewer_short'))}
                   </span>
                 `}
                 <div class="min-w-0 flex-1">
@@ -2581,15 +2698,15 @@
                   </div>
                   <div class="text-[10px] mt-0.5 flex flex-wrap items-center gap-1.5">
                     ${isAssigned
-                      ? `<span class="text-[#0F5C45] font-bold">Yetkili: ${escapeHtml(item.assignedRoleLabel)}</span>`
-                      : `<span class="text-amber-800 font-bold">İsim atanana kadar İzleyici (değişiklik yapamaz)</span>`}
+                      ? `<span class="text-[#0F5C45] font-bold">${currentLang === 'ar' ? 'الصلاحية' : 'Yetkili'}: ${escapeHtml(item.assignedRoleLabel)}</span>`
+                      : `<span class="text-amber-800 font-bold">${currentLang === 'ar' ? 'مشاهد حتى تعيين الاسم (لا يمكن التعديل)' : 'İsim atanana kadar İzleyici (değişiklik yapamaz)'}</span>`}
                     ${item.registeredAt && item.registeredAt !== '-' ? `<span class="text-slate-400 tabular-nums">· ${escapeHtml(item.registeredAt)}</span>` : ''}
                   </div>
                 </div>
                 ${canAssignGmail ? `
                   <button type="button" onclick="removePendingGmailFromWaitlist('${safeEmail}')"
-                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0 transition" title="Listeden Kaldır">
-                    Sil
+                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0 transition" title="${escapeHtml(t('delete_note_btn'))}">
+                    ${escapeHtml(t('delete_note_btn'))}
                   </button>
                 ` : ''}
               </div>`;
@@ -2599,11 +2716,11 @@
         <div onclick="event.stopPropagation()" class="p-3 rounded-2xl border border-amber-300 bg-amber-50/80 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-[11px] font-extrabold text-amber-950">Giriş Yapan Gmail Hesapları &amp; İsim Atama</div>
-              <div class="text-[10px] text-amber-900/80">Gmail adresinin önündeki menüden isim seçerek atama yapın</div>
+              <div class="text-[11px] font-extrabold text-amber-950">${currentLang === 'ar' ? 'حسابات Gmail المسجلة وتعيين الأسماء' : 'Giriş Yapan Gmail Hesapları & İsim Atama'}</div>
+              <div class="text-[10px] text-amber-900/80">${currentLang === 'ar' ? 'اختر اسماً من القائمة أمام عنوان Gmail للتعيين' : 'Gmail adresinin önündeki menüden isim seçerek atama yapın'}</div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              ${pendingCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black tabular-nums">${pendingCount} Bekliyor</span>` : ''}
+              ${pendingCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black tabular-nums">${pendingCount} ${currentLang === 'ar' ? 'قيد الانتظار' : 'Bekliyor'}</span>` : ''}
               <span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-950 text-[10px] font-black tabular-nums">${entries.length}</span>
             </div>
           </div>
@@ -2620,25 +2737,25 @@
           <div class="p-3 rounded-2xl border ${canAssignGmail ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/80 border-amber-200'} space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-[11px] font-extrabold text-slate-900">Gmail Atama Yetkisi</div>
-                <div class="text-[10px] text-slate-600">${canAssignGmail ? `Yetkili hesap: ${escapeHtml(GMAIL_ADMIN_EMAIL)} (Tüm atamalar açık)` : `Gmail atamaları yalnızca ${escapeHtml(GMAIL_ADMIN_EMAIL)} hesabına açıktır`}</div>
+                <div class="text-[11px] font-extrabold text-slate-900">${currentLang === 'ar' ? 'صلاحية تعيين Gmail' : 'Gmail Atama Yetkisi'}</div>
+                <div class="text-[10px] text-slate-600">${canAssignGmail ? `${currentLang === 'ar' ? 'الحساب المخول' : 'Yetkili hesap'}: ${escapeHtml(GMAIL_ADMIN_EMAIL)}` : `${currentLang === 'ar' ? 'تعيينات Gmail مخصصة لـ' : 'Gmail atamaları yalnızca'} ${escapeHtml(GMAIL_ADMIN_EMAIL)}`}</div>
               </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${canAssignGmail ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900'}">${canAssignGmail ? 'YETKİLİ' : 'KİLİTLİ'}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${canAssignGmail ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900'}">${canAssignGmail ? (currentLang === 'ar' ? 'مخول' : 'YETKİLİ') : (currentLang === 'ar' ? 'مقفل' : 'KİLİTLİ')}</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <label for="activeGmailSessionInput" class="text-[10px] font-bold text-slate-700 shrink-0">Aktif Gmail:</label>
+              <label for="activeGmailSessionInput" class="text-[10px] font-bold text-slate-700 shrink-0">${currentLang === 'ar' ? 'Gmail النشط:' : 'Aktif Gmail:'}</label>
               <input id="activeGmailSessionInput" type="email" value="${escapeHtml(currentAccountEmail)}"
                 onchange="updateCurrentAccountEmail(this.value)"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();updateCurrentAccountEmail(this.value);}"
                 class="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-800" />
               <button type="button" onclick="recheckGmailAssignmentStatus()"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-extrabold shrink-0 transition">
-                Durum Kontrol
+                ${currentLang === 'ar' ? 'فحص الحالة' : 'Durum Kontrol'}
               </button>
               ${currentAccountEmail ? `
                 <button type="button" onclick="logoutCurrentGmailAccount()"
                   class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0 transition">
-                  Çıkış Yap
+                  ${currentLang === 'ar' ? 'خروج' : 'Çıkış Yap'}
                 </button>
               ` : ''}
             </div>
@@ -2654,10 +2771,10 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-extrabold text-slate-900">${escapeHtml(mgmtProfile.label)}</span>
+                    <span class="text-xs font-extrabold text-slate-900">${escapeHtml(getLocalizedRoleLabel(mgmtProfile))}</span>
                     <span class="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[9.5px] font-extrabold text-slate-600 tabular-nums">${emailList.length} Gmail</span>
                   </div>
-                  <div class="text-[10px] text-slate-500 truncate">${escapeHtml(mgmtProfile.desc)}</div>
+                  <div class="text-[10px] text-slate-500 truncate">${escapeHtml(getLocalizedRoleDesc(mgmtProfile))}</div>
                 </div>
                 <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-[#146C53] bg-[#146C53] text-white' : 'border-slate-300 bg-white'} text-[9px] font-bold">
                   ${isSelected ? '✓' : ''}
@@ -2668,15 +2785,15 @@
                   ${emailList.map((em, idx) => `
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700">
                       <span>${escapeHtml(em)}</span>
-                      ${canAssignGmail && String(em).toLowerCase() !== GMAIL_ADMIN_EMAIL.toLowerCase() ? `<button type="button" onclick="removeRoleEmail('${mgmtProfile.key}', ${idx})" class="text-rose-500 hover:text-rose-700 font-extrabold leading-none" title="Kaldır">×</button>` : ''}
+                      ${canAssignGmail && String(em).toLowerCase() !== GMAIL_ADMIN_EMAIL.toLowerCase() ? `<button type="button" onclick="removeRoleEmail('${mgmtProfile.key}', ${idx})" class="text-rose-500 hover:text-rose-700 font-extrabold leading-none" title="${escapeHtml(t('delete_note_btn'))}">×</button>` : ''}
                     </span>
                   `).join('')}
                 </div>
                 ${canAssignGmail ? `
                   <div class="flex gap-1.5">
-                    <input id="gmailInput-${mgmtProfile.key}" type="email" placeholder="2. veya 3. Yönetim Gmail ekle (ornek@gmail.com)" onkeydown="if(event.key==='Enter'){event.preventDefault();addRoleEmail('${mgmtProfile.key}');}"
+                    <input id="gmailInput-${mgmtProfile.key}" type="email" placeholder="ornek@gmail.com" onkeydown="if(event.key==='Enter'){event.preventDefault();addRoleEmail('${mgmtProfile.key}');}"
                       class="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-800" />
-                    <button type="button" onclick="addRoleEmail('${mgmtProfile.key}')" class="px-2.5 py-1 rounded-lg bg-[#146C53] text-white text-[10px] font-bold hover:bg-[#0F5C45] transition">Ekle</button>
+                    <button type="button" onclick="addRoleEmail('${mgmtProfile.key}')" class="px-2.5 py-1 rounded-lg bg-[#146C53] text-white text-[10px] font-bold hover:bg-[#0F5C45] transition">${escapeHtml(t('add_btn'))}</button>
                   </div>
                 ` : ''}
               </div>
@@ -4167,12 +4284,14 @@
       if (endBtn) {
         const perms = getUserPermissions();
         const activeOpOnOrder = getActiveOperatorName(order);
-        const isOrderCurrentlyRunning = Boolean(
+        const hasActiveShiftOrSession = Boolean(
           order &&
           !order.closed &&
-          getWorkStatus(order) === 'RUNNING' &&
-          Boolean(order.shiftActive) &&
-          Boolean(activeOpOnOrder)
+          (
+            (getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive) && Boolean(activeOpOnOrder)) ||
+            (order.shiftSession && order.shiftSession.status === 'ACTIVE') ||
+            (pendingModalShift && pendingModalShift.status === 'ACTIVE')
+          )
         );
         const canEndByRole = perms.isManagement || perms.isTechnician || (
           perms.isOperator &&
@@ -4180,7 +4299,7 @@
           Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = isOrderCurrentlyRunning && canEndByRole;
+        const canEnd = hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('opacity-50', false);
@@ -4326,6 +4445,17 @@
       }
     }
 
+    function showLowRemainingFinishChoice(remainingKg = 0) {
+      const order = orders.find(o => o.id === (pendingFinishDecisionOrderId ?? editingOrderId));
+      if (order) {
+        pendingFinishDecisionOrderId = order.id;
+      }
+      const boxEl = document.getElementById('lowRemainingFinishChoiceBox');
+      if (boxEl) {
+        boxEl.classList.remove('hidden');
+      }
+    }
+
     function confirmContinueOperatorShift() {
       const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
       const order = orders.find(o => o.id === targetId);
@@ -4346,7 +4476,6 @@
       hideLowRemainingFinishChoice();
       if (!order) return;
 
-      const perms = getUserPermissions();
       const singleKgInput = document.getElementById('activeOperatorKgInput');
       const selectEl = document.getElementById('operatorSelectDropdown');
       const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
@@ -4357,25 +4486,27 @@
         const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
         if (targetCfg) {
           const cleanedExpr = sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '');
-          const parsedKg = parseKgInput(cleanedExpr);
+          const prevSavedExpr = sanitizeKgExpression((order.operatorKgExpressions && order.operatorKgExpressions[targetCfg.field]) || '').replace(/\++$/, '');
+          const prevSavedNum = Number(order[targetCfg.field]) || 0;
+          const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+          const mergedExpr = cleanedExpr
+            ? (baseExpr ? `${baseExpr}+${cleanedExpr}` : cleanedExpr)
+            : (sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '') || baseExpr);
+          const parsedKg = mergedExpr ? parseKgInput(mergedExpr) : prevSavedNum;
           draftOperatorKgValues[targetCfg.field] = parsedKg;
-          draftOperatorKgExpressions[targetCfg.field] = cleanedExpr || (parsedKg > 0 ? String(parsedKg) : '');
+          draftOperatorKgExpressions[targetCfg.field] = mergedExpr;
         }
       }
-      if (perms.canEditKg && isOrderStartedForKgInput(order)) {
-        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-          order.operatorKgExpressions = {};
-        }
-        const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-        OPERATOR_INPUT_CONFIG.forEach(cfg => {
-          const canEditThisOp = canOperatorEnterKgOnOrder(order, cfg.name) && (!shiftOwnerOp || cfg.name === shiftOwnerOp);
-          if (!canEditThisOp) return;
-          const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
-          const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
-          order[cfg.field] = numericVal;
-          order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
-        });
+
+      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+        order.operatorKgExpressions = {};
       }
+      OPERATOR_INPUT_CONFIG.forEach(cfg => {
+        const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
+        const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
+        order[cfg.field] = numericVal;
+        order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
+      });
 
       const nowClock = formatClockTime();
       const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
@@ -4405,7 +4536,7 @@
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
       recordAuditLog('COMPLETE_ORDER', 'Üretim bitti (Tamamen Kapatıldı)', `Bitiş saati: ${nowClock}`, order);
       saveStateToStorage();
-      showToast(`#${order.orderNo || order.id} iş emri tamamen bitirilerek Bitenler sayfasına eklendi`);
+      showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
 
     function performNormalOperatorShiftEnd(order, selectedOp, selectEl) {
@@ -6041,7 +6172,7 @@
       if (!listEl) return;
 
       if (!notes.length) {
-        listEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">Henüz vardiya notu eklenmedi.</div>`;
+        listEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_notes_yet'))}</div>`;
         return;
       }
 
@@ -6153,6 +6284,12 @@
       if (langLabel) langLabel.textContent = currentLang === 'tr' ? '🇩🇿' : '🇹🇷';
       document.documentElement.setAttribute('lang', currentLang);
       document.documentElement.setAttribute('dir', currentLang === 'ar' ? 'rtl' : 'ltr');
+      const syncTextEl = document.getElementById('liveSyncText');
+      const syncKey = syncTextEl && syncTextEl.getAttribute('data-i18n-dynamic');
+      if (syncTextEl && syncKey) {
+        syncTextEl.textContent = t(syncKey);
+      }
+      updateHeaderRoleUI();
     }
 
     function toggleLanguage() {
@@ -6164,6 +6301,8 @@
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
       if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
+      if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
+      if (!document.getElementById('accountModal')?.classList.contains('hidden')) openAccountModal();
       saveStateToStorage();
     }
 
@@ -6278,19 +6417,23 @@
       if (state === 'LIVE') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-        textEl.textContent = customLabel || 'Canlı';
+        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_live');
+        textEl.textContent = customLabel || t('sync_live');
       } else if (state === 'SYNCING') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
-        textEl.textContent = customLabel || 'Kaydediliyor';
+        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
+        textEl.textContent = customLabel || t('sync_syncing');
       } else if (state === 'OFFLINE') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-        textEl.textContent = customLabel || 'Yerel Mod';
+        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
+        textEl.textContent = customLabel || t('sync_offline');
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-        textEl.textContent = customLabel || 'Bağlanıyor';
+        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
+        textEl.textContent = customLabel || t('sync_connecting');
       }
     }
 
