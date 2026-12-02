@@ -1158,19 +1158,19 @@
         <div class="grid grid-cols-4 gap-1.5">
           <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition">
             <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span></div>
           </div>
           <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition">
             <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span></div>
           </div>
           <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition">
             <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span></div>
           </div>
           <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition">
             <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
-            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span> <span class="text-[8.5px] font-bold text-slate-400">KG</span></div>
+            <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span></div>
           </div>
         </div>
 
@@ -1193,15 +1193,9 @@
               onblur="onSingleOperatorInputBlur(this)"
               oninput="onSingleOperatorKgInput(this)"
               onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSingleOperatorInput();}"
-              class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-sm font-black text-slate-900 ltr:text-right rtl:text-left tabular-nums shadow-2xs transition" />
-            <span class="pointer-events-none absolute ltr:right-2.5 rtl:left-2.5 top-1/2 -translate-y-1/2 text-[9px] font-extrabold text-slate-400 tracking-wider">KG</span>
+              class="w-full px-3 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-sm font-black text-slate-900 ltr:text-right rtl:text-left tabular-nums shadow-2xs transition" />
           </div>
         </div>
-      </div>
-
-      <!-- Shift Status Prompt Bar -->
-      <div id="modalShiftStatusText" class="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200/90 rounded-xl px-3 py-1.5">
-        Vardiya başlatmak için bir operatör kutucuğu seçin
       </div>
 
       <!-- Start / End Shift Action Buttons -->
@@ -1210,158 +1204,124 @@
           BAŞLAT
         </button>
         <button id="endShiftBtn" type="button" onclick="endOperatorShift()" data-i18n="end_shift_btn" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs tracking-wide shadow-2xs active:scale-95 transition">
-          BİTİR
+          BİTİŞ
         </button>
       </div>
 
-      <!-- Kalan KG <= 150 olduğunda açılan DEVAM ET / TAMAMEN BİTİR karar kutusu -->
-      <div id="lowRemainingFinishChoiceBox" class="hidden rounded-2xl bg-amber-50 border border-amber-300 p-2.5 space-y-2 shadow-xs">
-        <div id="lowRemainingFinishChoiceText" class="text-[11px] font-extrabold text-amber-950 text-center tabular-nums">
-          Kalan miktar 150 KG ve altında. İş emri nasıl sonlandırılsın?
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="continueShiftBtn" type="button" onclick="confirmContinueOperatorShift()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs tracking-wide shadow-2xs active:scale-95 transition">
-            DEVAM ET
-          </button>
-          <button id="completeOrderCompletelyBtn" type="button" onclick="confirmCompleteOrderCompletely()" class="py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs tracking-wide shadow-2xs active:scale-95 transition">
-            TAMAMEN BİTİR
-          </button>
-        </div>
+      <!-- Kalan KG <= 150 olduğunda doğrudan açılan tam genişlikte kırmızı TAMAMEN BİTİR butonu -->
+      <div id="lowRemainingFinishChoiceBox" class="hidden pt-0.5">
+        <button id="completeOrderCompletelyBtn" type="button" onclick="confirmCompleteOrderCompletely()" class="w-full py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 border border-red-700 border-b-[3px] border-b-red-900 text-white font-extrabold text-xs tracking-wider uppercase shadow-sm active:scale-95 transition">
+          TAMAMEN BİTİR
+        </button>
       </div>
-
-      <!-- Save & Exit Action Button -->
-      <button id="saveAndExitOrderBtn" type="button" onclick="saveOrderEdits()" data-i18n="save_changes_btn"
-        class="w-full py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs tracking-wide shadow-md active:scale-95 transition">
-        KAYDET ve ÇIK
-      </button>
     </div>
   </div>
 
-  <!-- MODAL 2: NEW PRODUCTION ORDER -->
-  <div id="newOrderModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl bottom-sheet-enter max-h-[92vh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 data-i18n="new_order_modal_title" class="text-base font-extrabold text-slate-900">Yeni Üretim Emri</h3>
-          <p class="text-[11px] text-slate-500">Bobin / levha kodu, ürün adı ve hedef tonaj girin</p>
+  <!-- MODAL 2: İLK GİRİŞ GMAIL KAYIT PENCERESİ -->
+  <div id="gmailOnboardingModal" class="fixed inset-0 z-[70] hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 bottom-sheet-enter">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-[#146C53] text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
         </div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900 leading-tight">Gmail ile Giriş Yapın</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Yetki ve operatör eşleşmesi için Gmail adresinizi girin.</p>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="onboardingGmailInput" class="block text-[11px] font-bold text-slate-700">Gmail Adresiniz</label>
+        <input id="onboardingGmailInput" type="email" inputmode="email" autocomplete="email" placeholder="ornek@gmail.com"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();submitGmailRegistration();}"
+          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:border-[#146C53] rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400" />
+      </div>
+
+      <div id="gmailWaitingApprovalNotice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-[11px] font-semibold space-y-1">
+        <div class="font-extrabold">⏳ Yönetici İsim Ataması Bekleniyor</div>
+        <p class="text-[10.5px] text-amber-900/90 leading-snug">Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) size rol atayana kadar salt okunur <strong>İzleyici</strong> modunda devam edebilirsiniz.</p>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-1">
+        <button type="button" onclick="submitGmailRegistration()" class="w-full py-2.5 px-4 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide shadow-sm active:scale-95 transition">
+          GİRİŞ YAP VE DEVAM ET
+        </button>
+        <button id="browseWhileWaitingBtn" type="button" onclick="continueBrowsingWhileWaiting()" class="hidden w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+          İzleyici Olarak Devam Et
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ROL & GMAIL HESAP YÖNETİMİ -->
+  <div id="accountModal" onclick="if(event.target===this){closeModal('accountModal');}" class="fixed inset-0 z-[65] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-lg rounded-3xl p-4 shadow-2xl max-h-[88vh] overflow-y-auto space-y-3 bottom-sheet-enter">
+      <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Hesap &amp; Gmail Rol Atamaları</h3>
+          <p class="text-[10.5px] text-slate-500">Giriş yapan hesapları yönetin ve operatör ataması yapın.</p>
+        </div>
+        <button type="button" onclick="closeModal('accountModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="roleAssignmentsList" class="space-y-2.5"></div>
+
+      <div class="pt-1 flex justify-end gap-2">
+        <button type="button" onclick="closeModal('accountModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: YENİ ÜRETİM EMRİ OLUŞTURMA -->
+  <div id="newOrderModal" onclick="if(event.target===this){closeModal('newOrderModal');}" class="fixed inset-0 z-[65] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-3xl p-4 shadow-2xl max-h-[90vh] overflow-y-auto space-y-3 bottom-sheet-enter">
+      <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+        <h3 data-i18n="new_order_modal_title" class="text-sm font-extrabold text-slate-900">Yeni Üretim Emri</h3>
         <div class="flex items-center gap-1.5">
-          <button id="toggleBulkPasteBtn" type="button" onclick="toggleBulkOrderPastePanel()"
-            class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-300 text-[10.5px] font-extrabold active:scale-95 transition">
+          <button type="button" onclick="toggleBulkOrderPastePanel()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-200 text-[10.5px] font-extrabold transition">
             Toplu Yapıştır
           </button>
-          <button type="button" onclick="closeModal('newOrderModal')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          <button type="button" onclick="closeModal('newOrderModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
           </button>
         </div>
       </div>
 
-      <div id="bulkOrderPastePanel" class="hidden p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <label for="bulkOrderPasteInput" class="block text-[11px] font-extrabold text-slate-800">
-            Toplu Satır Yapıştır (Ürün Adı · Bobin Kodu · KG)
-          </label>
-          <span class="text-[9.5px] font-bold text-[#0F5C45]">Satır başı 1 emir</span>
-        </div>
-        <textarea id="bulkOrderPasteInput" rows="5"
-          placeholder="BARQUETTE PLASTIQUE PET ...	BOBINE SF-PET 220 785 ...	10.147"
-          class="w-full px-3 py-2 bg-white border border-emerald-200 focus:border-[#146C53] rounded-xl text-[11px] font-medium text-slate-900 leading-relaxed"></textarea>
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] text-slate-600">Tab, çoklu boşluk veya <b>BOBINE</b> ayrımı otomatik algılanır.</span>
-          <button type="button" onclick="createOrdersFromBulkPaste()"
-            class="px-3.5 py-2 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white text-[11px] font-extrabold shadow-2xs active:scale-95 transition shrink-0">
-            Emirleri Toplu Aç
-          </button>
-        </div>
+      <div id="bulkOrderPastePanel" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+        <label for="bulkOrderPasteInput" class="block text-[10.5px] font-bold text-slate-700">Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)</label>
+        <textarea id="bulkOrderPasteInput" rows="4" placeholder="BARQUETTE PLASTIQUE...	BOBINE SF-PET 340 760...	12.500"
+          class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900"></textarea>
+        <button type="button" onclick="createOrdersFromBulkPaste()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
+          Yapıştırılan Satırları Ekle
+        </button>
       </div>
 
-      <div class="space-y-3">
+      <div class="space-y-2.5">
         <div>
           <label for="newArtive" data-i18n="artive_label" class="block text-[11px] font-bold text-slate-700 mb-1">ARTIVE (Bobin / Levha Kodu)</label>
-          <input id="newArtive" type="text" placeholder="Örn: BOBINE SF-PET 340 760 TRANSPARENT F2"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();createNewOrder();}"
-            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900" />
+          <input id="newArtive" type="text" placeholder="BOBINE SF-PET 340 760 TRANSPARENT F2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900" />
         </div>
-
         <div>
           <label for="newArticle" data-i18n="article_label" class="block text-[11px] font-bold text-slate-700 mb-1">ARTICLE THERMOFM (Ürün Adı)</label>
-          <input id="newArticle" type="text" placeholder="Ürün açıklaması girin..."
-            onkeydown="if(event.key==='Enter'){event.preventDefault();createNewOrder();}"
-            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900" />
+          <input id="newArticle" type="text" placeholder="BARQUETTE PLASTIQUE PET..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900" />
         </div>
-
         <div>
           <label for="newTon" data-i18n="ton_label" class="block text-[11px] font-bold text-slate-700 mb-1">Hedef Tonaj (TON - KG)</label>
-          <input id="newTon" type="text" inputmode="decimal" placeholder="Örn: 12500"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();createNewOrder();}"
-            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-extrabold text-slate-900 tabular-nums" />
+          <input id="newTon" type="text" inputmode="decimal" placeholder="10000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 tabular-nums" />
         </div>
       </div>
 
-      <button type="button" onclick="createNewOrder()" data-i18n="create_order_btn"
-        class="w-full bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-md active:scale-95 transition">
-        Emri Oluştur
-      </button>
-    </div>
-  </div>
-
-  <!-- MODAL 4: ROLE / OPERATOR SELECTION -->
-  <div id="accountModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl bottom-sheet-enter max-h-[92vh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center font-extrabold text-sm text-[#146C53]">R</div>
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900">Aktif Rol & Yetki Seçimi</h3>
-            <p class="text-[11px] text-slate-500">Yönetim, Operatör veya İzleyici profili seçin</p>
-          </div>
-        </div>
-        <button id="closeAccountModalBtn" type="button" onclick="closeModal('accountModal')" class="p-2 rounded-full bg-slate-100 text-slate-500">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <div id="roleAssignmentsList" class="space-y-2"></div>
-      <button type="button" onclick="applySelectedRoleProfile()" class="w-full bg-slate-950 hover:bg-slate-800 border border-slate-900 text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-[0_6px_16px_-6px_rgba(15,23,42,0.55)] active:scale-95 transition">
-        Seçimi Onayla
-      </button>
-    </div>
-  </div>
-
-  <!-- MODAL 5: İLK GİRİŞ GMAIL KAYIT & ATAMA BEKLEME EKRANI -->
-  <div id="gmailOnboardingModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
-      <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-2xl bg-[#146C53] text-white flex items-center justify-center font-extrabold text-base shadow-xs shrink-0">@</div>
-        <div class="min-w-0">
-          <h3 class="text-base font-extrabold text-slate-900">Gmail ile Kayıt &amp; Erişim</h3>
-          <p class="text-[11px] text-slate-500">Devam etmek için Gmail adresinizi kaydedin</p>
-        </div>
-      </div>
-
-      <div class="space-y-2">
-        <label for="onboardingGmailInput" class="block text-[11px] font-extrabold text-slate-700">Gmail Adresiniz</label>
-        <input id="onboardingGmailInput" type="email" autocomplete="email" placeholder="ornek@gmail.com"
-          onkeydown="if(event.key==='Enter'){event.preventDefault();submitGmailRegistration();}"
-          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:border-[#146C53] rounded-xl text-xs font-bold text-slate-900" />
-      </div>
-
-      <div id="gmailWaitingApprovalNotice" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 space-y-1">
-        <div class="text-xs font-extrabold text-amber-950">İsim / Rol Ataması Bekleniyor</div>
-        <p id="gmailWaitingApprovalDetail" class="text-[11px] text-amber-900 leading-relaxed">
-          Kaydınız alındı. Yönetici (<span class="font-bold">oozzkaankrt@gmail.com</span>) Gmail hesabınıza isim ve yetki ataması yapana kadar sayfada gezinebilirsiniz; ancak değişiklik yapamazsınız.
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2 pt-1">
-        <button id="registerGmailSubmitBtn" type="button" onclick="submitGmailRegistration()"
-          class="flex-1 bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs tracking-wide py-3 px-4 rounded-full shadow-md active:scale-95 transition">
-          Gmail ile Kayıt Ol
-        </button>
-        <button id="browseWhileWaitingBtn" type="button" onclick="continueBrowsingWhileWaiting()"
-          class="hidden px-4 py-3 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs active:scale-95 transition">
-          Sayfada Gezin
-        </button>
+      <div class="pt-1 flex gap-2">
+        <button type="button" onclick="closeModal('newOrderModal')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">İptal</button>
+        <button type="button" onclick="createNewOrder()" data-i18n="create_order_btn" class="flex-1 py-2.5 px-3 rounded-xl bg-[#146C53] hover:bg-[#0F5C45] text-white font-extrabold text-xs transition">Emri Oluştur</button>
       </div>
     </div>
   </div>
@@ -1487,7 +1447,7 @@
         running_operator_badge: 'OPERATÖR',
         start_shift_prompt: 'İŞ EMRİNİ BAŞLAT!',
         start_shift_btn: 'BAŞLAT',
-        end_shift_btn: 'BİTİR',
+        end_shift_btn: 'BİTİŞ',
         shift_started_toast: (op, time) => `${op} için vardiya başlatıldı (${time})`,
         shift_ended_toast: (op, time) => `${op} için vardiya bitirildi (${time})`,
         active_order_running_warning: (orderNo) => `ÇALIŞAN BİR İŞ EMRİ VAR! (#${orderNo} aktif)`,
@@ -3558,7 +3518,11 @@
       const wStatus = getWorkStatus(order);
       const isRunning = wStatus === 'RUNNING';
       const hasProduction = !isRunning && getProd(order) > 0;
-      const isRunningShiftEnded = isRunning && (!activeOp || (order.shiftSession && order.shiftSession.status === 'ENDED'));
+      const isShiftEndedNow = Boolean(
+        (pendingModalShift && pendingModalShift.status === 'ENDED') ||
+        (order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive)
+      );
+      const isRunningShiftEnded = isRunning && (!activeOp || isShiftEndedNow);
 
       const modalCardTone = isRunning
         ? (isRunningShiftEnded
@@ -3880,23 +3844,41 @@
       }
 
       if (startBtn) {
-        const canStart = Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const isOrderCurrentlyRunning = Boolean(
+          order &&
+          !order.closed &&
+          getWorkStatus(order) === 'RUNNING' &&
+          Boolean(order.shiftActive) &&
+          Boolean(getActiveOperatorName(order))
+        );
+        const canStart = !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
-        startBtn.classList.toggle('opacity-50', !canStart);
+        startBtn.classList.toggle('opacity-40', !canStart);
+        startBtn.classList.toggle('opacity-50', false);
+        startBtn.classList.toggle('cursor-not-allowed', !canStart);
       }
 
       if (endBtn) {
         const perms = getUserPermissions();
         const activeOpOnOrder = getActiveOperatorName(order);
+        const isOrderCurrentlyRunning = Boolean(
+          order &&
+          !order.closed &&
+          getWorkStatus(order) === 'RUNNING' &&
+          Boolean(order.shiftActive) &&
+          Boolean(activeOpOnOrder)
+        );
         const canEndByRole = perms.isManagement || perms.isTechnician || (
           perms.isOperator &&
           !perms.isBlockedByAnotherActiveOperator &&
           Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = Boolean(order) && !order.closed && canEndByRole;
+        const canEnd = isOrderCurrentlyRunning && canEndByRole;
         endBtn.disabled = !canEnd;
-        endBtn.classList.toggle('opacity-50', !canEnd);
+        endBtn.classList.toggle('opacity-40', !canEnd);
+        endBtn.classList.toggle('opacity-50', false);
+        endBtn.classList.toggle('cursor-not-allowed', !canEnd);
       }
     }
 
@@ -3963,6 +3945,7 @@
         endedAt: null
       };
 
+      hideLowRemainingFinishChoice();
       updateModalShiftBanner();
       syncModalOperatorRowsUI();
       normalizeOrderNumbers();
@@ -3970,6 +3953,7 @@
       renderOrders();
       recordAuditLog('SHIFT_START', `Üretim başladı (${op})`, `Başlangıç saati: ${nowClock}`, order, 0);
       saveStateToStorage();
+      closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
     }
 
@@ -4008,7 +3992,8 @@
       if (remainingKg <= 150) {
         pendingFinishDecisionOrderId = order.id;
         showLowRemainingFinishChoice(remainingKg);
-        return;
+      } else {
+        hideLowRemainingFinishChoice();
       }
 
       performNormalOperatorShiftEnd(order, selectedOp, selectEl);
@@ -4016,18 +4001,15 @@
 
     function showLowRemainingFinishChoice(remainingKg) {
       const boxEl = document.getElementById('lowRemainingFinishChoiceBox');
-      const textEl = document.getElementById('lowRemainingFinishChoiceText');
       const completeBtn = document.getElementById('completeOrderCompletelyBtn');
-      if (textEl) {
-        textEl.textContent = `Kalan miktar ${fmt(remainingKg)} KG (≤ 150 KG). Nasıl devam edilsin?`;
-      }
+      const order = orders.find(o => o.id === (pendingFinishDecisionOrderId ?? editingOrderId));
+      const canFinishCompletely = Boolean(order) && !order.closed;
       if (completeBtn) {
-        completeBtn.disabled = false;
-        completeBtn.classList.remove('opacity-50');
+        completeBtn.disabled = !canFinishCompletely;
+        completeBtn.classList.toggle('opacity-50', !canFinishCompletely);
       }
       if (boxEl) {
         boxEl.classList.remove('hidden');
-        boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
@@ -4187,6 +4169,15 @@
 
       if (selectEl) {
         selectEl.value = '';
+      }
+
+      const summaryCardEl = document.getElementById('editModalSummaryCard');
+      const statusDotEl = document.getElementById('editModalStatusDot');
+      if (summaryCardEl) {
+        summaryCardEl.className = 'rounded-2xl px-3 py-2 bg-gradient-to-b from-rose-50 to-rose-100/90 border border-rose-500 border-b-[2.5px] border-b-rose-700 shadow-xs transition space-y-1.5';
+      }
+      if (statusDotEl) {
+        statusDotEl.className = 'w-2 h-2 rounded-full bg-rose-600 shrink-0';
       }
 
       updateModalShiftBanner();
