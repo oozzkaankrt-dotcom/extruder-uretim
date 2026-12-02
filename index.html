@@ -3881,7 +3881,11 @@
             const pendingExpr = activeCfg ? sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || '').replace(/\++$/, '') : '';
             const savedExpr = activeCfg && order ? sanitizeKgExpression(getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '') : '';
             if (pendingExpr && pendingExpr !== savedExpr) {
-              singleKgInput.value = pendingExpr;
+              if (savedExpr && pendingExpr.startsWith(`${savedExpr}+`)) {
+                singleKgInput.value = pendingExpr.slice(savedExpr.length + 1);
+              } else {
+                singleKgInput.value = pendingExpr;
+              }
             } else {
               singleKgInput.value = '';
             }
