@@ -6495,6 +6495,8 @@
     let pendingOrderSyncTimers = new Map();
     let cloudInitializedOnce = false;
     let hasRemoteCloudDataLoaded = false;
+    let lastLocalMutationAt = 0;
+    let lastAppliedCloudUpdatedAt = 0;
     let broadcastChannelSync = null;
     let localSessionCache = {};
     let cloudPushDebounceTimer = null;
@@ -6759,8 +6761,27 @@
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
+
+      const remoteUpdatedAt = Number(data.updatedAt) || 0;
+      const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
+
+      // Yerel değişiklik buluttaki anlık görüntüden daha yeniyse eski uzaktan verinin üzerine yazmasını engelle
+      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
+      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
       isApplyingRemoteCloudSnapshot = true;
       try {
+        if (remoteUpdatedAt > 0) {
+          lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders.map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
@@ -6819,7 +6840,9 @@
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
 
+      lastLocalMutationAt = Date.now();
       const payload = buildSyncSnapshotPayload();
+      payload.updatedAt = lastLocalMutationAt;
       safeWriteLocalCache(payload);
 
       try {
@@ -6848,7 +6871,9 @@
         return;
       }
       isCloudPushInFlight = true;
+      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0);
       const payload = buildSyncSnapshotPayload();
+      payload.updatedAt = pushTimestamp;
       safeWriteLocalCache(payload);
 
       if (!cloudSyncDb || !cloudSyncUser) {
@@ -6874,7 +6899,7 @@
 
       updateLiveSyncStatusUI('SYNCING');
       try {
-        const { doc, setDoc, collection, writeBatch } = fsMod;
+        const { doc, setDoc, collection, writeBatch, getDocs } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         const metaDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
         const listsDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
@@ -6899,6 +6924,12 @@
         if (typeof collection === 'function' && typeof writeBatch === 'function' && Array.isArray(payload.orders)) {
           const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
           const batch = writeBatch(cloudSyncDb);
+          const activeOrderIds = new Set(
+            payload.orders
+              .filter(ord => ord && ord.id !== undefined && ord.id !== null)
+              .map(ord => String(ord.id))
+          );
+
           payload.orders.forEach((ord) => {
             if (!ord || ord.id === undefined || ord.id === null) return;
             const orderDocRef = doc(ordersCol, String(ord.id));
@@ -6907,6 +6938,18 @@
               _syncUpdatedAt: payload.updatedAt
             }), { merge: true });
           });
+
+          if (typeof getDocs === 'function' && typeof batch.delete === 'function') {
+            const existingSnap = await getDocs(ordersCol).catch(() => null);
+            if (existingSnap && !existingSnap.empty) {
+              existingSnap.forEach((docSnap) => {
+                if (!activeOrderIds.has(String(docSnap.id))) {
+                  batch.delete(docSnap.ref);
+                }
+              });
+            }
+          }
+
           await batch.commit();
         }
 
@@ -7012,12 +7055,28 @@
         const unsubUnified = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
+          const remoteTs = Number(snapData.updatedAt) || 0;
+          if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) {
+            return;
+          }
           hasRemoteCloudDataLoaded = true;
           applySyncSnapshotPayload(snapData, false);
         }, () => {});
 
         const unsubOrders = onSnapshot(ordersCol, (snapshot) => {
           if (snapshot.empty) return;
+          if (isCloudPushInFlight) return;
+          const cachedTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
+          let maxOrderSyncTs = 0;
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            const ts = Number(d?._syncUpdatedAt) || 0;
+            if (ts > maxOrderSyncTs) maxOrderSyncTs = ts;
+          });
+          if (cachedTs > 0 && maxOrderSyncTs > 0 && maxOrderSyncTs < cachedTs) {
+            return;
+          }
+
           isApplyingRemoteCloudSnapshot = true;
           try {
             const remoteOrders = [];
@@ -7030,9 +7089,12 @@
             });
             if (remoteOrders.length > 0) {
               hasRemoteCloudDataLoaded = true;
+              if (maxOrderSyncTs > 0) {
+                lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, maxOrderSyncTs);
+              }
               orders = remoteOrders;
               normalizeOrderNumbers();
-              safeWriteLocalCache(buildSyncSnapshotPayload());
+              safeWriteLocalCache({ ...buildSyncSnapshotPayload(), updatedAt: Math.max(cachedTs, maxOrderSyncTs || Date.now()) });
               refreshAllVisibleViewsFromCloud();
             }
             updateLiveSyncStatusUI('LIVE');
