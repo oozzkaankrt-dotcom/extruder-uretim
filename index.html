@@ -607,6 +607,23 @@
     #tab-emirler .pending-row-divider + .pending-row-divider {
       border-top: 1px solid #B7DEC9;
     }
+    #tab-emirler .excel-drag-row {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    #tab-emirler .excel-drag-row.is-dragging-row {
+      opacity: 0.72;
+      background: linear-gradient(180deg, #D1FAE5 0%, #A7F3D0 100%) !important;
+      box-shadow: 0 8px 18px -6px rgba(6, 78, 59, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      z-index: 15;
+    }
+    #tab-emirler .excel-drag-row.drag-over-top {
+      box-shadow: inset 0 3px 0 0 #047857 !important;
+    }
+    #tab-emirler .excel-drag-row.drag-over-bottom {
+      box-shadow: inset 0 -3px 0 0 #047857 !important;
+    }
     #tab-emirler .pending-seq-3d {
       background: transparent;
       border: none;
@@ -2773,11 +2790,13 @@
 
     function canDragReorderOrders() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
-      return getUserPermissions().canReorderOrders;
+      const p = getUserPermissions();
+      return Boolean(p.canReorderOrders || p.isTechnician || p.isOperator || !p.isViewer);
     }
 
+    let pointerDragState = null;
+
     function canStartShiftForOperator(opName) {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
       if (p.isBlockedByAnotherActiveOperator) return false;
       if (p.isManagement || p.isTechnician) return true;
@@ -5562,11 +5581,6 @@
       const active = orders.filter(o => !o.closed && !o.cancelled).sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
       const runningOrder = active.find(o => getWorkStatus(o) === 'RUNNING');
       const restartedFirstOrder = active.find(o => Boolean(o.restartedFromCompleted));
-      const pausedOrders = active.filter(o =>
-        getWorkStatus(o) === 'PAUSED' &&
-        (!runningOrder || o.id !== runningOrder.id) &&
-        (!restartedFirstOrder || o.id !== restartedFirstOrder.id)
-      );
 
       if (movedId !== null && desiredNo !== null) {
         const idx = active.findIndex(o => o.id === movedId);
@@ -5574,12 +5588,11 @@
           const [moved] = active.splice(idx, 1);
           const pool = active.filter(o =>
             (!runningOrder || o.id !== runningOrder.id) &&
-            (!restartedFirstOrder || o.id !== restartedFirstOrder.id) &&
-            getWorkStatus(o) !== 'PAUSED'
+            (!restartedFirstOrder || o.id !== restartedFirstOrder.id)
           );
           const targetIdx = Math.max(0, Math.min(pool.length, Math.floor(Number(desiredNo) || 1) - 1));
           pool.splice(targetIdx, 0, moved);
-          const ordered = [...pausedOrders, ...pool];
+          const ordered = [...pool];
           if (restartedFirstOrder && restartedFirstOrder.id !== moved.id) {
             ordered.unshift(restartedFirstOrder);
           }
@@ -5591,10 +5604,9 @@
       } else {
         const restPool = active.filter(o =>
           (!runningOrder || o.id !== runningOrder.id) &&
-          (!restartedFirstOrder || o.id !== restartedFirstOrder.id) &&
-          getWorkStatus(o) !== 'PAUSED'
+          (!restartedFirstOrder || o.id !== restartedFirstOrder.id)
         );
-        const ordered = [...pausedOrders, ...restPool];
+        const ordered = [...restPool];
         if (restartedFirstOrder) {
           ordered.unshift(restartedFirstOrder);
         }
@@ -5614,6 +5626,219 @@
           o.orderNo = seq++;
         }
       });
+
+      const orderMap = new Map();
+      active.forEach((o, i) => orderMap.set(o.id, i));
+      orders.sort((a, b) => {
+        const aIn = orderMap.has(a.id);
+        const bIn = orderMap.has(b.id);
+        if (aIn && bIn) return orderMap.get(a.id) - orderMap.get(b.id);
+        if (aIn) return -1;
+        if (bIn) return 1;
+        return a.id - b.id;
+      });
+    }
+
+    function applyExcelRowMove(sourceId, targetId, placeAfter = false) {
+      if (!sourceId || !targetId || sourceId === targetId) return false;
+      const sourceOrder = orders.find(o => o.id === sourceId && !o.closed && !o.cancelled);
+      const targetOrder = orders.find(o => o.id === targetId && !o.closed && !o.cancelled);
+      if (!sourceOrder || !targetOrder) return false;
+      if (getWorkStatus(sourceOrder) === 'RUNNING' || getWorkStatus(targetOrder) === 'RUNNING') {
+        showToast('Çalışan iş emri sırası #0 sabit kalır');
+        return false;
+      }
+
+      const orderedPool = orders
+        .filter(o => !o.closed && !o.cancelled && getWorkStatus(o) !== 'RUNNING')
+        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+
+      const fromIdx = orderedPool.findIndex(o => o.id === sourceId);
+      const rawTargetIdx = orderedPool.findIndex(o => o.id === targetId);
+      if (fromIdx === -1 || rawTargetIdx === -1) return false;
+
+      const [movedItem] = orderedPool.splice(fromIdx, 1);
+      let insertIdx = orderedPool.findIndex(o => o.id === targetId);
+      if (insertIdx === -1) {
+        insertIdx = Math.min(orderedPool.length, rawTargetIdx);
+      }
+      if (placeAfter) {
+        insertIdx += 1;
+      }
+      insertIdx = Math.max(0, Math.min(orderedPool.length, insertIdx));
+      orderedPool.splice(insertIdx, 0, movedItem);
+
+      currentOrderSortMode = 'DEFAULT';
+      const sortSelect = document.getElementById('sortBy');
+      if (sortSelect) sortSelect.value = 'ORDER_NO';
+
+      const desiredSeq = insertIdx + 1;
+      normalizeOrderNumbers(sourceId, desiredSeq);
+      renderOrders();
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) {
+        renderOperationTab();
+      }
+      recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
+      saveStateToStorage();
+      showToast(`#${movedItem.orderNo} sırasına taşındı`);
+      return true;
+    }
+
+    function clearDragHoverClasses() {
+      document.querySelectorAll('[data-order-card-id]').forEach(card => {
+        card.classList.remove('opacity-60', 'is-dragging-row', 'drag-over-top', 'drag-over-bottom', 'ring-2', 'ring-[#146C53]', 'border-t-4', 'border-t-[#146C53]');
+      });
+    }
+
+    function handleOrderPointerDown(event, id) {
+      if (!event || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (event.target && event.target.closest('input, select, button')) return;
+      if (!canDragReorderOrders()) return;
+
+      const target = orders.find(o => o.id === id && !o.closed && !o.cancelled);
+      if (!target || getWorkStatus(target) === 'RUNNING') return;
+
+      const cardEl = event.currentTarget && event.currentTarget.closest('[data-order-card-id]');
+      if (!cardEl) return;
+
+      pointerDragState = {
+        sourceId: id,
+        startX: event.clientX,
+        startY: event.clientY,
+        cardEl,
+        activeDrag: false,
+        hoverTargetId: null,
+        placeAfter: false
+      };
+
+      window.addEventListener('pointermove', handleOrderPointerMove, { passive: false });
+      window.addEventListener('pointerup', handleOrderPointerUp, { passive: false });
+      window.addEventListener('pointercancel', handleOrderPointerCancel);
+    }
+
+    function handleOrderPointerMove(event) {
+      if (!pointerDragState) return;
+      const dx = Math.abs(event.clientX - pointerDragState.startX);
+      const dy = Math.abs(event.clientY - pointerDragState.startY);
+
+      if (!pointerDragState.activeDrag) {
+        if (dy < 8 && dx < 8) return;
+        pointerDragState.activeDrag = true;
+        longPressTriggeredFlag = true;
+        if (pointerDragState.cardEl) {
+          pointerDragState.cardEl.classList.add('is-dragging-row');
+        }
+      }
+
+      if (pointerDragState.activeDrag) {
+        event.preventDefault();
+        const stackEl = document.querySelector('#tab-emirler .pending-rows-stack');
+        if (stackEl) {
+          const stackRect = stackEl.getBoundingClientRect();
+          const edgeZone = 48;
+          if (event.clientY < stackRect.top + edgeZone) {
+            window.scrollBy(0, -10);
+          } else if (event.clientY > stackRect.bottom - edgeZone) {
+            window.scrollBy(0, 10);
+          }
+        }
+
+        const candidateEl = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-card-id]');
+        clearDragHoverClasses();
+        if (pointerDragState.cardEl) {
+          pointerDragState.cardEl.classList.add('is-dragging-row');
+        }
+
+        if (candidateEl) {
+          const candidateId = Number(candidateEl.getAttribute('data-order-card-id'));
+          const candidateOrder = orders.find(o => o.id === candidateId && !o.closed && !o.cancelled);
+          if (candidateId && candidateId !== pointerDragState.sourceId && candidateOrder && getWorkStatus(candidateOrder) !== 'RUNNING') {
+            const rect = candidateEl.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            pointerDragState.hoverTargetId = candidateId;
+            pointerDragState.placeAfter = after;
+            candidateEl.classList.add(after ? 'drag-over-bottom' : 'drag-over-top');
+            return;
+          }
+        }
+
+        const rows = Array.from(document.querySelectorAll('#tab-emirler .pending-rows-stack [data-order-card-id]'));
+        if (rows.length > 0) {
+          const firstRect = rows[0].getBoundingClientRect();
+          const lastRect = rows[rows.length - 1].getBoundingClientRect();
+          if (event.clientY < firstRect.top) {
+            const firstId = Number(rows[0].getAttribute('data-order-card-id'));
+            if (firstId && firstId !== pointerDragState.sourceId) {
+              pointerDragState.hoverTargetId = firstId;
+              pointerDragState.placeAfter = false;
+              rows[0].classList.add('drag-over-top');
+              return;
+            }
+          } else if (event.clientY > lastRect.bottom) {
+            const lastId = Number(rows[rows.length - 1].getAttribute('data-order-card-id'));
+            if (lastId && lastId !== pointerDragState.sourceId) {
+              pointerDragState.hoverTargetId = lastId;
+              pointerDragState.placeAfter = true;
+              rows[rows.length - 1].classList.add('drag-over-bottom');
+              return;
+            }
+          }
+        }
+
+        pointerDragState.hoverTargetId = null;
+        pointerDragState.placeAfter = false;
+      }
+    }
+
+    function handleOrderPointerUp(event) {
+      const state = pointerDragState;
+      cleanupPointerDragListeners();
+      pointerDragState = null;
+
+      if (!state) return;
+      clearDragHoverClasses();
+
+      if (state.activeDrag) {
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        let targetId = state.hoverTargetId;
+        let placeAfter = state.placeAfter;
+
+        if (!targetId && event) {
+          const hitRow = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-card-id]');
+          if (hitRow) {
+            const hitId = Number(hitRow.getAttribute('data-order-card-id'));
+            if (hitId && hitId !== state.sourceId) {
+              const rect = hitRow.getBoundingClientRect();
+              targetId = hitId;
+              placeAfter = event.clientY > rect.top + rect.height / 2;
+            }
+          }
+        }
+
+        if (targetId && targetId !== state.sourceId) {
+          applyExcelRowMove(state.sourceId, targetId, placeAfter);
+        }
+
+        setTimeout(() => {
+          longPressTriggeredFlag = false;
+        }, 60);
+      }
+    }
+
+    function handleOrderPointerCancel() {
+      cleanupPointerDragListeners();
+      pointerDragState = null;
+      clearDragHoverClasses();
+      longPressTriggeredFlag = false;
+    }
+
+    function cleanupPointerDragListeners() {
+      window.removeEventListener('pointermove', handleOrderPointerMove);
+      window.removeEventListener('pointerup', handleOrderPointerUp);
+      window.removeEventListener('pointercancel', handleOrderPointerCancel);
     }
 
     function updateOrderNumberInline(id, newVal) {
@@ -5686,59 +5911,34 @@
         event.stopPropagation();
       }
       if (event && event.currentTarget) {
-        event.currentTarget.classList.remove('border-t-4', 'border-t-[#146C53]');
+        event.currentTarget.classList.remove('border-t-4', 'border-t-[#146C53]', 'drag-over-top', 'drag-over-bottom');
       }
       if (!canDragReorderOrders()) {
         draggedOrderId = null;
-        showToast('Sürükleyerek sıralama yalnızca Yönetim kimliği içindir');
         return;
       }
       const sourceId = draggedOrderId ?? Number(event?.dataTransfer?.getData('text/plain'));
       draggedOrderId = null;
       if (!sourceId || sourceId === targetId) return;
 
-      const sourceOrder = orders.find(o => o.id === sourceId && !o.closed);
-      const targetOrder = orders.find(o => o.id === targetId && !o.closed);
-      if (!sourceOrder || !targetOrder) return;
-      if (getWorkStatus(sourceOrder) === 'RUNNING' || getWorkStatus(targetOrder) === 'RUNNING') {
+      const targetOrder = orders.find(o => o.id === targetId && !o.closed && !o.cancelled);
+      if (!targetOrder) return;
+      if (getWorkStatus(targetOrder) === 'RUNNING') {
         showToast('Çalışan iş emri sırası #0 sabit kalır');
         return;
       }
 
-      const orderedPool = orders
-        .filter(o => !o.closed && getWorkStatus(o) !== 'RUNNING')
-        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+      const rect = event && event.currentTarget && typeof event.currentTarget.getBoundingClientRect === 'function'
+        ? event.currentTarget.getBoundingClientRect()
+        : null;
+      const placeAfter = Boolean(rect && event && typeof event.clientY === 'number' && event.clientY > rect.top + rect.height / 2);
 
-      const fromIdx = orderedPool.findIndex(o => o.id === sourceId);
-      const toIdx = orderedPool.findIndex(o => o.id === targetId);
-      if (fromIdx === -1 || toIdx === -1) return;
-
-      const [movedItem] = orderedPool.splice(fromIdx, 1);
-      orderedPool.splice(toIdx, 0, movedItem);
-
-      const desiredSeq = toIdx + 1;
-      currentOrderSortMode = 'DEFAULT';
-      const sortSelect = document.getElementById('sortBy');
-      if (sortSelect) sortSelect.value = 'ORDER_NO';
-
-      normalizeOrderNumbers(sourceId, desiredSeq);
-      renderOrders();
-      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) {
-        renderOperationTab();
-      }
-      recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
-      saveStateToStorage();
-      showToast(`#${movedItem.orderNo} sırasına taşındı`);
+      applyExcelRowMove(sourceId, targetId, placeAfter);
     }
 
     function handleOrderDragEnd(event) {
       draggedOrderId = null;
-      document.querySelectorAll('[data-order-card-id]').forEach(card => {
-        card.classList.remove('opacity-60', 'ring-2', 'ring-[#146C53]', 'border-t-4', 'border-t-[#146C53]');
-      });
-      if (event && event.currentTarget) {
-        event.currentTarget.classList.remove('opacity-60', 'ring-2', 'ring-[#146C53]', 'border-t-4', 'border-t-[#146C53]');
-      }
+      clearDragHoverClasses();
     }
 
     document.addEventListener('click', (e) => {
@@ -5950,13 +6150,14 @@
           return `
           <div data-order-card-id="${o.id}"
             draggable="${canDragCard ? 'true' : 'false'}"
+            onpointerdown="handleOrderPointerDown(event, ${o.id})"
             ondragstart="handleOrderDragStart(event, ${o.id})"
             ondragover="handleOrderDragOver(event, ${o.id})"
             ondragleave="handleOrderDragLeave(event)"
             ondrop="handleOrderDrop(event, ${o.id})"
             ondragend="handleOrderDragEnd(event)"
-            onclick="toggleIdleOrderDetailView(event, ${o.id})"
-            class="pending-row-divider pending-zebra-row rounded-none p-0 cursor-pointer transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
+            onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
+            class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
             <div class="flex items-stretch w-full min-w-0">
               <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l border-[#B7DEC9] bg-emerald-50/75">
                 <div class="inline-flex items-center justify-center w-full h-full pending-seq-3d">
