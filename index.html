@@ -1300,7 +1300,7 @@
         <div class="grid grid-cols-3 bg-white/85 border border-slate-300/80 rounded-xl py-2 px-2 text-center shadow-2xs tabular-nums">
           <div>
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_order">SİPARİŞ</div>
-            <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" title="Düzenlemek için dokunun" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1 cursor-pointer hover:underline decoration-slate-400">0</div>
+            <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1 cursor-default">0</div>
             <input id="manualTonInput" type="number" step="any"
               oninput="onManualMetricInput('TON')"
               onchange="applyInlineMetricAutoSave('TON')"
@@ -1310,7 +1310,7 @@
           </div>
           <div class="border-x border-slate-300/80">
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_prod">ÜRETİM</div>
-            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" title="Düzenlemek için dokunun" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 cursor-pointer hover:underline decoration-emerald-400">0</div>
+            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 cursor-default">0</div>
             <input id="manualProdInput" type="number" step="any"
               oninput="onManualMetricInput('PROD')"
               onchange="applyInlineMetricAutoSave('PROD')"
@@ -3757,6 +3757,9 @@
     }
 
     function enableInlineMetricEdit(metricType) {
+      if (!isEditingMetricsMode) {
+        return;
+      }
       if (!canEditOrDeleteOrderByGmail()) {
         showToast('SİPARİŞ / ÜRETİM düzenleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
@@ -3764,7 +3767,6 @@
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
 
-      isEditingMetricsMode = true;
       if (metricType === 'TON') {
         const displayEl = document.getElementById('editCalcTon');
         const inputEl = document.getElementById('manualTonInput');
