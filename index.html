@@ -1300,13 +1300,23 @@
         <div class="grid grid-cols-3 bg-white/85 border border-slate-300/80 rounded-xl py-2 px-2 text-center shadow-2xs tabular-nums">
           <div>
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_order">SİPARİŞ</div>
-            <div id="editCalcTon" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1">0</div>
-            <input id="manualTonInput" type="number" step="any" oninput="onManualMetricInput('TON')" class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-bold text-center text-slate-900" />
+            <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" title="Düzenlemek için dokunun" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1 cursor-pointer hover:underline decoration-slate-400">0</div>
+            <input id="manualTonInput" type="number" step="any"
+              oninput="onManualMetricInput('TON')"
+              onchange="applyInlineMetricAutoSave('TON')"
+              onblur="finishInlineMetricEdit('TON')"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();finishInlineMetricEdit('TON');}else if(event.key==='Escape'){cancelInlineMetricEdit('TON');}"
+              class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-slate-400 focus:border-[#146C53] rounded text-[11px] font-bold text-center text-slate-900 tabular-nums" />
           </div>
           <div class="border-x border-slate-300/80">
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_prod">ÜRETİM</div>
-            <div id="editCalcProd" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1">0</div>
-            <input id="manualProdInput" type="number" step="any" oninput="onManualMetricInput('PROD')" class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-bold text-center text-emerald-700" />
+            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" title="Düzenlemek için dokunun" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 cursor-pointer hover:underline decoration-emerald-400">0</div>
+            <input id="manualProdInput" type="number" step="any"
+              oninput="onManualMetricInput('PROD')"
+              onchange="applyInlineMetricAutoSave('PROD')"
+              onblur="finishInlineMetricEdit('PROD')"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();finishInlineMetricEdit('PROD');}else if(event.key==='Escape'){cancelInlineMetricEdit('PROD');}"
+              class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-emerald-500 focus:border-[#146C53] rounded text-[11px] font-bold text-center text-emerald-700 tabular-nums" />
           </div>
           <div>
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_rem">KALAN</div>
@@ -3716,15 +3726,228 @@
     }
 
     function toggleOrderMetricsEditor() {
-      if (!canEditOrDeleteOrderByGmail()) {
-        showToast('DÜZENLE işlemi yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
-        return;
-      }
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
       isEditingMetricsMode = !isEditingMetricsMode;
       const manualTonEl = document.getElementById('manualTonInput');
+      const calcTonEl = document.getElementById('editCalcTon');
+      const manualProdEl = document.getElementById('manualProdInput');
+      const calcProdEl = document.getElementById('editCalcProd');
+
       if (manualTonEl) {
+        manualTonEl.value = Number(order.ton) || 0;
         manualTonEl.classList.toggle('hidden', !isEditingMetricsMode);
-        if (isEditingMetricsMode) manualTonEl.focus();
+        if (calcTonEl) calcTonEl.classList.toggle('hidden', isEditingMetricsMode);
+      }
+      if (manualProdEl) {
+        manualProdEl.value = getProd(order);
+        manualProdEl.classList.toggle('hidden', !isEditingMetricsMode);
+        if (calcProdEl) calcProdEl.classList.toggle('hidden', isEditingMetricsMode);
+      }
+      if (isEditingMetricsMode && manualTonEl) {
+        requestAnimationFrame(() => {
+          try {
+            manualTonEl.focus({ preventScroll: true });
+            if (typeof manualTonEl.select === 'function') manualTonEl.select();
+          } catch (e) {}
+        });
+      }
+      updateModalCalculatedTotals();
+    }
+
+    function enableInlineMetricEdit(metricType) {
+      if (!canEditOrDeleteOrderByGmail()) {
+        showToast('SİPARİŞ / ÜRETİM düzenleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+        return;
+      }
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
+      isEditingMetricsMode = true;
+      if (metricType === 'TON') {
+        const displayEl = document.getElementById('editCalcTon');
+        const inputEl = document.getElementById('manualTonInput');
+        if (inputEl) {
+          inputEl.value = Number(order.ton) || 0;
+          inputEl.classList.remove('hidden');
+          if (displayEl) displayEl.classList.add('hidden');
+          requestAnimationFrame(() => {
+            try {
+              inputEl.focus({ preventScroll: true });
+              if (typeof inputEl.select === 'function') inputEl.select();
+            } catch (e) {}
+          });
+        }
+      } else if (metricType === 'PROD') {
+        const displayEl = document.getElementById('editCalcProd');
+        const inputEl = document.getElementById('manualProdInput');
+        if (inputEl) {
+          inputEl.value = getProd(order);
+          inputEl.classList.remove('hidden');
+          if (displayEl) displayEl.classList.add('hidden');
+          requestAnimationFrame(() => {
+            try {
+              inputEl.focus({ preventScroll: true });
+              if (typeof inputEl.select === 'function') inputEl.select();
+            } catch (e) {}
+          });
+        }
+      }
+      updateModalCalculatedTotals();
+    }
+
+    function applyInlineMetricAutoSave(metricType) {
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
+      if (metricType === 'TON') {
+        const inputEl = document.getElementById('manualTonInput');
+        if (!inputEl || inputEl.value === '') return;
+        const parsedTon = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
+        const roundedTon = Math.round(parsedTon * 1000) / 1000;
+        const prevTon = Number(order.ton) || 0;
+        if (roundedTon === prevTon) {
+          updateModalCalculatedTotals();
+          return;
+        }
+        order.ton = roundedTon;
+        order.lastActionDateTime = formatDateTimeNow();
+        updateModalCalculatedTotals();
+        normalizeOrderNumbers();
+        renderOrders();
+        renderCompletedOrders();
+        if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+        if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+        if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
+        recordAuditLog('UPDATE_ORDER_TON', 'Sipariş KG güncellendi', `${fmt(prevTon)} KG → ${fmt(roundedTon)} KG`, order, roundedTon);
+        saveStateToStorage();
+      } else if (metricType === 'PROD') {
+        const inputEl = document.getElementById('manualProdInput');
+        if (!inputEl || inputEl.value === '') return;
+        const parsedProd = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
+        const roundedProd = Math.round(parsedProd * 1000) / 1000;
+        const prevProd = getProd(order);
+        if (roundedProd === prevProd) {
+          updateModalCalculatedTotals();
+          return;
+        }
+
+        const activeOpName = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+          ? pendingModalShift.operator
+          : (getActiveOperatorName(order) || 'İSA');
+        const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOpName) || OPERATOR_INPUT_CONFIG[0];
+        const otherOpsTotal = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => {
+          if (cfg.field === targetCfg.field) return sum;
+          return sum + (Number(order[cfg.field]) || 0);
+        }, 0);
+        const adjustedOpKg = Math.max(0, Math.round((roundedProd - otherOpsTotal) * 1000) / 1000);
+
+        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+          order.operatorKgExpressions = {};
+        }
+        order[targetCfg.field] = adjustedOpKg;
+        order.operatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
+        draftOperatorKgValues[targetCfg.field] = adjustedOpKg;
+        draftOperatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
+        order.lastActionDateTime = formatDateTimeNow();
+
+        syncModalOperatorRowsUI();
+        updateModalCalculatedTotals();
+        normalizeOrderNumbers();
+        renderOrders();
+        renderCompletedOrders();
+        if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+        if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+        if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
+        recordAuditLog('KG_ENTRY', 'Üretim KG güncellendi', `${targetCfg.name}: ${fmt(roundedProd)} KG`, order, roundedProd, targetCfg.name);
+        saveStateToStorage();
+      }
+    }
+
+    function finishInlineMetricEdit(metricType) {
+      applyInlineMetricAutoSave(metricType);
+      if (metricType === 'TON') {
+        const displayEl = document.getElementById('editCalcTon');
+        const inputEl = document.getElementById('manualTonInput');
+        if (inputEl) inputEl.classList.add('hidden');
+        if (displayEl) displayEl.classList.remove('hidden');
+      } else if (metricType === 'PROD') {
+        const displayEl = document.getElementById('editCalcProd');
+        const inputEl = document.getElementById('manualProdInput');
+        if (inputEl) inputEl.classList.add('hidden');
+        if (displayEl) displayEl.classList.remove('hidden');
+      }
+      const tonHidden = document.getElementById('manualTonInput')?.classList.contains('hidden') ?? true;
+      const prodHidden = document.getElementById('manualProdInput')?.classList.contains('hidden') ?? true;
+      if (tonHidden && prodHidden) {
+        isEditingMetricsMode = false;
+      }
+      updateModalCalculatedTotals();
+    }
+
+    function cancelInlineMetricEdit(metricType) {
+      const order = orders.find(o => o.id === editingOrderId);
+      if (metricType === 'TON') {
+        const displayEl = document.getElementById('editCalcTon');
+        const inputEl = document.getElementById('manualTonInput');
+        if (inputEl && order) inputEl.value = Number(order.ton) || 0;
+        if (inputEl) inputEl.classList.add('hidden');
+        if (displayEl) displayEl.classList.remove('hidden');
+      } else if (metricType === 'PROD') {
+        const displayEl = document.getElementById('editCalcProd');
+        const inputEl = document.getElementById('manualProdInput');
+        if (inputEl && order) inputEl.value = getProd(order);
+        if (inputEl) inputEl.classList.add('hidden');
+        if (displayEl) displayEl.classList.remove('hidden');
+      }
+      isEditingMetricsMode = false;
+      updateModalCalculatedTotals();
+    }
+
+    function onManualMetricInput(metricType = '') {
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) {
+        updateModalCalculatedTotals();
+        return;
+      }
+      if (metricType === 'TON') {
+        const inputEl = document.getElementById('manualTonInput');
+        if (inputEl && inputEl.value !== '') {
+          const parsedTon = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
+          order.ton = Math.round(parsedTon * 1000) / 1000;
+          order.lastActionDateTime = formatDateTimeNow();
+          updateModalCalculatedTotals();
+          saveStateToStorage({ skipBackgroundRender: true });
+          return;
+        }
+      } else if (metricType === 'PROD') {
+        const inputEl = document.getElementById('manualProdInput');
+        if (inputEl && inputEl.value !== '') {
+          const parsedProd = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
+          const roundedProd = Math.round(parsedProd * 1000) / 1000;
+          const activeOpName = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+            ? pendingModalShift.operator
+            : (getActiveOperatorName(order) || 'İSA');
+          const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOpName) || OPERATOR_INPUT_CONFIG[0];
+          const otherOpsTotal = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => {
+            if (cfg.field === targetCfg.field) return sum;
+            return sum + (Number(order[cfg.field]) || 0);
+          }, 0);
+          const adjustedOpKg = Math.max(0, Math.round((roundedProd - otherOpsTotal) * 1000) / 1000);
+          if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+            order.operatorKgExpressions = {};
+          }
+          order[targetCfg.field] = adjustedOpKg;
+          order.operatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
+          draftOperatorKgValues[targetCfg.field] = adjustedOpKg;
+          draftOperatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
+          order.lastActionDateTime = formatDateTimeNow();
+          syncModalOperatorRowsUI();
+          updateModalCalculatedTotals();
+          saveStateToStorage({ skipBackgroundRender: true });
+          return;
+        }
       }
       updateModalCalculatedTotals();
     }
@@ -4034,9 +4257,8 @@
         selectMenuBtn.classList.toggle('cursor-not-allowed', !canOpenSelectMenu);
       }
       if (editMetricsBtn) {
-        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
-        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-        editMetricsBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
+        editMetricsBtn.disabled = false;
+        editMetricsBtn.classList.remove('opacity-50', 'cursor-not-allowed');
       }
       if (deleteOrderBtn) {
         deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
@@ -4442,8 +4664,26 @@
       const calcProdEl = document.getElementById('editCalcProd');
       const calcRestEl = document.getElementById('editCalcRest');
 
-      const baseTon = (isEditingMetricsMode && manualTonEl && manualTonEl.value !== '')
-        ? Math.max(0, parseFloat(manualTonEl.value) || 0)
+      const isTonEditing = Boolean(isEditingMetricsMode && manualTonEl && !manualTonEl.classList.contains('hidden'));
+      const isProdEditing = Boolean(isEditingMetricsMode && manualProdEl && !manualProdEl.classList.contains('hidden'));
+
+      if (manualTonEl && !isTonEditing) {
+        manualTonEl.value = Number(order.ton) || 0;
+        manualTonEl.classList.add('hidden');
+      }
+      if (manualProdEl && !isProdEditing) {
+        manualProdEl.value = getProd(order);
+        manualProdEl.classList.add('hidden');
+      }
+      if (manualRestEl) {
+        manualRestEl.value = getRest(order);
+        manualRestEl.classList.add('hidden');
+      }
+      if (calcTonEl) calcTonEl.classList.toggle('hidden', isTonEditing);
+      if (calcProdEl) calcProdEl.classList.toggle('hidden', isProdEditing);
+
+      const baseTon = (isTonEditing && manualTonEl && manualTonEl.value !== '')
+        ? Math.max(0, parseFloat(String(manualTonEl.value).replace(',', '.')) || 0)
         : (Number(order.ton) || 0);
 
       let totalProd = 0;
@@ -4451,12 +4691,12 @@
         totalProd += Number(draftOperatorKgValues[cfg.field]) || 0;
       });
 
-      const finalProd = (isEditingMetricsMode && manualProdEl && !manualProdEl.classList.contains('hidden') && manualProdEl.value !== '')
-        ? Math.max(0, parseFloat(manualProdEl.value) || 0)
+      const finalProd = (isProdEditing && manualProdEl && manualProdEl.value !== '')
+        ? Math.max(0, parseFloat(String(manualProdEl.value).replace(',', '.')) || 0)
         : totalProd;
 
       const finalRest = (isEditingMetricsMode && manualRestEl && !manualRestEl.classList.contains('hidden') && manualRestEl.value !== '')
-        ? (parseFloat(manualRestEl.value) || 0)
+        ? (parseFloat(String(manualRestEl.value).replace(',', '.')) || 0)
         : (baseTon - finalProd);
 
       if (calcTonEl) calcTonEl.textContent = fmt(baseTon);
