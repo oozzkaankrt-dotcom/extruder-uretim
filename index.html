@@ -2006,6 +2006,8 @@
     let longPressAuditTimer = null;
     let longPressTriggeredFlag = false;
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+    const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+    let expiredAuditCleanupTimer = null;
     const TAB_ORDER = ['emirler', 'tamamlanan', 'ozet', 'operasyon', 'raporlar', 'notlar', 'gecmis-cop'];
     let lastActiveTabName = 'emirler';
     const t = (key, ...args) => {
@@ -2117,6 +2119,69 @@
       return `${formatTodayDate()} ${formatClockTime()}`;
     }
 
+    function parseAuditLogTimestampMs(item) {
+      if (!item || typeof item !== 'object') return NaN;
+      if (Number.isFinite(Number(item.createdAtMs)) && Number(item.createdAtMs) > 0) {
+        return Number(item.createdAtMs);
+      }
+      const rawTime = String(item.time || '').trim();
+      const match = rawTime.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+      if (!match) return NaN;
+      const day = parseInt(match[1], 10);
+      const month = parseInt(match[2], 10) - 1;
+      const year = parseInt(match[3], 10);
+      const hour = match[4] !== undefined ? parseInt(match[4], 10) : 0;
+      const minute = match[5] !== undefined ? parseInt(match[5], 10) : 0;
+      const dt = new Date(year, month, day, hour, minute, 0, 0);
+      const ms = dt.getTime();
+      return Number.isFinite(ms) ? ms : NaN;
+    }
+
+    function pruneExpiredAuditLogs(nowMs = Date.now()) {
+      if (!Array.isArray(auditLogs)) {
+        auditLogs = [];
+        return false;
+      }
+      const prevLen = auditLogs.length;
+      auditLogs = auditLogs
+        .map(item => {
+          if (!item || typeof item !== 'object') return null;
+          const ts = parseAuditLogTimestampMs(item);
+          return Number.isFinite(ts) && ts > 0 ? { ...item, createdAtMs: ts } : item;
+        })
+        .filter(item => {
+          if (!item) return false;
+          const ts = parseAuditLogTimestampMs(item);
+          if (!Number.isFinite(ts) || ts <= 0) return true;
+          return (nowMs - ts) < FORTY_EIGHT_HOURS_MS;
+        });
+
+      if (longPressDeleteLogId && !auditLogs.some(entry => String(entry && entry.id) === String(longPressDeleteLogId))) {
+        longPressDeleteLogId = null;
+      }
+
+      return auditLogs.length !== prevLen;
+    }
+
+    function runPeriodicAuditExpirationCheck() {
+      const removedAny = pruneExpiredAuditLogs(Date.now());
+      updateAuditTrashBadges();
+      if (removedAny) {
+        if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+          renderAuditAndTrashView();
+        }
+        saveStateToStorage({ skipBackgroundRender: true });
+      }
+    }
+
+    function startPeriodicAuditExpirationCheck() {
+      if (expiredAuditCleanupTimer) {
+        clearInterval(expiredAuditCleanupTimer);
+      }
+      runPeriodicAuditExpirationCheck();
+      expiredAuditCleanupTimer = setInterval(runPeriodicAuditExpirationCheck, 60 * 1000);
+    }
+
     function formatCompletedDateTimeLabel(order) {
       if (!order || typeof order !== 'object') return formatDateTimeNow();
       const rawLast = String(order.lastActionDateTime || '').trim();
@@ -2151,11 +2216,8 @@
 
     function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
       try {
-        if (!hasManagementGmailIdentity()) {
-          return;
-        }
         const prof = getActiveRoleProfile();
-        const actor = String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+        const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
         const actorEmail = String(currentAccountEmail || '').trim().toLowerCase();
         const coilInfoStr = extractCoilDimensionsFromOrder(orderRef);
         const orderLabel = coilInfoStr;
@@ -2168,9 +2230,10 @@
           .join(' · ');
 
         const nowStamp = formatDateTimeNow();
+        const nowMs = Date.now();
         const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
         const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
-        const dedupKey = `${String(actionType || 'INFO')}|${orderKey}|${String(title || '').trim()}|${mergedDetail}`;
+        const dedupKey = `${String(actionType || 'INFO')}|${actor}|${orderKey}|${String(title || '').trim()}|${mergedDetail}`;
         const latestItem = auditLogs[0];
         if (
           latestItem &&
@@ -2178,13 +2241,15 @@
           String(latestItem.time || '').slice(0, 16) === nowStamp.slice(0, 16)
         ) {
           latestItem.time = nowStamp;
+          latestItem.createdAtMs = nowMs;
           latestItem.isOperatorActor = isOperatorActor;
+          pruneExpiredAuditLogs(nowMs);
           updateAuditTrashBadges();
           return;
         }
 
         auditLogs.unshift({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: `${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
           dedupKey,
           actionType: String(actionType || 'INFO'),
           title: String(title || '').trim(),
@@ -2193,8 +2258,10 @@
           actor,
           actorEmail,
           isOperatorActor,
-          time: nowStamp
+          time: nowStamp,
+          createdAtMs: nowMs
         });
+        pruneExpiredAuditLogs(nowMs);
         if (auditLogs.length > 200) {
           auditLogs = auditLogs.slice(0, 200);
         }
@@ -2203,6 +2270,7 @@
     }
 
     function updateAuditTrashBadges() {
+      pruneExpiredAuditLogs(Date.now());
       const hCount = auditLogs.length;
       const tCount = deletedOrdersTrash.length;
       const setTxt = (id, val) => {
@@ -2245,6 +2313,7 @@
     }
 
     function renderAuditAndTrashView() {
+      pruneExpiredAuditLogs(Date.now());
       updateAuditTrashBadges();
       const histEl = document.getElementById('auditLogList');
       const trashEl = document.getElementById('trashOrdersList');
@@ -3489,7 +3558,7 @@
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      recordAuditLog('EDIT_KG', `${activeCfg.name} üretim kilosu düzeltildi`, `Yeni değer: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, activeCfg.name);
+      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${activeCfg.name}: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, activeCfg.name);
       saveStateToStorage();
       showToast(`${activeCfg.name} kilosu güncellendi`);
     }
@@ -3632,6 +3701,7 @@
             if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
             if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
             if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
+            recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
             saveStateToStorage();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
@@ -3882,7 +3952,7 @@
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      recordAuditLog('CREATE_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
+      recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       saveStateToStorage();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
     }
@@ -4540,7 +4610,7 @@
       normalizeOrderNumbers();
       updateHeaderRoleUI();
       renderOrders();
-      recordAuditLog('SHIFT_START', `Üretim başladı (${op})`, `Başlangıç saati: ${nowClock}`, order, 0);
+      recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
@@ -4698,7 +4768,7 @@
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      recordAuditLog('COMPLETE_ORDER', 'Üretim bitti (Tamamen Kapatıldı)', `Bitiş saati: ${nowClock}`, order);
+      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
       saveStateToStorage();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
@@ -4796,7 +4866,10 @@
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      recordAuditLog('SHIFT_END', `Üretim bitti (${op} vardiyası)`, `Bitiş saati: ${nowClock}`, order, enteredShiftKg);
+      if (enteredShiftKg > 0) {
+        recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
+      }
+      recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op} · Bitiş saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       showToast(t('shift_ended_toast', op, nowClock));
     }
@@ -4827,10 +4900,22 @@
         OPERATOR_INPUT_CONFIG.forEach(cfg => {
           const canEditThisOp = perms.isManagement || perms.isTechnician || (perms.mappedOperator === cfg.name);
           if (!canEditThisOp) return;
+          const prevVal = Number(order[cfg.field]) || 0;
           const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
           const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
           order[cfg.field] = numericVal;
           order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
+          if (numericVal !== prevVal && numericVal > 0) {
+            const deltaKg = Math.max(0, Math.round((numericVal - prevVal) * 1000) / 1000);
+            recordAuditLog(
+              'KG_ENTRY',
+              'İş emri KG girişi',
+              `${cfg.name}: ${deltaKg > 0 ? `+${fmt(deltaKg)} KG · ` : ''}Toplam: ${fmt(numericVal)} KG`,
+              order,
+              deltaKg > 0 ? deltaKg : numericVal,
+              cfg.name
+            );
+          }
         });
       }
 
@@ -5099,17 +5184,20 @@
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) {
         renderReports();
       }
-      const statusLogTitleMap = {
-        RUNNING: 'Üretim başladı',
-        PAUSED: 'Üretim durduruldu',
-        FINISHED: 'Üretim tamamlandı',
-        RESET: 'İş emri sıfırlandı'
+      const statusLogMap = {
+        RUNNING: { action: 'SHIFT_START', title: 'İş emri başlangıcı', detail: `${defaultOp} · Başlangıç saati: ${formatClockTime()}` },
+        PAUSED: { action: 'SHIFT_END', title: 'İş emri bitişi', detail: `Bitiş saati: ${formatClockTime()}` },
+        FINISHED: { action: 'MOVED_TO_COMPLETED', title: 'İş emri bitenler listesine gitti', detail: `Bitiş saati: ${formatClockTime()}` },
+        RESET: { action: 'RESET_ORDER', title: 'İş emri sıfırlandı', detail: `Saat: ${formatClockTime()}` }
       };
+      const logMeta = statusLogMap[nextStatus] || { action: `STATUS_${nextStatus}`, title: `Durum güncellendi (${nextStatus})`, detail: `Saat: ${formatClockTime()}` };
       recordAuditLog(
-        `STATUS_${nextStatus}`,
-        statusLogTitleMap[nextStatus] || `Durum güncellendi (${nextStatus})`,
-        `Saat: ${formatClockTime()}`,
-        target
+        logMeta.action,
+        logMeta.title,
+        logMeta.detail,
+        target,
+        0,
+        nextStatus === 'RUNNING' ? defaultOp : ''
       );
       saveStateToStorage();
       showToast(`#${target.orderNo || target.id} ${t('status_' + nextStatus.toLowerCase()) || nextStatus}`);
@@ -6563,7 +6651,7 @@
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
           if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
-
+          pruneExpiredAuditLogs(Date.now());
           if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
             currentAccountEmail = cached.savedAccountEmail.trim().toLowerCase();
             hasCompletedInitialGmailRegistration = true;
@@ -6808,7 +6896,7 @@
         if (Array.isArray(data.notes)) notes = data.notes;
         if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
-
+        pruneExpiredAuditLogs(Date.now());
         if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
           currentAccountEmail = data.savedAccountEmail.trim().toLowerCase();
           hasCompletedInitialGmailRegistration = true;
@@ -7153,6 +7241,7 @@
             if (Array.isArray(data.notes)) notes = data.notes;
             if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
             if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
+            pruneExpiredAuditLogs(Date.now());
             safeWriteLocalCache(buildSyncSnapshotPayload());
             refreshAllVisibleViewsFromCloud();
           } finally {
@@ -7182,6 +7271,7 @@
       renderOrders();
       isCompletedTabDirty = true;
       switchTab('emirler');
+      startPeriodicAuditExpirationCheck();
       initRealtimeCloudSync();
       const hasSavedGmailSession = Boolean(String(currentAccountEmail || '').trim());
       if (!hasSavedGmailSession) {
@@ -7198,6 +7288,7 @@
           if (latestCached && Object.keys(latestCached).length > 0) {
             applySyncSnapshotPayload(latestCached, false);
           }
+          runPeriodicAuditExpirationCheck();
         }
       });
 
