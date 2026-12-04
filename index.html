@@ -573,12 +573,12 @@
       transition: background-color 0.14s ease;
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(odd) {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F1F6FA 58%, #E4ECF4 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
+      background: linear-gradient(180deg, #FFFFFF 0%, #F6F9FC 58%, #EEF3F8 100%);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.06);
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(even) {
-      background: linear-gradient(180deg, #F4F8FC 0%, #E3ECF5 58%, #D4E1EE 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1.5px 2px rgba(15, 23, 42, 0.1);
+      background: linear-gradient(180deg, #E2EBF4 0%, #CFDCE9 58%, #BFCFDF 100%);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.78), inset 0 -1.5px 2px rgba(15, 23, 42, 0.14);
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:active {
       transform: translateY(1px);
@@ -2771,7 +2771,7 @@
         canDeleteNote: isManagement,
         canCreateOrder: isManagement,
         canDeleteOrder: isManagement,
-        canReorderOrders: isManagement
+        canReorderOrders: isManagement || isTechnician
       };
     }
 
@@ -2791,7 +2791,7 @@
     function canDragReorderOrders() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
-      return Boolean(p.canReorderOrders || p.isTechnician || p.isOperator || !p.isViewer);
+      return Boolean(p.isManagement || p.isTechnician);
     }
 
     let pointerDragState = null;
@@ -2827,7 +2827,7 @@
         return false;
       }
       if (actionType === 'REORDER_ORDER' && !p.canReorderOrders) {
-        showToast('İş emri sıralama yalnızca Yönetim yetkisine açıktır');
+        showToast('İş emri sıralama yalnızca Yönetim ve Teknisyen yetkisine açıktır');
         return false;
       }
       if (actionType === 'ADD_NOTE' && !p.canAddNote) {
@@ -5580,22 +5580,22 @@
     function normalizeOrderNumbers(movedId = null, desiredNo = null) {
       const active = orders.filter(o => !o.closed && !o.cancelled).sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
       const runningOrder = active.find(o => getWorkStatus(o) === 'RUNNING');
-      const restartedFirstOrder = active.find(o => Boolean(o.restartedFromCompleted));
+      let restartedFirstOrder = active.find(o => Boolean(o.restartedFromCompleted));
 
       if (movedId !== null && desiredNo !== null) {
         const idx = active.findIndex(o => o.id === movedId);
         if (idx !== -1) {
           const [moved] = active.splice(idx, 1);
-          const pool = active.filter(o =>
-            (!runningOrder || o.id !== runningOrder.id) &&
-            (!restartedFirstOrder || o.id !== restartedFirstOrder.id)
-          );
-          const targetIdx = Math.max(0, Math.min(pool.length, Math.floor(Number(desiredNo) || 1) - 1));
+          const targetIdx = Math.max(0, Math.min(active.filter(o => !runningOrder || o.id !== runningOrder.id).length, Math.floor(Number(desiredNo) || 1) - 1));
+          // Kullanıcı 1. sırayı değiştirdiyse eski "restartedFromCompleted" sabitlemesini kaldır ki #1 tek ve istenen emir olsun
+          if (targetIdx === 0 || (restartedFirstOrder && moved.id !== restartedFirstOrder.id && targetIdx === 0)) {
+            active.forEach(o => { o.restartedFromCompleted = false; });
+            moved.restartedFromCompleted = false;
+            restartedFirstOrder = null;
+          }
+          const pool = active.filter(o => !runningOrder || o.id !== runningOrder.id);
           pool.splice(targetIdx, 0, moved);
           const ordered = [...pool];
-          if (restartedFirstOrder && restartedFirstOrder.id !== moved.id) {
-            ordered.unshift(restartedFirstOrder);
-          }
           if (runningOrder && runningOrder.id !== moved.id) {
             ordered.unshift(runningOrder);
           }
@@ -5616,11 +5616,10 @@
         active.splice(0, active.length, ...ordered);
       }
 
+      // Bekleyen emirler için #1'den başlayarak her emre benzersiz tek bir sıra numarası ver
       let seq = 1;
       active.forEach((o) => {
-        if (restartedFirstOrder && o.id === restartedFirstOrder.id) {
-          o.orderNo = 1;
-        } else if (getWorkStatus(o) === 'RUNNING') {
+        if (getWorkStatus(o) === 'RUNNING') {
           o.orderNo = 0;
         } else {
           o.orderNo = seq++;
@@ -5640,6 +5639,7 @@
     }
 
     function applyExcelRowMove(sourceId, targetId, placeAfter = false) {
+      if (!guardAction('REORDER_ORDER')) return false;
       if (!sourceId || !targetId || sourceId === targetId) return false;
       const sourceOrder = orders.find(o => o.id === sourceId && !o.closed && !o.cancelled);
       const targetOrder = orders.find(o => o.id === targetId && !o.closed && !o.cancelled);
@@ -5667,6 +5667,8 @@
       }
       insertIdx = Math.max(0, Math.min(orderedPool.length, insertIdx));
       orderedPool.splice(insertIdx, 0, movedItem);
+
+      orders.forEach(o => { o.restartedFromCompleted = false; });
 
       currentOrderSortMode = 'DEFAULT';
       const sortSelect = document.getElementById('sortBy');
@@ -5867,7 +5869,7 @@
     function handleOrderDragStart(event, id) {
       if (!canDragReorderOrders()) {
         if (event) event.preventDefault();
-        showToast('Sürükleyerek sıralama yalnızca Yönetim kimliği içindir');
+        showToast('Sürükleyerek sıralama yalnızca Yönetim ve Teknisyen yetkisine açıktır');
         return;
       }
       const target = orders.find(o => o.id === id && !o.closed);
@@ -6265,9 +6267,6 @@
           </div>`;
 
       const remainingList = filtered.filter(o => getWorkStatus(o) !== 'RUNNING').sort((a, b) => {
-        const aFirst = a.restartedFromCompleted ? 0 : 1;
-        const bFirst = b.restartedFromCompleted ? 0 : 1;
-        if (aFirst !== bFirst) return aFirst - bFirst;
         return (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id;
       });
       const remainingCardsHtml = remainingList
