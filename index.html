@@ -599,13 +599,27 @@
     }
     #tab-emirler .pending-excel-header-3d {
       background: linear-gradient(180deg, #167A5E 0%, #146C53 55%, #0D4E3B 100%);
-      border-bottom: 2px solid #064E3B;
+      border-bottom: 1.5px solid #064E3B;
       color: #ECFDF5;
       text-shadow: 0 1px 1px rgba(6, 78, 59, 0.65);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
+    #tab-emirler .pending-excel-footer-3d {
+      background: linear-gradient(180deg, #E2F3EA 0%, #CBE8D9 100%);
+      border-top: 1.5px solid #0F5C45;
+      color: #064E3B;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
     #tab-emirler .pending-row-divider + .pending-row-divider {
-      border-top: 1px solid #B7DEC9;
+      border-top: 1.5px solid #6BA88A;
+    }
+    #tab-emirler .pending-v-grid {
+      border-width: 0.75px !important;
+      border-color: rgba(15, 92, 69, 0.52) !important;
+    }
+    #tab-emirler .pending-v-grid-header {
+      border-width: 0.75px !important;
+      border-color: rgba(236, 253, 245, 0.42) !important;
     }
     #tab-emirler .excel-drag-row {
       user-select: none;
@@ -6161,7 +6175,7 @@
             onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
             class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
             <div class="flex items-stretch w-full min-w-0">
-              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l border-[#B7DEC9] bg-emerald-50/75">
+              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid bg-emerald-50/75">
                 <div class="inline-flex items-center justify-center w-full h-full pending-seq-3d">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
@@ -6281,12 +6295,12 @@
       const excelHeaderRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l border-emerald-950/35 text-[7.5px]">#</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid-header text-[7.5px]">#</div>
             <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate">ARTIVE / ARTICLE</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-950/35 truncate">${escapeHtml(t('metric_order'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-950/35 truncate">${escapeHtml(t('metric_prod'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-950/35 truncate">${escapeHtml(t('metric_rem'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_order'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_prod'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_rem'))}</span>
             </div>
           </div>`
         : '';
@@ -6294,12 +6308,12 @@
       const excelFooterRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-footer-3d text-[8px] sm:text-[9px] font-black tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l border-emerald-700/35 text-[8px] text-[#0F5C45]">Σ</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid text-[8px] text-[#0F5C45]">Σ</div>
             <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase">${escapeHtml(t('yearly_grand_total_short'))}</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-emerald-700/35 ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
             </div>
           </div>`
         : '';
