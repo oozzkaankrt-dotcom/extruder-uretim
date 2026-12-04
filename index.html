@@ -144,181 +144,6 @@
       opacity: 1 !important;
       will-change: auto !important;
     }
-    @keyframes slideUp {
-      from { transform: translateY(100%); opacity: 0.5; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-
-    /* Rafine UI/UX sayfa ve sekme geçiş animasyonları (60fps GPU-composited) */
-    :root {
-      --ux-ease-out: cubic-bezier(0.2, 0.85, 0.28, 1);
-      --ux-ease-spring: cubic-bezier(0.25, 1.15, 0.45, 1);
-      --ux-page-duration: 320ms;
-      --ux-shift-distance: 22px;
-    }
-
-    @keyframes tabEnterFromRight {
-      0% {
-        opacity: 0;
-        transform: translate3d(var(--ux-shift-distance), 8px, 0) scale(0.992);
-      }
-      60% {
-        opacity: 0.94;
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-      }
-    }
-
-    @keyframes tabEnterFromLeft {
-      0% {
-        opacity: 0;
-        transform: translate3d(calc(var(--ux-shift-distance) * -1), 8px, 0) scale(0.992);
-      }
-      60% {
-        opacity: 0.94;
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-      }
-    }
-
-    @keyframes tabEnterFade {
-      0% {
-        opacity: 0;
-        transform: translate3d(0, 10px, 0) scale(0.994);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-      }
-    }
-
-    @keyframes tabContentStagger {
-      0% {
-        opacity: 0;
-        transform: translate3d(0, 6px, 0);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0);
-      }
-    }
-
-    .tab-page-enter-right {
-      animation: tabEnterFromRight var(--ux-page-duration) var(--ux-ease-out) both;
-      will-change: transform, opacity;
-    }
-
-    .tab-page-enter-left {
-      animation: tabEnterFromLeft var(--ux-page-duration) var(--ux-ease-out) both;
-      will-change: transform, opacity;
-    }
-
-    .tab-page-enter-fade {
-      animation: tabEnterFade 260ms var(--ux-ease-out) both;
-      will-change: transform, opacity;
-    }
-      55% {
-        opacity: 0.92;
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-        filter: blur(0);
-      }
-    }
-
-    @keyframes tabEnterFromLeft {
-      0% {
-        opacity: 0;
-        transform: translate3d(calc(var(--ux-shift-distance) * -1), 10px, 0) scale(0.988);
-        filter: blur(2px);
-      }
-      55% {
-        opacity: 0.92;
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-        filter: blur(0);
-      }
-    }
-
-    @keyframes tabEnterFade {
-      0% {
-        opacity: 0;
-        transform: translate3d(0, 12px, 0) scale(0.99);
-        filter: blur(1.5px);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-        filter: blur(0);
-      }
-    }
-
-    @keyframes tabContentStagger {
-      0% {
-        opacity: 0;
-        transform: translate3d(0, 8px, 0);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0);
-      }
-    }
-
-    .tab-page-enter-right {
-      animation: tabEnterFromRight var(--ux-page-duration) var(--ux-ease-out) both;
-      will-change: transform, opacity, filter;
-    }
-
-    .tab-page-enter-left {
-      animation: tabEnterFromLeft var(--ux-page-duration) var(--ux-ease-out) both;
-      will-change: transform, opacity, filter;
-    }
-
-    .tab-page-enter-fade {
-      animation: tabEnterFade 280ms var(--ux-ease-out) both;
-      will-change: transform, opacity, filter;
-    }
-
-    .tab-page-enter-right > *,
-    .tab-page-enter-left > *,
-    .tab-page-enter-fade > * {
-      animation: tabContentStagger 360ms var(--ux-ease-out) both;
-    }
-
-    .tab-page-enter-right > *:nth-child(2),
-    .tab-page-enter-left > *:nth-child(2),
-    .tab-page-enter-fade > *:nth-child(2) {
-      animation-delay: 45ms;
-    }
-
-    .tab-page-enter-right > *:nth-child(3),
-    .tab-page-enter-left > *:nth-child(3),
-    .tab-page-enter-fade > *:nth-child(3) {
-      animation-delay: 85ms;
-    }
-
-    .nav-btn {
-      transition: transform 220ms var(--ux-ease-out), background-color 220ms ease, color 220ms ease, box-shadow 240ms ease, border-color 220ms ease;
-    }
-
-    .nav-btn:active {
-      transform: scale(0.95);
-    }
-
-    .nav-icon-wrap {
-      transition: transform 300ms var(--ux-ease-spring), background-color 220ms ease, border-color 220ms ease, box-shadow 240ms ease, color 200ms ease;
-    }
-
-    .nav-btn-active .nav-icon-wrap {
-      transform: translateY(-2px) scale(1.05);
-    }
 
     /* Alt navigasyon ikon ve etiket çerçeve stilleri */
     #bottomNavBar .nav-icon-wrap {
@@ -349,7 +174,6 @@
       border-radius: 9999px;
       border: 1px solid #DCE4E0;
       background-color: #F8FAFC;
-      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
     }
 
     #bottomNavBar .nav-btn:hover .nav-label-chip {
@@ -361,39 +185,6 @@
       border: 1px solid #0F5C45;
       background-color: #ECFDF5;
       box-shadow: 0 1px 3px rgba(20, 108, 83, 0.14);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .tab-page-enter-right,
-      .tab-page-enter-left,
-      .tab-page-enter-fade,
-      .bottom-sheet-enter,
-      .order-card-expand-enter {
-        animation: none !important;
-        transition: none !important;
-      }
-    }
-
-    /* Dokunulan iş emri kartının içinden/konumundan genişleyerek açılan pencere animasyonu */
-    .order-card-expand-enter {
-      transform-origin: var(--expand-origin-x, 50%) var(--expand-origin-y, 50%);
-      animation: expandFromOrderCard 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-      will-change: transform, opacity, border-radius;
-    }
-    @keyframes expandFromOrderCard {
-      0% {
-        opacity: 0.12;
-        border-radius: 18px;
-        transform: translate(var(--expand-offset-x, 0px), var(--expand-offset-y, 0px)) scale(var(--expand-scale-x, 0.88), var(--expand-scale-y, 0.22));
-      }
-      65% {
-        opacity: 0.96;
-      }
-      100% {
-        opacity: 1;
-        border-radius: 24px;
-        transform: translate(0px, 0px) scale(1, 1);
-      }
     }
 
     select {
@@ -557,22 +348,6 @@
       transition: none !important;
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(odd) {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F1F6FA 58%, #E4ECF4 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
-    }
-    #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(even) {
-      background: linear-gradient(180deg, #F4F8FC 0%, #E3ECF5 58%, #D4E1EE 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1.5px 2px rgba(15, 23, 42, 0.1);
-    }
-    #tab-emirler .pending-rows-stack .pending-zebra-row:active {
-      transform: none !important;
-    }
-    #tab-emirler .pending-card-3d-active {
-      background-color: #FDECE0;
-      border: none;
-      transition: background-color 0.14s ease;
-    }
-    #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(odd) {
       background: linear-gradient(180deg, #FFFFFF 0%, #F6F9FC 58%, #EEF3F8 100%);
       box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.06);
     }
@@ -581,8 +356,7 @@
       box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.78), inset 0 -1.5px 2px rgba(15, 23, 42, 0.14);
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:active {
-      transform: translateY(1px);
-      filter: brightness(0.97);
+      transform: none !important;
     }
     #tab-emirler .pending-rows-stack {
       background: linear-gradient(180deg, #F4FBF7 0%, #E2F2E9 100%);
@@ -601,25 +375,33 @@
       background: linear-gradient(180deg, #167A5E 0%, #146C53 55%, #0D4E3B 100%);
       border-bottom: 1.5px solid #064E3B;
       color: #ECFDF5;
-      text-shadow: 0 1px 1px rgba(6, 78, 59, 0.65);
+      text-shadow: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
     #tab-emirler .pending-excel-footer-3d {
       background: linear-gradient(180deg, #E2F3EA 0%, #CBE8D9 100%);
       border-top: 1.5px solid #0F5C45;
       color: #064E3B;
+      text-shadow: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
     #tab-emirler .pending-row-divider + .pending-row-divider {
-      border-top: 1.5px solid #6BA88A;
+      border-top: 1.5px solid #334155;
     }
     #tab-emirler .pending-v-grid {
-      border-width: 0.75px !important;
-      border-color: rgba(15, 92, 69, 0.52) !important;
+      border-width: 1px !important;
+      border-color: #334155 !important;
     }
     #tab-emirler .pending-v-grid-header {
-      border-width: 0.75px !important;
-      border-color: rgba(236, 253, 245, 0.42) !important;
+      border-width: 1px !important;
+      border-color: rgba(255, 255, 255, 0.45) !important;
+    }
+    #tab-emirler .pending-excel-cell {
+      border-left: 1px solid #334155;
+      border-right: 1px solid #334155;
+    }
+    #tab-emirler .pending-excel-stack-grid {
+      border-collapse: collapse;
     }
     #tab-emirler .excel-drag-row {
       user-select: none;
@@ -661,13 +443,104 @@
       display: block;
       font-size: clamp(8.5px, 2.25vw, 11px);
       line-height: 1.32;
-      font-weight: 800;
+      font-weight: 700;
       color: #0F172A;
-      letter-spacing: -0.025em;
+      letter-spacing: normal;
       text-shadow: none;
       white-space: nowrap;
       overflow-x: auto;
       scrollbar-width: none;
+    }
+    #tab-emirler .pending-coil-highlight::-webkit-scrollbar {
+      display: none;
+    }
+    #tab-emirler .pending-article-sub {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      font-size: clamp(7px, 1.65vw, 8.5px);
+      line-height: 1.18;
+      font-weight: 500;
+      color: #334155;
+      letter-spacing: normal;
+      text-shadow: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+    #tab-emirler .pending-article-sub::-webkit-scrollbar {
+      display: none;
+    }
+    #tab-emirler .coil-dim-highlight {
+      display: inline;
+      font-weight: 800;
+      font-size: 1em;
+      line-height: inherit;
+      padding-top: 0;
+      padding-bottom: 0;
+      vertical-align: baseline;
+      color: #0F172A;
+      background: transparent;
+      border-bottom: none;
+      border-radius: 0;
+      box-shadow: none;
+      text-shadow: none;
+    }
+    #tab-emirler .emirler-card-text-clip {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    #tab-emirler .emirler-header-3d {
+      color: #0F172A;
+      text-shadow: none;
+      letter-spacing: normal;
+    }
+    #tab-emirler .emirler-sub-3d {
+      color: #475569;
+      text-shadow: none;
+    }
+    #tab-emirler .emirler-search-3d {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+      border: 1px solid #CBD5E1;
+      border-bottom-width: 2px;
+      border-bottom-color: #94A3B8;
+      box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    }
+    #tab-emirler .pending-label-3d {
+      color: #475569;
+      font-weight: 700;
+      text-shadow: none;
+    }
+    #tab-emirler .pending-num-order-3d {
+      display: inline;
+      color: #0F172A;
+      font-weight: 700;
+      text-shadow: none;
+      transform: none;
+    }
+    #tab-emirler .pending-num-prod-3d {
+      display: inline;
+      color: #1D4ED8;
+      font-weight: 700;
+      text-shadow: none;
+      transform: none;
+    }
+    #tab-emirler .pending-num-rem-warn-3d {
+      display: inline;
+      color: #DC2626;
+      font-weight: 700;
+      text-shadow: none;
+      transform: none;
+    }
+    #tab-emirler .pending-num-rem-neg-3d {
+      display: inline;
+      color: #DC2626;
+      font-weight: 700;
+      text-shadow: none;
+      transform: none;
     }
     #tab-emirler .pending-coil-highlight::-webkit-scrollbar {
       display: none;
@@ -806,10 +679,24 @@
     }
     #tab-tamamlanan .completed-excel-header {
       background: linear-gradient(180deg, #DC2626 0%, #B91C1C 55%, #991B1B 100%);
-      border-bottom: 2px solid #7F1D1D;
+      border-bottom: 1.5px solid #334155;
       color: #FFF5F5;
       text-shadow: 0 1px 1px rgba(127, 29, 29, 0.55);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    #tab-tamamlanan .completed-excel-row {
+      border-bottom: 1px solid #475569;
+    }
+    #tab-tamamlanan .completed-excel-row:last-child {
+      border-bottom: none;
+    }
+    #tab-tamamlanan .completed-excel-cell-v {
+      border-left: 1px solid #475569;
+      border-right: 1px solid #475569;
+    }
+    #tab-tamamlanan .completed-excel-header-v {
+      border-left: 1px solid rgba(255, 255, 255, 0.35);
+      border-right: 1px solid rgba(255, 255, 255, 0.35);
     }
     #tab-tamamlanan .completed-excel-row:nth-of-type(odd) {
       background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
@@ -822,7 +709,7 @@
     }
     #tab-tamamlanan .completed-excel-footer {
       background: linear-gradient(180deg, #FEE2E2 0%, #FECACA 100%);
-      border-top: 1.5px solid #F87171;
+      border-top: 1.5px solid #334155;
       color: #7F1D1D;
       text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
     }
@@ -2318,16 +2205,8 @@
         const el = document.getElementById(id);
         if (el) el.textContent = String(val);
       };
-      setTxt('auditLogCountBadge', hCount);
-      setTxt('trashBinCountBadge', tCount);
       setTxt('subTabHistoryCount', hCount);
       setTxt('subTabTrashCount', tCount);
-    }
-
-    function openAuditAndTrashView(subTab = 'HISTORY') {
-      activeAuditTrashSubTab = subTab === 'TRASH' ? 'TRASH' : 'HISTORY';
-      switchTab('gecmis-cop');
-      setAuditTrashSubTab(activeAuditTrashSubTab);
     }
 
     function setAuditTrashSubTab(subTab) {
@@ -2541,22 +2420,6 @@
     function canManageGmailAssignments() {
       const normalizedCurrent = String(currentAccountEmail || '').trim().toLowerCase();
       return normalizedCurrent === GMAIL_ADMIN_EMAIL.toLowerCase();
-    }
-
-    function hasManagementGmailIdentity() {
-      const prof = getActiveRoleProfile();
-      const normalizedCurrent = String(currentAccountEmail || '').trim().toLowerCase();
-      const mgmtProfile = ROLE_PROFILES.find(r => r.key === 'YONETIM');
-      const assignedMgmtEmails = Array.isArray(mgmtProfile?.emails)
-        ? mgmtProfile.emails.map(em => String(em || '').trim().toLowerCase())
-        : [GMAIL_ADMIN_EMAIL.toLowerCase()];
-
-      const isCurrentMgmtGmail = Boolean(normalizedCurrent) && (
-        normalizedCurrent === GMAIL_ADMIN_EMAIL.toLowerCase() ||
-        assignedMgmtEmails.includes(normalizedCurrent)
-      );
-
-      return prof.kind === 'MANAGEMENT' && isCurrentMgmtGmail;
     }
 
     function isGmailAssignedToAnyRole(emailStr = currentAccountEmail) {
@@ -3231,34 +3094,6 @@
       openAccountModal();
     }
 
-    function applySelectedRoleProfile() {
-      currentRoleKey = draftRoleKey;
-      const selectedProf = ROLE_PROFILES.find(r => r.key === currentRoleKey);
-      if (selectedProf && selectedProf.kind === 'OPERATOR') {
-        const currentEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        const isCurrentMatched = Array.isArray(selectedProf.emails) && selectedProf.emails.some(em => String(em || '').trim().toLowerCase() === currentEmail);
-        if (!isCurrentMatched && Array.isArray(selectedProf.emails) && selectedProf.emails.length > 0) {
-          currentAccountEmail = String(selectedProf.emails[0]).trim().toLowerCase();
-        }
-      } else if (selectedProf && Array.isArray(selectedProf.emails) && selectedProf.emails.length > 0) {
-        const currentEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        const isCurrentMatched = selectedProf.emails.some(em => String(em || '').trim().toLowerCase() === currentEmail);
-        if (!isCurrentMatched) {
-          currentAccountEmail = String(selectedProf.emails[0]).trim().toLowerCase();
-        }
-      }
-      updateHeaderRoleUI();
-      closeModal('accountModal');
-      renderOrders();
-      renderCompletedOrders();
-      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
-      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
-      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
-      saveStateToStorage();
-      showToast(`Aktif rol: ${getActiveRoleProfile().label}`);
-    }
-
     function getActiveOperatorName(order) {
       if (order && order.shiftActive === false) return '';
       if (order && OPERATORS.includes(order.activeOperator)) return order.activeOperator;
@@ -3365,20 +3200,6 @@
           }
         }
       }, 60);
-    }
-
-    function openOperatorPageFromPendingOrder(event, id) {
-      if (event) event.stopPropagation();
-      openStatusMenuId = null;
-      const target = orders.find(o => o.id === id);
-      if (target) {
-        target.openedFromEmirler = true;
-        target.lastActionDateTime = formatDateTimeNow();
-        saveStateToStorage({ skipBackgroundRender: true });
-      }
-      const cardEl = (event && event.currentTarget && event.currentTarget.closest('[data-order-card-id]'))
-        || document.querySelector(`[data-order-card-id="${id}"]`);
-      openEditModal(id, { sourceCardEl: cardEl, fromPendingOrder: true });
     }
 
     function applyOrderCardExpandAnimation(sourceCardEl) {
@@ -3613,13 +3434,6 @@
         .replace(/[^0-9+.]/g, '')
         .replace(/\+{2,}/g, '+')
         .replace(/^\+/, '');
-    }
-
-    function formatKgExpressionForDisplay(expr, numericVal) {
-      const cleaned = sanitizeKgExpression(expr).replace(/\++$/, '');
-      if (cleaned.includes('+')) return cleaned;
-      const num = Number(numericVal) || 0;
-      return num > 0 ? String(num) : '';
     }
 
     function getOrderOperatorExpression(order, field) {
@@ -3987,10 +3801,6 @@
       updateModalCalculatedTotals();
     }
 
-    function onManualMetricInput() {
-      updateModalCalculatedTotals();
-    }
-
     function openNewOrderModal() {
       if (!guardAction('CREATE_ORDER')) return;
       const artEl = document.getElementById('newArticle');
@@ -4292,8 +4102,9 @@
         selectMenuBtn.classList.toggle('cursor-not-allowed', !canOpenSelectMenu);
       }
       if (editMetricsBtn) {
-        editMetricsBtn.disabled = false;
-        editMetricsBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
+        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
+        editMetricsBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
       }
       if (deleteOrderBtn) {
         deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
@@ -4309,38 +4120,6 @@
         finishOrderBtn.disabled = !canEditOrDeleteByGmail;
         finishOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
         finishOrderBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
-      }
-      if (editMetricsBtn) {
-        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
-        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (deleteOrderBtn) {
-        deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
-        deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (restartOrderBtn) {
-        restartOrderBtn.disabled = !canEditOrDeleteByGmail;
-        restartOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (finishOrderBtn) {
-        finishOrderBtn.disabled = !canEditOrDeleteByGmail;
-        finishOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (editMetricsBtn) {
-        editMetricsBtn.disabled = !canEditOrDeleteByGmail;
-        editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (deleteOrderBtn) {
-        deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
-        deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-      }
-      if (restartOrderBtn) {
-        restartOrderBtn.disabled = false;
-        restartOrderBtn.classList.remove('opacity-50');
-      }
-      if (finishOrderBtn) {
-        finishOrderBtn.disabled = false;
-        finishOrderBtn.classList.remove('opacity-50');
       }
 
       const periodEl = document.getElementById('editModalPeriod');
@@ -4965,20 +4744,6 @@
       }
     }
 
-    function confirmContinueOperatorShift() {
-      const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
-      const order = orders.find(o => o.id === targetId);
-      hideLowRemainingFinishChoice();
-      if (!order) return;
-
-      const selectEl = document.getElementById('operatorSelectDropdown');
-      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-        ? pendingModalShift.operator
-        : (selectEl && OPERATORS.includes(selectEl.value) ? selectEl.value : getActiveOperatorName(order));
-
-      performNormalOperatorShiftEnd(order, selectedOp, selectEl);
-    }
-
     function confirmCompleteOrderCompletely() {
       const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
       const order = orders.find(o => o.id === targetId);
@@ -5212,7 +4977,7 @@
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
       saveStateToStorage();
-      showToast('Değişiklikler kaydedildi');
+      performNormalOperatorShiftEnd(order, selectedOp, selectEl);
     }
 
     function deleteEditingOrder() {
@@ -6162,7 +5927,7 @@
         if (isCompactListItem && !isExpanded) {
           const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
           const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
-          const rowCellBorderClass = 'border-[#B7DEC9]';
+          const rowCellBorderClass = 'border-[#334155]';
           return `
           <div data-order-card-id="${o.id}"
             draggable="${canDragCard ? 'true' : 'false'}"
@@ -6175,7 +5940,7 @@
             onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
             class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
             <div class="flex items-stretch w-full min-w-0">
-              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid bg-emerald-50/75">
+              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] bg-emerald-50/75">
                 <div class="inline-flex items-center justify-center w-full h-full pending-seq-3d">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
@@ -6184,7 +5949,7 @@
                 </div>
               </div>
 
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center">
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#334155]">
                 <div class="flex items-center gap-1.5 min-w-0 w-full">
                   <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                   <div class="min-w-0 flex-1 overflow-hidden">
@@ -6195,13 +5960,13 @@
               </div>
 
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-order-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r ${rowCellBorderClass} pending-col-order-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-prod-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r ${rowCellBorderClass} pending-col-prod-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-rem-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
                 </div>
               </div>
@@ -6295,12 +6060,12 @@
       const excelHeaderRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid-header text-[7.5px]">#</div>
-            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate">ARTIVE / ARTICLE</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
+            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_order'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_prod'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_rem'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
             </div>
           </div>`
         : '';
@@ -6308,12 +6073,12 @@
       const excelFooterRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-footer-3d text-[8px] sm:text-[9px] font-black tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid text-[8px] text-[#0F5C45]">Σ</div>
-            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase">${escapeHtml(t('yearly_grand_total_short'))}</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] text-[8px] text-[#0F5C45]">Σ</div>
+            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-[#334155]">${escapeHtml(t('yearly_grand_total_short'))}</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
             </div>
           </div>`
         : '';
@@ -6503,12 +6268,12 @@
           return `
             <div data-completed-card-id="${o.id}"
               onclick="toggleCompletedOrderExpand(event, ${o.id})"
-              class="completed-excel-row border-b border-slate-200/90 last:border-b-0 cursor-pointer transition flex items-stretch min-h-[36px] sm:min-h-[40px]">
-              <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-slate-200/90 bg-slate-100/70 text-[8.5px] sm:text-[9.5px] font-black text-slate-700 tabular-nums">
+              class="completed-excel-row cursor-pointer transition flex items-stretch min-h-[36px] sm:min-h-[40px]">
+              <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#475569] bg-slate-100/70 text-[8.5px] sm:text-[9.5px] font-black text-slate-700 tabular-nums">
                 ${rowIdx + 1}
               </div>
 
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center gap-1.5">
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center gap-1.5 border-r border-[#475569]">
                 <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 ring-1 ring-white"></span>
                 <div class="min-w-0 flex-1 overflow-hidden">
                   <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${escapeHtml(o.artive || '-')}</span>
@@ -6517,13 +6282,13 @@
               </div>
 
               <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] tabular-nums text-[8.5px] sm:text-[10px] font-extrabold">
-                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 text-slate-900 whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-slate-900 whitespace-nowrap">
                   ${fmt(o.ton)}
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 text-[#146C53] whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-[#146C53] whitespace-nowrap">
                   ${fmt(prod)}
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 ${remNumClass} whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center ${remNumClass} whitespace-nowrap">
                   ${fmt(rest)}
                 </div>
               </div>
@@ -6631,26 +6396,26 @@
 
             <div class="completed-excel-sheet flex flex-col">
               <div class="flex items-stretch completed-excel-header text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-red-950/35">#</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate">ARTIVE / ARTICLE</div>
+                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-white/35">#</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/35">ARTIVE / ARTICLE</div>
                 <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_order'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_prod'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_rem'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_order'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_prod'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
                 </div>
               </div>
 
-              <div class="divide-y divide-slate-200/90">
+              <div class="divide-y divide-[#475569]">
                 ${cardsHtml}
               </div>
 
               <div class="flex items-stretch completed-excel-footer text-[8.5px] sm:text-[9.5px] font-black tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-rose-300 text-[8.5px]">Σ</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
+                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[8.5px]">Σ</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase border-r border-[#334155]">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 text-slate-900 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 text-[#146C53] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 ${footerDiffClass} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-slate-900 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#146C53] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ${footerDiffClass} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
             </div>
@@ -7036,7 +6801,6 @@
     let cloudAppId = FIXED_SHARED_APP_ID;
     let isApplyingRemoteCloudSnapshot = false;
     let cloudCollectionsUnsubscribers = [];
-    let pendingOrderSyncTimers = new Map();
     let cloudInitializedOnce = false;
     let hasRemoteCloudDataLoaded = false;
     let lastLocalMutationAt = 0;
