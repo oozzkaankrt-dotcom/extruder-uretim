@@ -259,6 +259,14 @@
       box-shadow: none;
     }
 
+    #tab-emirler .pending-seq-odd {
+      background: #FFFFFF;
+    }
+
+    #tab-emirler .pending-seq-even {
+      background: #E2EBF4;
+    }
+
     #tab-emirler .pending-rows-stack {
       background: #F4FBF7;
       border: 1.5px solid #146C53;
@@ -288,21 +296,38 @@
     #tab-emirler .excel-drag-row {
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
       touch-action: pan-y;
     }
 
+    body.excel-dragging-active,
+    body.excel-dragging-active * {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+
+    body.excel-dragging-active #tab-emirler .excel-drag-row {
+      touch-action: none !important;
+    }
+
     #tab-emirler .excel-drag-row.is-dragging-row {
-      opacity: 0.72;
-      background: linear-gradient(180deg, #D1FAE5 0%, #A7F3D0 100%) !important;
-      z-index: 15;
+      opacity: 0.96;
+      background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%) !important;
+      box-shadow: 0 10px 22px -4px rgba(6, 78, 59, 0.42), inset 0 0 0 2px #059669 !important;
+      z-index: 30;
+      position: relative;
+      cursor: grabbing !important;
+      will-change: transform;
+      pointer-events: none;
     }
 
     #tab-emirler .excel-drag-row.drag-over-top {
-      box-shadow: inset 0 3px 0 0 #047857 !important;
+      box-shadow: inset 0 3.5px 0 0 #047857 !important;
     }
 
     #tab-emirler .excel-drag-row.drag-over-bottom {
-      box-shadow: inset 0 -3px 0 0 #047857 !important;
+      box-shadow: inset 0 -3.5px 0 0 #047857 !important;
     }
 
     #tab-emirler .pending-col-order-3d,
@@ -314,12 +339,12 @@
 
     #tab-emirler .pending-coil-highlight {
       display: block;
-      font-size: clamp(8.5px, 2.25vw, 11px);
-      line-height: 1.32;
-      font-weight: 700;
+      font-size: clamp(8.6px, 2.25vw, 11px);
+      line-height: 1.3;
+      font-weight: 800;
       color: #0F172A;
       text-shadow: none;
-      letter-spacing: 0.01em;
+      letter-spacing: -0.01em;
       white-space: nowrap;
       overflow-x: auto;
       scrollbar-width: none;
@@ -349,10 +374,11 @@
 
     #tab-emirler .coil-dim-highlight {
       display: inline-block;
-      font-weight: 950;
-      font-size: 1.06em;
-      line-height: 1.45;
-      padding: 0 2px;
+      font-weight: 900;
+      font-size: 1.04em;
+      line-height: 1.35;
+      padding: 0 3px;
+      letter-spacing: 0.005em;
       vertical-align: baseline;
       color: #020617;
       text-shadow: none;
@@ -1457,7 +1483,6 @@
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
-    const TAB_ORDER = ['emirler', 'tamamlanan', 'ozet', 'operasyon', 'raporlar', 'notlar', 'gecmis-cop'];
 
     const FALLBACK_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDcDLbU8rJPjTyDtLYuX40uVqOK7IYDMeI",
@@ -1537,7 +1562,6 @@
     let expandedIdleOrderId = null;
     let currentOrderSortMode = 'DEFAULT';
     let activeAuditTrashSubTab = 'HISTORY';
-    let lastActiveTabName = 'emirler';
 
     let draftOperatorKgValues = { isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0 };
     let draftOperatorKgExpressions = { isa: '', muhiddin: '', kaddur: '', muhammed: '' };
@@ -1552,6 +1576,7 @@
     let toastTimer = null;
 
     let pointerDragState = null;
+    let pointerHoldDragTimer = null;
     let ordersSearchDebounceTimer = null;
     let completedSearchDebounceTimer = null;
 
@@ -4225,7 +4250,44 @@
     function clearDragHoverClasses() {
       document.querySelectorAll('[data-order-card-id]').forEach(card => {
         card.classList.remove('opacity-60', 'is-dragging-row', 'drag-over-top', 'drag-over-bottom', 'ring-2', 'ring-[#146C53]', 'border-t-4', 'border-t-[#146C53]');
+        card.style.transform = '';
       });
+    }
+
+    function preventNativeDragScroll(event) {
+      if (pointerDragState && pointerDragState.activeDrag && event.cancelable) {
+        event.preventDefault();
+      }
+    }
+
+    function preventNativeDragContextMenu(event) {
+      if (pointerDragState || longPressTriggeredFlag) {
+        event.preventDefault();
+      }
+    }
+
+    function activateExcelHoldDrag() {
+      if (!pointerDragState || pointerDragState.activeDrag) return;
+      pointerDragState.activeDrag = true;
+      longPressTriggeredFlag = true;
+      try {
+        window.getSelection?.()?.removeAllRanges?.();
+      } catch (e) {}
+      document.body.classList.add('excel-dragging-active');
+      if (pointerDragState.cardEl) {
+        pointerDragState.cardEl.classList.add('is-dragging-row');
+        pointerDragState.cardEl.style.touchAction = 'none';
+        pointerDragState.cardEl.style.transform = 'translate3d(0, 0px, 0) scale(1.015)';
+        try {
+          if (typeof pointerDragState.cardEl.setPointerCapture === 'function' && pointerDragState.pointerId !== undefined) {
+            pointerDragState.cardEl.setPointerCapture(pointerDragState.pointerId);
+          }
+        } catch (e) {}
+      }
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(25); } catch (e) {}
+      }
+      showToast('Satır tutuldu · Taşımak için yukarı/aşağı sürükleyin');
     }
 
     function handleOrderPointerDown(event, id) {
@@ -4239,8 +4301,15 @@
       const cardEl = event.currentTarget && event.currentTarget.closest('[data-order-card-id]');
       if (!cardEl) return;
 
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
+
       pointerDragState = {
         sourceId: id,
+        pointerId: event.pointerId,
+        pointerType: event.pointerType || 'touch',
         startX: event.clientX,
         startY: event.clientY,
         cardEl,
@@ -4249,34 +4318,62 @@
         placeAfter: false
       };
 
+      const holdDelayMs = event.pointerType === 'mouse' ? 180 : 250;
+      pointerHoldDragTimer = setTimeout(() => {
+        pointerHoldDragTimer = null;
+        activateExcelHoldDrag();
+      }, holdDelayMs);
+
       window.addEventListener('pointermove', handleOrderPointerMove, { passive: false });
       window.addEventListener('pointerup', handleOrderPointerUp, { passive: false });
       window.addEventListener('pointercancel', handleOrderPointerCancel);
+      window.addEventListener('touchmove', preventNativeDragScroll, { passive: false });
+      window.addEventListener('contextmenu', preventNativeDragContextMenu);
     }
 
     function handleOrderPointerMove(event) {
       if (!pointerDragState) return;
+      if (pointerDragState.pointerId !== undefined && event.pointerId !== undefined && event.pointerId !== pointerDragState.pointerId) return;
       const dx = Math.abs(event.clientX - pointerDragState.startX);
       const dy = Math.abs(event.clientY - pointerDragState.startY);
 
       if (!pointerDragState.activeDrag) {
-        if (dy < 8 && dx < 8) return;
-        pointerDragState.activeDrag = true;
-        longPressTriggeredFlag = true;
-        pointerDragState.cardEl?.classList.add('is-dragging-row');
+        if (dy > 10 || dx > 10) {
+          if (pointerHoldDragTimer) {
+            clearTimeout(pointerHoldDragTimer);
+            pointerHoldDragTimer = null;
+          }
+          if (pointerDragState.pointerType === 'mouse' && dy >= 6) {
+            activateExcelHoldDrag();
+          } else {
+            cleanupPointerDragListeners();
+            pointerDragState = null;
+            return;
+          }
+        } else {
+          return;
+        }
       }
 
-      event.preventDefault();
+      if (event.cancelable) event.preventDefault();
+      const deltaY = event.clientY - pointerDragState.startY;
+      if (pointerDragState.cardEl) {
+        pointerDragState.cardEl.style.transform = `translate3d(0, ${deltaY}px, 0) scale(1.015)`;
+      }
+
       const stackEl = document.querySelector('#tab-emirler .pending-rows-stack');
       if (stackEl) {
         const stackRect = stackEl.getBoundingClientRect();
-        if (event.clientY < stackRect.top + 48) window.scrollBy(0, -10);
-        else if (event.clientY > stackRect.bottom - 48) window.scrollBy(0, 10);
+        if (event.clientY < stackRect.top + 56) window.scrollBy(0, -12);
+        else if (event.clientY > stackRect.bottom - 56) window.scrollBy(0, 12);
       }
 
       const candidateEl = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-card-id]');
-      clearDragHoverClasses();
-      pointerDragState.cardEl?.classList.add('is-dragging-row');
+      document.querySelectorAll('[data-order-card-id]').forEach(card => {
+        if (card !== pointerDragState.cardEl) {
+          card.classList.remove('drag-over-top', 'drag-over-bottom');
+        }
+      });
 
       if (candidateEl) {
         const candidateId = Number(candidateEl.getAttribute('data-order-card-id'));
@@ -4319,14 +4416,28 @@
     }
 
     function handleOrderPointerUp(event) {
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
       const state = pointerDragState;
+      if (state && state.cardEl) {
+        state.cardEl.style.touchAction = '';
+        state.cardEl.style.transform = '';
+        try {
+          if (typeof state.cardEl.releasePointerCapture === 'function' && state.pointerId !== undefined && state.cardEl.hasPointerCapture?.(state.pointerId)) {
+            state.cardEl.releasePointerCapture(state.pointerId);
+          }
+        } catch (e) {}
+      }
+      document.body.classList.remove('excel-dragging-active');
       cleanupPointerDragListeners();
       pointerDragState = null;
       clearDragHoverClasses();
 
       if (!state || !state.activeDrag) return;
       if (event) {
-        event.preventDefault();
+        if (event.cancelable) event.preventDefault();
         event.stopPropagation();
       }
 
@@ -4345,10 +4456,24 @@
       }
 
       if (targetId && targetId !== state.sourceId) applyExcelRowMove(state.sourceId, targetId, placeAfter);
-      setTimeout(() => { longPressTriggeredFlag = false; }, 60);
+      setTimeout(() => { longPressTriggeredFlag = false; }, 80);
     }
 
     function handleOrderPointerCancel() {
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
+      if (pointerDragState && pointerDragState.cardEl) {
+        pointerDragState.cardEl.style.touchAction = '';
+        pointerDragState.cardEl.style.transform = '';
+        try {
+          if (typeof pointerDragState.cardEl.releasePointerCapture === 'function' && pointerDragState.pointerId !== undefined && pointerDragState.cardEl.hasPointerCapture?.(pointerDragState.pointerId)) {
+            pointerDragState.cardEl.releasePointerCapture(pointerDragState.pointerId);
+          }
+        } catch (e) {}
+      }
+      document.body.classList.remove('excel-dragging-active');
       cleanupPointerDragListeners();
       pointerDragState = null;
       clearDragHoverClasses();
@@ -4359,6 +4484,8 @@
       window.removeEventListener('pointermove', handleOrderPointerMove);
       window.removeEventListener('pointerup', handleOrderPointerUp);
       window.removeEventListener('pointercancel', handleOrderPointerCancel);
+      window.removeEventListener('touchmove', preventNativeDragScroll);
+      window.removeEventListener('contextmenu', preventNativeDragContextMenu);
     }
 
     function updateOrderNumberInline(id, newVal) {
@@ -4506,13 +4633,14 @@
         if (!isRunning) {
           const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
           const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
+          const seqColorClass = (Number(o.orderNo) || 0) % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd';
           return `
             <div data-order-card-id="${o.id}"
               onpointerdown="handleOrderPointerDown(event, ${o.id})"
               onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
               class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
               <div class="flex items-stretch w-full min-w-0">
-                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] bg-emerald-50/75">
+                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] ${seqColorClass}">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
@@ -5085,7 +5213,6 @@
 
     function switchTab(tabName) {
       const targetId = `tab-${tabName}`;
-      lastActiveTabName = tabName;
 
       document.querySelectorAll('main > section[id^="tab-"]').forEach(sec => {
         sec.classList.toggle('hidden', sec.id !== targetId);
