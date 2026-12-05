@@ -293,6 +293,10 @@
       border-top: 1.5px solid #334155;
     }
 
+    #tab-emirler .pending-row-divider {
+      border-bottom: none;
+    }
+
     #tab-emirler .excel-drag-row {
       user-select: none;
       -webkit-user-select: none;
@@ -360,8 +364,8 @@
       text-shadow: none;
       letter-spacing: -0.01em;
       white-space: nowrap;
-      overflow-x: auto;
-      scrollbar-width: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #tab-emirler .coil-dim-highlight {
