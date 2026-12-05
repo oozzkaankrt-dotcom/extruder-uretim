@@ -380,22 +380,32 @@
 
     #tab-emirler .pending-article-sub {
       display: block;
-      font-size: clamp(6px, 1.45vw, 7.5px) !important;
-      line-height: 1.1 !important;
+      font-size: 9px !important;
+      line-height: 1.05 !important;
       font-weight: 600;
       color: #334155;
       letter-spacing: -0.02em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      transform-origin: left top;
+      transform: scale(0.74);
+      margin-top: 1px !important;
       -webkit-text-size-adjust: none !important;
       -moz-text-size-adjust: none !important;
       text-size-adjust: none !important;
     }
 
+    html[dir="rtl"] #tab-emirler .pending-article-sub {
+      transform-origin: right top;
+    }
+
     @media (hover: none) and (pointer: coarse) {
       #tab-emirler .pending-article-sub {
-        font-size: clamp(5.8px, 1.4vw, 7.2px) !important;
+        font-size: 9px !important;
+        line-height: 1.05 !important;
+        transform: scale(0.72);
+        margin-top: 1px !important;
       }
     }
 
@@ -4605,7 +4615,7 @@
                     <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                     <div class="min-w-0 flex-1 overflow-hidden leading-none">
                       <span class="pending-coil-highlight" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
-                      <span class="pending-article-sub mt-[1px]" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '')}</span>
+                      <span class="pending-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '')}</span>
                     </div>
                   </div>
                 </div>
