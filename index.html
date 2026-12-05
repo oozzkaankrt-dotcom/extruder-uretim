@@ -690,7 +690,7 @@
         </div>
       </div>
 
-      <div class="emirler-search-3d rounded-2xl p-2">
+      <div class="pro-card rounded-2xl p-2">
         <div class="relative">
           <svg class="w-4 h-4 text-slate-400 ltr:left-3.5 rtl:right-3.5 top-1/2 -translate-y-1/2 absolute pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
@@ -1176,10 +1176,10 @@
   <!-- MODAL 4: YENİ ÜRETİM EMRİ OLUŞTURMA -->
   <div id="newOrderModal" onclick="if(event.target===this){closeModal('newOrderModal');}" class="fixed inset-0 z-[65] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
     <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-3xl p-4 shadow-2xl max-h-[90vh] overflow-y-auto space-y-3">
-      <div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
-        <h3 data-i18n="new_order_modal_title" class="text-sm font-extrabold text-slate-900">Yeni Üretim Emri</h3>
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="toggleBulkOrderPastePanel()" data-i18n="bulk_paste_btn" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-200 text-[10.5px] font-extrabold transition">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+        <h3 data-i18n="new_order_modal_title" class="text-sm font-extrabold text-slate-900 truncate">Yeni Üretim Emri</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="toggleBulkOrderPastePanel()" data-i18n="bulk_paste_btn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-[#187A5E] to-[#115E48] hover:from-[#146C53] hover:to-[#0D4E3B] text-white border border-[#0D4E3B] border-b-[2.5px] border-b-[#08382A] text-xs font-extrabold tracking-wide shadow-[0_6px_14px_-4px_rgba(20,108,83,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-95 transition">
             Toplu Yapıştır
           </button>
           <button type="button" onclick="closeModal('newOrderModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
@@ -1275,6 +1275,7 @@
         viewer_continue_btn: 'İzleyici Olarak Devam Et',
         account_modal_title: 'Hesap & Gmail Rol Atamaları',
         account_modal_sub: 'Giriş yapan hesapları yönetin ve operatör ataması yapın.',
+        new_order_modal_title: 'Yeni Üretim Emri',
         bulk_paste_btn: 'Toplu Yapıştır',
         bulk_paste_label: 'Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)',
         add_pasted_rows_btn: 'Yapıştırılan Satırları Ekle',
@@ -1434,6 +1435,7 @@
         viewer_continue_btn: 'المتابعة كمشاهد',
         account_modal_title: 'الحسابات وتعيين أدوار Gmail',
         account_modal_sub: 'إدارة الحسابات المسجلة وتعيين المشغلين.',
+        new_order_modal_title: 'أمر إنتاج جديد',
         bulk_paste_btn: 'لصق جماعي',
         bulk_paste_label: 'الصق أسطر Excel / القائمة (المنتج · البوبين · كغ)',
         add_pasted_rows_btn: 'إضافة الأسطر الملصقة',
@@ -1656,6 +1658,8 @@
     let cloudInitializedOnce = false;
     let lastLocalMutationAt = 0;
     let lastAppliedCloudUpdatedAt = 0;
+    let lastAppliedCloudServerMs = 0;
+    let lastSyncedOrderHashes = new Map();
     let broadcastChannelSync = null;
     let localSessionCache = {};
     let cloudPushDebounceTimer = null;
@@ -3958,7 +3962,10 @@
           hideLowRemainingFinishChoice();
         }
 
-        performNormalOperatorShiftEnd(order, selectedOp, selectEl);
+        // Çift toplama riskini önlemek için input alanı endOperatorShift içinde temizlenir
+        // ve birleştirilmiş nihai draft değerleri doğrudan performNormalOperatorShiftEnd'e devredilir.
+        if (singleKgInput) singleKgInput.value = '';
+        performNormalOperatorShiftEnd(order, selectedOp, selectEl, rawInputExpr);
       } finally {
         isEndingShiftInProgress = false;
       }
@@ -4030,13 +4037,15 @@
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
 
-    function performNormalOperatorShiftEnd(order, selectedOp, selectEl) {
+    function performNormalOperatorShiftEnd(order, selectedOp, selectEl, preCapturedInputExpr = null) {
       const op = selectedOp || getShiftPickerOperator(order);
       const nowClock = formatClockTime();
       const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
       const singleKgInput = document.getElementById('activeOperatorKgInput');
       const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === op);
-      const rawInputExpr = singleKgInput ? sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '') : '';
+      const rawInputExpr = preCapturedInputExpr !== null
+        ? sanitizeKgExpression(preCapturedInputExpr).replace(/\++$/, '')
+        : (singleKgInput ? sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '') : '');
       const enteredShiftKg = rawInputExpr ? parseKgInput(rawInputExpr) : 0;
 
       if (targetCfg) {
@@ -4047,7 +4056,12 @@
         const draftExpr = sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '');
         const draftNum = Number(draftOperatorKgValues[targetCfg.field]) || 0;
 
-        if (enteredShiftKg > 0) {
+        if (preCapturedInputExpr !== null) {
+          // endOperatorShift() tarafından tek seferde birleştirilmiş draft değerini doğrudan kullan
+          const finalExpr = draftExpr || baseExpr || (draftNum > 0 ? String(draftNum) : '');
+          draftOperatorKgValues[targetCfg.field] = finalExpr ? parseKgInput(finalExpr) : draftNum;
+          draftOperatorKgExpressions[targetCfg.field] = finalExpr;
+        } else if (enteredShiftKg > 0) {
           const updatedExpr = baseExpr ? `${baseExpr}+${rawInputExpr}` : rawInputExpr;
           draftOperatorKgValues[targetCfg.field] = parseKgInput(updatedExpr);
           draftOperatorKgExpressions[targetCfg.field] = updatedExpr;
@@ -5571,6 +5585,76 @@
       return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
     }
 
+    function resolveServerTimestampMs(tsField, fallbackMs = 0) {
+      if (!tsField) return Number(fallbackMs) || 0;
+      if (typeof tsField === 'number' && Number.isFinite(tsField)) return tsField;
+      if (typeof tsField.toMillis === 'function') {
+        try { return Number(tsField.toMillis()) || 0; } catch (e) {}
+      }
+      if (typeof tsField.seconds === 'number') {
+        return (tsField.seconds * 1000) + Math.floor((Number(tsField.nanoseconds) || 0) / 1e6);
+      }
+      return Number(fallbackMs) || 0;
+    }
+
+    function computeOrderSyncHash(orderObj) {
+      if (!orderObj || typeof orderObj !== 'object') return '';
+      return JSON.stringify(sanitizeForCloud(orderObj));
+    }
+
+    function syncActiveEditModalWithRemoteOrder(remoteOrder) {
+      if (!remoteOrder || editingOrderId !== remoteOrder.id) return;
+      const activeEl = document.activeElement;
+      const activeId = activeEl ? activeEl.id : '';
+      const isUserTypingInModal = ['activeOperatorKgInput', 'manualTonInput', 'manualProdInput', 'operatorBelowKgEditInput'].includes(activeId);
+
+      // Başka bir kullanıcı düzenleme penceresi açıkken KG/vardiya güncellediyse modal rakamlarını ve durumunu canlı tazele
+      if (!isUserTypingInModal) {
+        draftOperatorKgValues = {
+          isa: Number(remoteOrder.isa) || 0,
+          muhiddin: Number(remoteOrder.muhiddin) || 0,
+          kaddur: Number(remoteOrder.kaddur) || 0,
+          muhammed: Number(remoteOrder.muhammed) || 0
+        };
+        draftOperatorKgExpressions = {
+          isa: getOrderOperatorExpression(remoteOrder, 'isa'),
+          muhiddin: getOrderOperatorExpression(remoteOrder, 'muhiddin'),
+          kaddur: getOrderOperatorExpression(remoteOrder, 'kaddur'),
+          muhammed: getOrderOperatorExpression(remoteOrder, 'muhammed')
+        };
+
+        const isRunningNow = getWorkStatus(remoteOrder) === 'RUNNING' && Boolean(remoteOrder.shiftActive);
+        const activeOp = isRunningNow ? getActiveOperatorName(remoteOrder) : null;
+        if (pendingModalShift) {
+          if (activeOp) {
+            pendingModalShift.operator = activeOp;
+            pendingModalShift.status = 'ACTIVE';
+            pendingModalShift.startedAt = (remoteOrder.shiftSession && remoteOrder.shiftSession.startedAt) || pendingModalShift.startedAt;
+          } else if (remoteOrder.shiftSession && remoteOrder.shiftSession.status === 'ENDED') {
+            pendingModalShift.status = 'ENDED';
+            pendingModalShift.endedAt = remoteOrder.shiftSession.endedAt || pendingModalShift.endedAt;
+          }
+        }
+        syncModalOperatorRowsUI();
+        updateModalCalculatedTotals();
+        updateModalShiftBanner();
+      } else {
+        // Kullanıcı o an başka bir operatör inputuna yazıyorsa, kendi yazmadığı diğer operatörlerin değerlerini güncelle
+        const editingOp = pendingModalShift ? pendingModalShift.operator : '';
+        const editingCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === editingOp);
+        OPERATOR_INPUT_CONFIG.forEach(cfg => {
+          if (!editingCfg || cfg.field !== editingCfg.field) {
+            draftOperatorKgValues[cfg.field] = Number(remoteOrder[cfg.field]) || 0;
+            draftOperatorKgExpressions[cfg.field] = getOrderOperatorExpression(remoteOrder, cfg.field);
+            const valEl = document.getElementById(cfg.statValId);
+            if (valEl) valEl.textContent = fmt(draftOperatorKgValues[cfg.field]);
+          }
+        });
+        updateModalCalculatedTotals();
+        updateModalShiftBanner();
+      }
+    }
+
     function buildSyncSnapshotPayload() {
       const roleEmailAssignments = {};
       ROLE_PROFILES.forEach(r => {
@@ -5594,25 +5678,40 @@
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
+      const remoteServerMs = resolveServerTimestampMs(data.serverUpdatedAt, 0);
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
 
-      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
+      // Sunucu zaman damgası (serverTimestamp) varsa istemci saat sapmalarından bağımsız sıralama yap
+      if (remoteServerMs > 0) {
+        if (remoteServerMs === lastAppliedCloudServerMs && !includeSessionIdentity) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+        if (isCloudPushInFlight && remoteServerMs < lastAppliedCloudServerMs) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+      } else {
+        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+        if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
       }
 
       isApplyingRemoteCloudSnapshot = true;
       try {
+        if (remoteServerMs > 0) lastAppliedCloudServerMs = Math.max(lastAppliedCloudServerMs, remoteServerMs);
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders.map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
+          orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
         }
         if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
           ROLE_PROFILES.forEach(r => {
@@ -5650,11 +5749,21 @@
           }
         }
 
-        if (document.getElementById('editModal')?.classList.contains('hidden')) {
-          refreshAllVisibleViewsFromCloud();
-        } else {
-          updateHeaderRoleUI();
+        // Açık olan düzenleme veya hesap yönetim modallarını da canlı veriyle senkronize tut
+        const editModalEl = document.getElementById('editModal');
+        if (editModalEl && !editModalEl.classList.contains('hidden') && editingOrderId !== null) {
+          const updatedEditingOrder = orders.find(o => o.id === editingOrderId);
+          if (updatedEditingOrder) syncActiveEditModalWithRemoteOrder(updatedEditingOrder);
         }
+
+        const accountModalEl = document.getElementById('accountModal');
+        if (accountModalEl && !accountModalEl.classList.contains('hidden')) {
+          const activeInput = document.activeElement;
+          const isTypingInAccountModal = activeInput && accountModalEl.contains(activeInput) && activeInput.tagName === 'INPUT';
+          if (!isTypingInAccountModal) openAccountModal();
+        }
+
+        refreshAllVisibleViewsFromCloud();
         updateLiveSyncStatusUI('LIVE');
       } finally {
         isApplyingRemoteCloudSnapshot = false;
@@ -5720,9 +5829,52 @@
 
       updateLiveSyncStatusUI('SYNCING');
       try {
-        const { doc, setDoc } = fsMod;
+        const { doc, setDoc, deleteDoc, serverTimestamp } = fsMod;
+        const serverTsToken = typeof serverTimestamp === 'function' ? serverTimestamp() : pushTimestamp;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        await setDoc(unifiedDocRef, payload, { merge: true });
+
+        // 1) Ana özet/ayar dokümanı (sunucu zaman damgası ile)
+        const metaPayload = {
+          ...payload,
+          serverUpdatedAt: serverTsToken
+        };
+
+        // 2) İş emirlerini doküman bazlı alt koleksiyona da parçalayarak yaz (eşzamanlı yazma çakışmasını önler)
+        const writePromises = [setDoc(unifiedDocRef, metaPayload, { merge: true })];
+        const currentIds = new Set();
+
+        orders.forEach(ord => {
+          const idKey = String(ord.id);
+          currentIds.add(idKey);
+          const nextHash = computeOrderSyncHash(ord);
+          if (lastSyncedOrderHashes.get(idKey) !== nextHash) {
+            const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', idKey);
+            writePromises.push(
+              setDoc(orderDocRef, {
+                ...sanitizeForCloud(ord),
+                serverUpdatedAt: serverTsToken
+              }, { merge: true }).then(() => {
+                lastSyncedOrderHashes.set(idKey, nextHash);
+              })
+            );
+          }
+        });
+
+        // Silinen veya çöp kutusuna taşınan iş emirlerini alt koleksiyondan kaldır
+        if (typeof deleteDoc === 'function') {
+          Array.from(lastSyncedOrderHashes.keys()).forEach(existingId => {
+            if (!currentIds.has(existingId)) {
+              const staleRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', existingId);
+              writePromises.push(
+                deleteDoc(staleRef).then(() => {
+                  lastSyncedOrderHashes.delete(existingId);
+                }).catch(() => {})
+              );
+            }
+          });
+        }
+
+        await Promise.all(writePromises);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -5775,8 +5927,9 @@
           return;
         }
 
-        const { doc, onSnapshot, getDoc } = fsMod;
+        const { doc, collection, onSnapshot, getDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+        const ordersColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
         const unifiedSnap = await getDoc(unifiedDocRef).catch(() => null);
         const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
 
@@ -5787,12 +5940,67 @@
           applySyncSnapshotPayload(unifiedSnap.data(), false);
         }
 
+        // Ana durum dokümanı dinleyicisi (sunucu zaman damgası destekli)
         onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
+          const remoteServerMs = resolveServerTimestampMs(snapData.serverUpdatedAt, 0);
           const remoteTs = Number(snapData.updatedAt) || 0;
-          if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) return;
+          if (remoteServerMs > 0) {
+            if (isCloudPushInFlight && remoteServerMs < lastAppliedCloudServerMs) return;
+          } else if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) {
+            return;
+          }
           applySyncSnapshotPayload(snapData, false);
+        }, () => {});
+
+        // İş emri bazlı granüler dinleyici (15-20 kullanıcı aynı anda farklı emirlere KG girdiğinde ezilmeyi önler)
+        onSnapshot(ordersColRef, (querySnap) => {
+          if (!querySnap || querySnap.empty || isCloudPushInFlight) return;
+          let changedAny = false;
+          isApplyingRemoteCloudSnapshot = true;
+          try {
+            querySnap.docChanges().forEach((change) => {
+              const rawDoc = change.doc.data();
+              if (!rawDoc || rawDoc.id === undefined || rawDoc.id === null) return;
+              const docId = Number(rawDoc.id);
+              const idKey = String(docId);
+
+              if (change.type === 'removed') {
+                const prevLen = orders.length;
+                orders = orders.filter(o => o.id !== docId);
+                lastSyncedOrderHashes.delete(idKey);
+                if (orders.length !== prevLen) changedAny = true;
+                return;
+              }
+
+              const normalizedRemote = ensureOrderDates({ ...rawDoc });
+              delete normalizedRemote.serverUpdatedAt;
+              const incomingHash = computeOrderSyncHash(normalizedRemote);
+              if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
+
+              lastSyncedOrderHashes.set(idKey, incomingHash);
+              const existingIdx = orders.findIndex(o => o.id === docId);
+              if (existingIdx !== -1) {
+                orders[existingIdx] = normalizedRemote;
+              } else {
+                orders.push(normalizedRemote);
+              }
+              changedAny = true;
+
+              if (editingOrderId === docId && !document.getElementById('editModal')?.classList.contains('hidden')) {
+                syncActiveEditModalWithRemoteOrder(normalizedRemote);
+              }
+            });
+
+            if (changedAny) {
+              normalizeOrderNumbers();
+              safeWriteLocalCache(buildSyncSnapshotPayload());
+              refreshAllVisibleViewsFromCloud();
+            }
+          } finally {
+            isApplyingRemoteCloudSnapshot = false;
+          }
         }, () => {});
 
         updateLiveSyncStatusUI('LIVE');
