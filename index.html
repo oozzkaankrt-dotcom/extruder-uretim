@@ -312,22 +312,20 @@
     }
 
     #tab-emirler .excel-drag-row.is-dragging-row {
-      opacity: 0.96;
-      background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%) !important;
-      box-shadow: 0 10px 22px -4px rgba(6, 78, 59, 0.42), inset 0 0 0 2px #059669 !important;
+      opacity: 0.98;
+      background: #DBEAFE !important;
+      box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.35), inset 0 0 0 2px #2563EB !important;
       z-index: 30;
       position: relative;
       cursor: grabbing !important;
-      will-change: transform;
-      pointer-events: none;
     }
 
     #tab-emirler .excel-drag-row.drag-over-top {
-      box-shadow: inset 0 3.5px 0 0 #047857 !important;
+      box-shadow: inset 0 3px 0 0 #047857 !important;
     }
 
     #tab-emirler .excel-drag-row.drag-over-bottom {
-      box-shadow: inset 0 -3.5px 0 0 #047857 !important;
+      box-shadow: inset 0 -3px 0 0 #047857 !important;
     }
 
     #tab-emirler .pending-col-order-3d,
@@ -4254,6 +4252,21 @@
       });
     }
 
+    function updateLiveDragRowNumbers(rowsContainer) {
+      if (!rowsContainer) return;
+      const rows = Array.from(rowsContainer.querySelectorAll('[data-order-card-id]'));
+      rows.forEach((rowEl, idx) => {
+        const seqNum = idx + 1;
+        const seqCell = rowEl.firstElementChild?.firstElementChild;
+        if (seqCell) {
+          seqCell.classList.remove('pending-seq-odd', 'pending-seq-even');
+          seqCell.classList.add(seqNum % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd');
+          const numInput = seqCell.querySelector('input');
+          if (numInput) numInput.value = String(seqNum);
+        }
+      });
+    }
+
     function preventNativeDragScroll(event) {
       if (pointerDragState && pointerDragState.activeDrag && event.cancelable) {
         event.preventDefault();
@@ -4277,7 +4290,6 @@
       if (pointerDragState.cardEl) {
         pointerDragState.cardEl.classList.add('is-dragging-row');
         pointerDragState.cardEl.style.touchAction = 'none';
-        pointerDragState.cardEl.style.transform = 'translate3d(0, 0px, 0) scale(1.015)';
         try {
           if (typeof pointerDragState.cardEl.setPointerCapture === 'function' && pointerDragState.pointerId !== undefined) {
             pointerDragState.cardEl.setPointerCapture(pointerDragState.pointerId);
@@ -4285,9 +4297,8 @@
         } catch (e) {}
       }
       if (navigator && typeof navigator.vibrate === 'function') {
-        try { navigator.vibrate(25); } catch (e) {}
+        try { navigator.vibrate(20); } catch (e) {}
       }
-      showToast('Satır tutuldu · Taşımak için yukarı/aşağı sürükleyin');
     }
 
     function handleOrderPointerDown(event, id) {
@@ -4318,7 +4329,7 @@
         placeAfter: false
       };
 
-      const holdDelayMs = event.pointerType === 'mouse' ? 180 : 250;
+      const holdDelayMs = event.pointerType === 'mouse' ? 140 : 180;
       pointerHoldDragTimer = setTimeout(() => {
         pointerHoldDragTimer = null;
         activateExcelHoldDrag();
@@ -4338,12 +4349,12 @@
       const dy = Math.abs(event.clientY - pointerDragState.startY);
 
       if (!pointerDragState.activeDrag) {
-        if (dy > 10 || dx > 10) {
+        if (dy > 8 || dx > 8) {
           if (pointerHoldDragTimer) {
             clearTimeout(pointerHoldDragTimer);
             pointerHoldDragTimer = null;
           }
-          if (pointerDragState.pointerType === 'mouse' && dy >= 6) {
+          if (pointerDragState.pointerType === 'mouse' && dy >= 5) {
             activateExcelHoldDrag();
           } else {
             cleanupPointerDragListeners();
@@ -4356,63 +4367,53 @@
       }
 
       if (event.cancelable) event.preventDefault();
-      const deltaY = event.clientY - pointerDragState.startY;
-      if (pointerDragState.cardEl) {
-        pointerDragState.cardEl.style.transform = `translate3d(0, ${deltaY}px, 0) scale(1.015)`;
-      }
-
-      const stackEl = document.querySelector('#tab-emirler .pending-rows-stack');
-      if (stackEl) {
-        const stackRect = stackEl.getBoundingClientRect();
-        if (event.clientY < stackRect.top + 56) window.scrollBy(0, -12);
-        else if (event.clientY > stackRect.bottom - 56) window.scrollBy(0, 12);
-      }
-
-      const candidateEl = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-card-id]');
-      document.querySelectorAll('[data-order-card-id]').forEach(card => {
-        if (card !== pointerDragState.cardEl) {
-          card.classList.remove('drag-over-top', 'drag-over-bottom');
-        }
-      });
-
-      if (candidateEl) {
-        const candidateId = Number(candidateEl.getAttribute('data-order-card-id'));
-        const candidateOrder = orders.find(o => o.id === candidateId && !o.closed && !o.cancelled);
-        if (candidateId && candidateId !== pointerDragState.sourceId && candidateOrder && getWorkStatus(candidateOrder) !== 'RUNNING') {
-          const rect = candidateEl.getBoundingClientRect();
-          const after = event.clientY > rect.top + rect.height / 2;
-          pointerDragState.hoverTargetId = candidateId;
-          pointerDragState.placeAfter = after;
-          candidateEl.classList.add(after ? 'drag-over-bottom' : 'drag-over-top');
-          return;
-        }
-      }
 
       const rows = Array.from(document.querySelectorAll('#tab-emirler .pending-rows-stack [data-order-card-id]'));
-      if (rows.length > 0) {
-        const firstRect = rows[0].getBoundingClientRect();
-        const lastRect = rows[rows.length - 1].getBoundingClientRect();
-        if (event.clientY < firstRect.top) {
-          const firstId = Number(rows[0].getAttribute('data-order-card-id'));
-          if (firstId && firstId !== pointerDragState.sourceId) {
-            pointerDragState.hoverTargetId = firstId;
-            pointerDragState.placeAfter = false;
-            rows[0].classList.add('drag-over-top');
-            return;
-          }
-        } else if (event.clientY > lastRect.bottom) {
-          const lastId = Number(rows[rows.length - 1].getAttribute('data-order-card-id'));
-          if (lastId && lastId !== pointerDragState.sourceId) {
-            pointerDragState.hoverTargetId = lastId;
-            pointerDragState.placeAfter = true;
-            rows[rows.length - 1].classList.add('drag-over-bottom');
-            return;
-          }
+      rows.forEach(card => card.classList.remove('drag-over-top', 'drag-over-bottom'));
+
+      if (!rows.length || !pointerDragState.cardEl) return;
+
+      const clientY = event.clientY;
+      if (clientY < 84) window.scrollBy(0, -14);
+      else if (clientY > window.innerHeight - 84) window.scrollBy(0, 14);
+
+      const draggingCard = pointerDragState.cardEl;
+      const rowsContainer = draggingCard.parentElement;
+      if (!rowsContainer) return;
+
+      const siblingRows = rows.filter(r => r !== draggingCard);
+      let insertBeforeEl = null;
+
+      for (let i = 0; i < siblingRows.length; i++) {
+        const r = siblingRows[i];
+        const rect = r.getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        if (clientY < midY) {
+          insertBeforeEl = r;
+          break;
         }
       }
 
-      pointerDragState.hoverTargetId = null;
-      pointerDragState.placeAfter = false;
+      if (insertBeforeEl) {
+        if (draggingCard.nextElementSibling !== insertBeforeEl) {
+          rowsContainer.insertBefore(draggingCard, insertBeforeEl);
+          updateLiveDragRowNumbers(rowsContainer);
+        }
+      } else if (rowsContainer.lastElementChild !== draggingCard) {
+        rowsContainer.appendChild(draggingCard);
+        updateLiveDragRowNumbers(rowsContainer);
+      }
+
+      if (draggingCard.nextElementSibling) {
+        pointerDragState.hoverTargetId = Number(draggingCard.nextElementSibling.getAttribute('data-order-card-id'));
+        pointerDragState.placeAfter = false;
+      } else if (draggingCard.previousElementSibling) {
+        pointerDragState.hoverTargetId = Number(draggingCard.previousElementSibling.getAttribute('data-order-card-id'));
+        pointerDragState.placeAfter = true;
+      } else {
+        pointerDragState.hoverTargetId = null;
+        pointerDragState.placeAfter = false;
+      }
     }
 
     function handleOrderPointerUp(event) {
@@ -4443,19 +4444,18 @@
 
       let targetId = state.hoverTargetId;
       let placeAfter = state.placeAfter;
-      if (!targetId && event) {
-        const hitRow = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-card-id]');
-        if (hitRow) {
-          const hitId = Number(hitRow.getAttribute('data-order-card-id'));
-          if (hitId && hitId !== state.sourceId) {
-            const rect = hitRow.getBoundingClientRect();
-            targetId = hitId;
-            placeAfter = event.clientY > rect.top + rect.height / 2;
-          }
+      if (!targetId && state.cardEl) {
+        if (state.cardEl.nextElementSibling) {
+          targetId = Number(state.cardEl.nextElementSibling.getAttribute('data-order-card-id'));
+          placeAfter = false;
+        } else if (state.cardEl.previousElementSibling) {
+          targetId = Number(state.cardEl.previousElementSibling.getAttribute('data-order-card-id'));
+          placeAfter = true;
         }
       }
 
       if (targetId && targetId !== state.sourceId) applyExcelRowMove(state.sourceId, targetId, placeAfter);
+      else renderOrders();
       setTimeout(() => { longPressTriggeredFlag = false; }, 80);
     }
 
