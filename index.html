@@ -445,7 +445,7 @@
       line-height: 1.32;
       font-weight: 700;
       color: #0F172A;
-      letter-spacing: normal;
+      letter-spacing: 0.01em;
       text-shadow: none;
       white-space: nowrap;
       overflow-x: auto;
@@ -458,7 +458,7 @@
       display: block;
       width: 100%;
       max-width: 100%;
-      font-size: clamp(7px, 1.65vw, 8.5px);
+      font-size: clamp(7.2px, 1.5vw, 8.4px);
       line-height: 1.18;
       font-weight: 500;
       color: #334155;
@@ -472,12 +472,12 @@
       display: none;
     }
     #tab-emirler .coil-dim-highlight {
-      display: inline;
+      display: inline-block;
       font-weight: 800;
-      font-size: 1em;
+      font-size: 1.08em;
       line-height: inherit;
-      padding-top: 0;
-      padding-bottom: 0;
+      padding: 0 2px;
+      letter-spacing: 0.02em;
       vertical-align: baseline;
       color: #0F172A;
       background: transparent;
@@ -549,7 +549,7 @@
       display: block;
       width: 100%;
       max-width: 100%;
-      font-size: clamp(7px, 1.65vw, 8.5px);
+      font-size: clamp(7.2px, 1.5vw, 8.4px);
       line-height: 1.18;
       font-weight: 600;
       color: #334155;
@@ -607,34 +607,42 @@
     #tab-emirler .pending-num-order-3d {
       display: inline-block;
       color: #0F172A;
-      font-weight: 800;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
       text-shadow: none;
-      transform: scaleX(0.95) scaleY(1.03);
-      transform-origin: center center;
+      transform: none;
     }
     #tab-emirler .pending-num-prod-3d {
       display: inline-block;
       color: #1D4ED8;
-      font-weight: 800;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
       text-shadow: none;
-      transform: scaleX(0.95) scaleY(1.04);
-      transform-origin: center center;
+      transform: none;
     }
     #tab-emirler .pending-num-rem-warn-3d {
       display: inline-block;
       color: #DC2626;
-      font-weight: 800;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
       text-shadow: none;
-      transform: scaleX(0.95) scaleY(1.04);
-      transform-origin: center center;
+      transform: none;
     }
     #tab-emirler .pending-num-rem-neg-3d {
       display: inline-block;
       color: #DC2626;
-      font-weight: 800;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
       text-shadow: none;
-      transform: scaleX(0.95) scaleY(1.04);
-      transform-origin: center center;
+      transform: none;
     }
     #tab-tamamlanan .completed-coil-full {
       display: block;
