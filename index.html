@@ -380,29 +380,41 @@
 
     #tab-emirler .pending-article-sub {
       display: block;
-      width: 100%;
-      max-width: 100%;
-      font-size: 6.5px !important;
-      line-height: 1.02 !important;
+      width: 131.5%;
+      max-width: 131.5%;
+      font-size: 9px !important;
+      line-height: 1.05 !important;
       font-weight: 600;
       color: #334155;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.02em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       margin-top: 1px !important;
+      transform-origin: left center;
+      transform: scale(0.76) !important;
       -webkit-text-size-adjust: none !important;
       -moz-text-size-adjust: none !important;
       text-size-adjust: none !important;
     }
 
+    html[dir="rtl"] #tab-emirler .pending-article-sub {
+      transform-origin: right center;
+    }
+
     @media (hover: none) and (pointer: coarse) {
       #tab-emirler .pending-article-sub {
-        width: 100%;
-        max-width: 100%;
-        font-size: 6.5px !important;
-        line-height: 1.02 !important;
+        width: 131.5%;
+        max-width: 131.5%;
+        font-size: 9px !important;
+        line-height: 1.05 !important;
         margin-top: 1px !important;
+        transform-origin: left center;
+        transform: scale(0.76) !important;
+      }
+
+      html[dir="rtl"] #tab-emirler .pending-article-sub {
+        transform-origin: right center;
       }
     }
 
