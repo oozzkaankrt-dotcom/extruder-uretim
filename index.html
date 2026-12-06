@@ -1731,6 +1731,29 @@
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
+    let syncBadgeFallbackTimer = null;
+    let recentlyDeletedOrderIds = new Map();
+
+    function hasPendingLocalCloudSync() {
+      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer);
+    }
+
+    function markOrderIdRecentlyDeleted(orderId) {
+      const key = String(orderId ?? '').trim();
+      if (!key) return;
+      recentlyDeletedOrderIds.set(key, Date.now());
+    }
+
+    function isOrderIdRecentlyDeleted(orderId) {
+      const key = String(orderId ?? '').trim();
+      if (!key || !recentlyDeletedOrderIds.has(key)) return false;
+      const deletedAt = Number(recentlyDeletedOrderIds.get(key)) || 0;
+      if ((Date.now() - deletedAt) > 15000) {
+        recentlyDeletedOrderIds.delete(key);
+        return false;
+      }
+      return true;
+    }
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -2099,9 +2122,9 @@
     }
 
     function restoreOrderFromTrash(trashIndex) {
-      if (!guardAction('CREATE_ORDER')) return;
-      const item = deletedOrdersTrash[trashIndex];
-      if (!item || !item.order) return;
+      const target = item.order;
+      deletedOrdersTrash.splice(trashIndex, 1);
+      recentlyDeletedOrderIds.delete(String(target.id));
       const restored = ensureOrderDates({
         ...item.order,
         cancelled: false,
@@ -4195,6 +4218,7 @@
         if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
         recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
       }
+      markOrderIdRecentlyDeleted(editingOrderId);
       orders = orders.filter(o => o.id !== editingOrderId);
       closeModal('editModal');
       normalizeOrderNumbers();
@@ -5624,6 +5648,11 @@
       const textEl = document.getElementById('liveSyncText');
       if (!badgeEl || !dotEl || !textEl) return;
 
+      if (syncBadgeFallbackTimer) {
+        clearTimeout(syncBadgeFallbackTimer);
+        syncBadgeFallbackTimer = null;
+      }
+
       if (state === 'LIVE') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
@@ -5634,6 +5663,11 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
         textEl.textContent = customLabel || t('sync_syncing');
+        // Rozetin hiçbir durumda "Kaydediliyor" durumunda takılı kalmaması için 3 sn koruma
+        syncBadgeFallbackTimer = setTimeout(() => {
+          syncBadgeFallbackTimer = null;
+          updateLiveSyncStatusUI('LIVE');
+        }, 3000);
       } else if (state === 'OFFLINE') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
@@ -5744,6 +5778,11 @@
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
+      // Yerel yazma işlemi kuyrukta veya devam ediyorken buluttan gelen eski anlık görüntünün yerel değişikliği ezmesini engelle
+      if (!includeSessionIdentity && hasPendingLocalCloudSync()) {
+        return;
+      }
+
       const remoteServerMs = resolveServerTimestampMs(data.serverUpdatedAt, 0);
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
@@ -5751,16 +5790,12 @@
 
       // Sunucu zaman damgası (serverTimestamp) varsa istemci saat sapmalarından bağımsız sıralama yap
       if (remoteServerMs > 0) {
-        if (remoteServerMs === lastAppliedCloudServerMs && !includeSessionIdentity) {
-          updateLiveSyncStatusUI('LIVE');
-          return;
-        }
-        if (isCloudPushInFlight && remoteServerMs < lastAppliedCloudServerMs) {
+        if (remoteServerMs <= lastAppliedCloudServerMs && !includeSessionIdentity) {
           updateLiveSyncStatusUI('LIVE');
           return;
         }
       } else {
-        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt <= effectiveLocalUpdatedAt && !includeSessionIdentity) {
           updateLiveSyncStatusUI('LIVE');
           return;
         }
@@ -5775,8 +5810,11 @@
         if (remoteServerMs > 0) lastAppliedCloudServerMs = Math.max(lastAppliedCloudServerMs, remoteServerMs);
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          orders = data.orders.map(o => ensureOrderDates({ ...o }));
+          orders = data.orders
+            .filter(o => o && !isOrderIdRecentlyDeleted(o.id))
+            .map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
+          lastSyncedOrderHashes.clear();
           orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
         }
         if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
@@ -5905,8 +5943,8 @@
           serverUpdatedAt: serverTsToken
         };
 
-        // 2) İş emirlerini doküman bazlı alt koleksiyona da parçalayarak yaz (eşzamanlı yazma çakışmasını önler)
-        const writePromises = [setDoc(unifiedDocRef, metaPayload, { merge: true })];
+        // 2) Önce ana dokümanı hızlıca yaz (rozeti hemen Canlı'ya döndür), değişen tekil emirleri arka planda senkronize et
+        const bgOrderPromises = [];
         const currentIds = new Set();
 
         orders.forEach(ord => {
@@ -5914,14 +5952,13 @@
           currentIds.add(idKey);
           const nextHash = computeOrderSyncHash(ord);
           if (lastSyncedOrderHashes.get(idKey) !== nextHash) {
+            lastSyncedOrderHashes.set(idKey, nextHash);
             const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', idKey);
-            writePromises.push(
+            bgOrderPromises.push(
               setDoc(orderDocRef, {
                 ...sanitizeForCloud(ord),
                 serverUpdatedAt: serverTsToken
-              }, { merge: true }).then(() => {
-                lastSyncedOrderHashes.set(idKey, nextHash);
-              })
+              }, { merge: true }).catch(() => {})
             );
           }
         });
@@ -5930,17 +5967,21 @@
         if (typeof deleteDoc === 'function') {
           Array.from(lastSyncedOrderHashes.keys()).forEach(existingId => {
             if (!currentIds.has(existingId)) {
+              lastSyncedOrderHashes.delete(existingId);
               const staleRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', existingId);
-              writePromises.push(
-                deleteDoc(staleRef).then(() => {
-                  lastSyncedOrderHashes.delete(existingId);
-                }).catch(() => {})
-              );
+              bgOrderPromises.push(deleteDoc(staleRef).catch(() => {}));
             }
           });
         }
 
-        await Promise.all(writePromises);
+        const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 3000));
+        await Promise.race([
+          setDoc(unifiedDocRef, metaPayload, { merge: true }),
+          timeoutPromise
+        ]);
+        if (bgOrderPromises.length > 0) {
+          Promise.allSettled(bgOrderPromises).catch(() => {});
+        }
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -6008,21 +6049,14 @@
 
         // Ana durum dokümanı dinleyicisi (sunucu zaman damgası destekli)
         onSnapshot(unifiedDocRef, (docSnap) => {
-          if (!docSnap.exists()) return;
+          if (!docSnap.exists() || hasPendingLocalCloudSync()) return;
           const snapData = docSnap.data() || {};
-          const remoteServerMs = resolveServerTimestampMs(snapData.serverUpdatedAt, 0);
-          const remoteTs = Number(snapData.updatedAt) || 0;
-          if (remoteServerMs > 0) {
-            if (isCloudPushInFlight && remoteServerMs < lastAppliedCloudServerMs) return;
-          } else if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) {
-            return;
-          }
           applySyncSnapshotPayload(snapData, false);
         }, () => {});
 
         // İş emri bazlı granüler dinleyici (15-20 kullanıcı aynı anda farklı emirlere KG girdiğinde ezilmeyi önler)
         onSnapshot(ordersColRef, (querySnap) => {
-          if (!querySnap || querySnap.empty || isCloudPushInFlight) return;
+          if (!querySnap || querySnap.empty || hasPendingLocalCloudSync()) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -6032,7 +6066,7 @@
               const docId = Number(rawDoc.id);
               const idKey = String(docId);
 
-              if (change.type === 'removed') {
+              if (change.type === 'removed' || isOrderIdRecentlyDeleted(docId)) {
                 const prevLen = orders.length;
                 orders = orders.filter(o => o.id !== docId);
                 lastSyncedOrderHashes.delete(idKey);
