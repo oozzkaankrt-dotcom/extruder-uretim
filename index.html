@@ -290,7 +290,7 @@
     }
 
     #tab-emirler .pending-row-divider + .pending-row-divider {
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid rgba(71, 85, 105, 0.55);
     }
 
     #tab-emirler .pending-row-divider {
@@ -490,7 +490,7 @@
     }
 
     #tab-tamamlanan .completed-row-divider + .completed-row-divider {
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid rgba(71, 85, 105, 0.55);
     }
 
     #tab-tamamlanan .completed-row-divider {
@@ -4844,13 +4844,13 @@
               onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
               class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
               <div class="flex items-stretch w-full min-w-0">
-                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] ${seqColorClass}">
+                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#94A3B8]/65 ${seqColorClass}">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
                     class="w-full h-full bg-transparent text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums outline-none" />
                 </div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#334155]">
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#94A3B8]/65">
                   <div class="flex items-center gap-1 min-w-0 w-full">
                     <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                     <div class="min-w-0 flex-1 overflow-hidden leading-none">
@@ -4860,10 +4860,10 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] pending-col-order-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#94A3B8]/65 pending-col-order-3d min-w-0">
                     <span class="text-[9px] sm:text-[10.5px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                   </div>
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] pending-col-prod-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#94A3B8]/65 pending-col-prod-3d min-w-0">
                     <span class="text-[9px] sm:text-[10.5px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                   </div>
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
@@ -4936,21 +4936,21 @@
         ? `
           <div class="pending-rows-stack my-1 flex flex-col justify-between">
             <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/20 text-[7.5px]">#</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/20">ARTIVE / ARTICLE</div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/20 truncate">${escapeHtml(t('metric_order'))}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/20 truncate">${escapeHtml(t('metric_prod'))}</span>
                 <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
               </div>
             </div>
             <div class="flex-1 flex flex-col justify-between">${remainingCardsHtml}</div>
             <div class="flex items-stretch pending-excel-footer-3d text-[9px] sm:text-[10px] font-black tabular-nums select-none">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] text-[8.5px] text-[#0F5C45]">Σ</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-[#334155]">${escapeHtml(t('yearly_grand_total_short'))}</div>
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-emerald-900/15 text-[8.5px] text-[#0F5C45]">Σ</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-emerald-900/15">${escapeHtml(t('yearly_grand_total_short'))}</div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#000000] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/15 text-[#000000] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/15 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
                 <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
               </div>
             </div>
@@ -5097,10 +5097,10 @@
             onclick="toggleCompletedOrderExpand(event, ${o.id})"
             class="completed-row-divider completed-zebra-row rounded-none p-0 cursor-pointer transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
             <div class="flex items-stretch w-full min-w-0">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] ${seqColorClass}">
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#94A3B8]/65 ${seqColorClass}">
                 <span class="text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums">${seqNum}</span>
               </div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#334155]">
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#94A3B8]/65">
                 <div class="flex items-center gap-1 min-w-0 w-full">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                   <div class="min-w-0 flex-1 overflow-hidden leading-none">
@@ -5110,10 +5110,10 @@
                 </div>
               </div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#94A3B8]/65 min-w-0">
                   <span class="text-[9px] sm:text-[10.5px] tracking-tight completed-num-order-3d whitespace-nowrap">${orderCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#94A3B8]/65 min-w-0">
                   <span class="text-[9px] sm:text-[10.5px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                 </div>
                 <div class="py-1 px-0.5 flex items-center justify-center leading-none min-w-0">
@@ -5142,21 +5142,21 @@
             </div>
             <div class="completed-rows-stack my-1 flex flex-col justify-between">
               <div class="flex items-stretch completed-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/20 text-[7.5px]">#</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/20">ARTIVE / ARTICLE</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/20 truncate">${escapeHtml(t('metric_order'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/20 truncate">${escapeHtml(t('metric_prod'))}</span>
                   <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
                 </div>
               </div>
               <div class="flex-1 flex flex-col justify-between">${cardsHtml}</div>
               <div class="flex items-stretch completed-excel-footer-3d text-[9px] sm:text-[10px] font-black tabular-nums select-none">
-                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] text-[8.5px] text-rose-800">Σ</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-rose-950 uppercase border-r border-[#334155]">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
+                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-rose-900/15 text-[8.5px] text-rose-800">Σ</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-rose-950 uppercase border-r border-rose-900/15">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-slate-950 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-rose-900/15 text-slate-950 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-rose-900/15 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
                   <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
