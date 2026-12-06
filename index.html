@@ -1931,14 +1931,14 @@
 
     function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
       try {
+        // Yönetici Gmail hesabının (oozzkaankrt@gmail.com) işlemleri geçmiş listesine kaydedilmez
+        const normalizedCurrentEmail = String(currentAccountEmail || '').trim().toLowerCase();
+        if (normalizedCurrentEmail === GMAIL_ADMIN_EMAIL.toLowerCase()) {
+          return;
+        }
         const prof = getActiveRoleProfile();
         const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
-        const actorEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        const orderLabel = extractCoilDimensionsFromOrder(orderRef);
-        const isShiftStart = String(actionType || '') === 'SHIFT_START';
-        const opKgSummary = (!isShiftStart && (Number(shiftKg) || 0) > 0)
-          ? (operatorName ? `${operatorName}: ${fmt(shiftKg)} KG` : `Üretim: ${fmt(shiftKg)} KG`)
-          : '';
+        const actorEmail = normalizedCurrentEmail;
         const mergedDetail = [opKgSummary, String(detail || '').trim()]
           .filter((part, i, arr) => part && arr.indexOf(part) === i)
           .join(' · ');
