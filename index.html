@@ -355,39 +355,6 @@
       font-weight: 800;
     }
 
-    #tab-emirler .pending-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 800;
-    }
-
-    #tab-emirler .pending-num-rem-warn-3d,
-    #tab-emirler .pending-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 800;
-    }
-
-    #tab-emirler .pending-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 700;
-    }
-
-    #tab-emirler .pending-num-rem-warn-3d,
-    #tab-emirler .pending-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 700;
-    }
-
-    #tab-emirler .pending-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 850;
-    }
-
-    #tab-emirler .pending-num-rem-warn-3d,
-    #tab-emirler .pending-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 850;
-    }
-
     #tab-emirler .pending-coil-highlight {
       display: block;
       font-size: clamp(9.5px, 2.5vw, 12px);
@@ -564,39 +531,6 @@
     #tab-tamamlanan .completed-num-rem-neg-3d {
       color: #DC2626;
       font-weight: 800;
-    }
-
-    #tab-tamamlanan .completed-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 800;
-    }
-
-    #tab-tamamlanan .completed-num-rem-warn-3d,
-    #tab-tamamlanan .completed-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 800;
-    }
-
-    #tab-tamamlanan .completed-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 700;
-    }
-
-    #tab-tamamlanan .completed-num-rem-warn-3d,
-    #tab-tamamlanan .completed-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 700;
-    }
-
-    #tab-tamamlanan .completed-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 850;
-    }
-
-    #tab-tamamlanan .completed-num-rem-warn-3d,
-    #tab-tamamlanan .completed-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 850;
     }
 
     #tab-tamamlanan .completed-card,
@@ -1749,6 +1683,7 @@
     let lastSyncedNoteIds = new Set();
     let lastSyncedAuditIds = new Set();
     let pendingOrderMutations = new Map();
+    let cloudSyncQueuePromise = Promise.resolve();
     let broadcastChannelSync = null;
     let localSessionCache = {};
     let cloudPushDebounceTimer = null;
@@ -1760,11 +1695,24 @@
     function markOrderDirtyForCloud(orderId, patchData = null) {
       const idKey = String(orderId ?? '').trim();
       if (!idKey) return;
+      const nowTs = Date.now();
+      const targetOrder = orders.find(o => String(o && o.id) === idKey);
+      if (targetOrder) targetOrder.lastLocalUpdatedAt = nowTs;
+
       const prev = pendingOrderMutations.get(idKey) || {};
+      const nextMap = prev.operatorUpdates instanceof Map ? new Map(prev.operatorUpdates) : new Map();
+      if (patchData && typeof patchData === 'object' && patchData.operatorField) {
+        nextMap.set(String(patchData.operatorField), {
+          operatorField: String(patchData.operatorField),
+          operatorValue: Number(patchData.operatorValue) || 0,
+          operatorExpr: String(patchData.operatorExpr || '')
+        });
+      }
       pendingOrderMutations.set(idKey, {
         ...prev,
         ...(patchData && typeof patchData === 'object' ? patchData : {}),
-        dirtyAt: Date.now()
+        operatorUpdates: nextMap,
+        dirtyAt: nowTs
       });
     }
 
@@ -1818,6 +1766,13 @@
         /\b(\d{2,4}\s+\d{2,4})\b/g,
         '<span class="coil-dim-highlight">$1</span>'
       );
+    }
+
+    function extractCoilDimensionsFromOrder(order) {
+      if (!order || typeof order !== 'object') return '';
+      const artiveStr = String(order.artive || '');
+      const dimMatch = artiveStr.match(/\b(\d{2,4}\s+\d{2,4})\b/);
+      return dimMatch ? dimMatch[1].trim() : artiveStr.trim();
     }
 
     function formatTodayDate() {
@@ -1951,7 +1906,6 @@
 
     function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
       try {
-        // Yönetici Gmail hesabının (oozzkaankrt@gmail.com) işlemleri geçmiş listesine kaydedilmez
         const normalizedCurrentEmail = String(currentAccountEmail || '').trim().toLowerCase();
         if (normalizedCurrentEmail === GMAIL_ADMIN_EMAIL.toLowerCase()) {
           return;
@@ -5793,7 +5747,6 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
         textEl.textContent = customLabel || t('sync_syncing');
-        // Rozetin uzun süreli ağ kopmalarında takılı kalmaması için 15 sn güvenlik süresi
         syncBadgeFallbackTimer = setTimeout(() => {
           syncBadgeFallbackTimer = null;
           if (!isCloudPushInFlight) updateLiveSyncStatusUI('LIVE');
@@ -5836,9 +5789,8 @@
       if (!remoteOrder || editingOrderId !== remoteOrder.id) return;
       const activeEl = document.activeElement;
       const activeId = activeEl ? activeEl.id : '';
-      const isUserTypingInModal = ['activeOperatorKgInput', 'manualTonInput', 'manualProdInput', 'operatorBelowKgEditInput'].includes(activeId);
+      const isUserTypingInModal = ['activeOperatorKgInput', 'manualTonInput', 'manualProdInput', 'opBreakdownEditInput'].includes(activeId);
 
-      // Başka bir kullanıcı düzenleme penceresi açıkken KG/vardiya güncellediyse modal rakamlarını ve durumunu canlı tazele
       if (!isUserTypingInModal) {
         draftOperatorKgValues = {
           isa: Number(remoteOrder.isa) || 0,
@@ -5869,7 +5821,6 @@
         updateModalCalculatedTotals();
         updateModalShiftBanner();
       } else {
-        // Kullanıcı o an başka bir operatör inputuna yazıyorsa, kendi yazmadığı diğer operatörlerin değerlerini güncelle
         const editingOp = pendingModalShift ? pendingModalShift.operator : '';
         const editingCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === editingOp);
         OPERATOR_INPUT_CONFIG.forEach(cfg => {
@@ -5969,7 +5920,6 @@
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
-      // Yerel yazma işlemi kuyrukta veya devam ediyorken buluttan gelen eski anlık görüntünün yerel değişikliği ezmesini engelle
       if (!includeSessionIdentity && hasPendingLocalCloudSync()) {
         return;
       }
@@ -5979,7 +5929,6 @@
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
 
-      // Sunucu zaman damgası (serverTimestamp) varsa istemci saat sapmalarından bağımsız sıralama yap
       if (remoteServerMs > 0) {
         if (remoteServerMs <= lastAppliedCloudServerMs && !includeSessionIdentity) {
           updateLiveSyncStatusUI('LIVE');
@@ -6044,7 +5993,6 @@
           }
         }
 
-        // Açık olan düzenleme veya hesap yönetim modallarını da canlı veriyle senkronize tut
         const editModalEl = document.getElementById('editModal');
         if (editModalEl && !editModalEl.classList.contains('hidden') && editingOrderId !== null) {
           const updatedEditingOrder = orders.find(o => o.id === editingOrderId);
@@ -6083,7 +6031,7 @@
         cloudPushDebounceTimer = setTimeout(() => {
           cloudPushDebounceTimer = null;
           pushAllStateToCloud();
-        }, opts && opts.skipBackgroundRender ? 400 : 160);
+        }, opts && opts.skipBackgroundRender ? 220 : 80);
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -6102,192 +6050,220 @@
       if (isApplyingRemoteCloudSnapshot) return;
       if (isCloudPushInFlight) {
         hasQueuedCloudPush = true;
-        return;
+        return cloudSyncQueuePromise;
       }
       isCloudPushInFlight = true;
-      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0);
-      const fullSnapshot = buildSyncSnapshotPayload();
-      fullSnapshot.updatedAt = pushTimestamp;
-      safeWriteLocalCache(fullSnapshot);
+      const runPushCycle = async () => {
+        const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0);
+        const fullSnapshot = buildSyncSnapshotPayload();
+        fullSnapshot.updatedAt = pushTimestamp;
+        safeWriteLocalCache(fullSnapshot);
 
-      if (!cloudSyncDb || !cloudSyncUser) {
-        isCloudPushInFlight = false;
-        if (navigator && navigator.onLine === false) updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
-        return;
-      }
-
-      const fsMod = window.__fsMod;
-      if (!fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.setDoc !== 'function') {
-        isCloudPushInFlight = false;
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-
-      const isPermissionDeniedError = (err) => {
-        const code = String(err?.code || '').toLowerCase();
-        const msg = String(err?.message || '').toLowerCase();
-        return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
-      };
-
-      updateLiveSyncStatusUI('SYNCING');
-      try {
-        const { doc, setDoc, deleteDoc, runTransaction, serverTimestamp } = fsMod;
-        const serverTsToken = typeof serverTimestamp === 'function' ? serverTimestamp() : pushTimestamp;
-        const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-
-        // 1) Sadece hafif rol/ayar/çöp kutusu metaverisini güncelle (büyük diziler artık bu dokümana yazılmaz)
-        const metaPayload = {
-          ...buildCloudMetadataPayload(pushTimestamp),
-          serverUpdatedAt: serverTsToken
-        };
-
-        const syncTasks = [
-          setDoc(unifiedDocRef, metaPayload, { merge: true })
-        ];
-
-        // 2) Değişen iş emirlerini transaction veya tekil doküman bazında yaz (15-20 kullanıcı aynı anda farklı/aynı emre yazsa dahi veri ezilmez)
-        const currentIds = new Set();
-        orders.forEach(ord => {
-          const idKey = String(ord.id);
-          currentIds.add(idKey);
-          const nextHash = computeOrderSyncHash(ord);
-          const dirtyMeta = pendingOrderMutations.get(idKey);
-
-          if (lastSyncedOrderHashes.get(idKey) !== nextHash || dirtyMeta) {
-            lastSyncedOrderHashes.set(idKey, nextHash);
-            pendingOrderMutations.delete(idKey);
-            const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', idKey);
-            const cleanOrder = sanitizeForCloud(ord);
-
-            if (typeof runTransaction === 'function' && dirtyMeta && dirtyMeta.operatorField) {
-              syncTasks.push(
-                runTransaction(cloudSyncDb, async (tx) => {
-                  const snap = await tx.get(orderDocRef);
-                  const baseRemote = snap.exists() ? snap.data() : {};
-                  const mergedOrder = {
-                    ...baseRemote,
-                    ...cleanOrder,
-                    [dirtyMeta.operatorField]: Number(dirtyMeta.operatorValue) || 0,
-                    operatorKgExpressions: {
-                      ...(baseRemote.operatorKgExpressions || {}),
-                      ...(cleanOrder.operatorKgExpressions || {}),
-                      [dirtyMeta.operatorField]: dirtyMeta.operatorExpr || ''
-                    },
-                    updatedAt: pushTimestamp,
-                    serverUpdatedAt: serverTsToken
-                  };
-                  tx.set(orderDocRef, mergedOrder, { merge: true });
-                }).catch((e) => {
-                  lastSyncedOrderHashes.delete(idKey);
-                  throw e;
-                })
-              );
-            } else {
-              syncTasks.push(
-                setDoc(orderDocRef, {
-                  ...cleanOrder,
-                  updatedAt: pushTimestamp,
-                  serverUpdatedAt: serverTsToken
-                }, { merge: true }).catch((e) => {
-                  lastSyncedOrderHashes.delete(idKey);
-                  throw e;
-                })
-              );
-            }
-          }
-        });
-
-        // Silinen iş emirlerini alt koleksiyondan kaldır
-        if (typeof deleteDoc === 'function') {
-          Array.from(lastSyncedOrderHashes.keys()).forEach(existingId => {
-            if (!currentIds.has(existingId)) {
-              lastSyncedOrderHashes.delete(existingId);
-              pendingOrderMutations.delete(existingId);
-              const staleRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', existingId);
-              syncTasks.push(deleteDoc(staleRef).catch(() => {}));
-            }
-          });
-        }
-
-        // 3) Vardiya notlarını ayrı extruder_notes koleksiyonuna tekil doküman olarak yaz (birbirini ezmez)
-        const currentNoteIds = new Set();
-        notes.slice(0, 150).forEach((noteItem, idx) => {
-          if (!noteItem) return;
-          if (!noteItem.id) noteItem.id = buildNoteDocId(noteItem);
-          const nId = String(noteItem.id);
-          currentNoteIds.add(nId);
-          if (!lastSyncedNoteIds.has(nId)) {
-            lastSyncedNoteIds.add(nId);
-            const noteDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes', nId);
-            syncTasks.push(
-              setDoc(noteDocRef, {
-                ...sanitizeForCloud(noteItem),
-                createdAtMs: Number(noteItem.createdAtMs) || (pushTimestamp - idx),
-                serverUpdatedAt: serverTsToken
-              }, { merge: true }).catch(() => {
-                lastSyncedNoteIds.delete(nId);
-              })
-            );
-          }
-        });
-        if (typeof deleteDoc === 'function') {
-          Array.from(lastSyncedNoteIds).forEach(existingNoteId => {
-            if (!currentNoteIds.has(existingNoteId)) {
-              lastSyncedNoteIds.delete(existingNoteId);
-              const staleNoteRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes', existingNoteId);
-              syncTasks.push(deleteDoc(staleNoteRef).catch(() => {}));
-            }
-          });
-        }
-
-        // 4) İşlem geçmişi kayıtlarını ayrı extruder_audit_logs koleksiyonuna ekle (eşzamanlı kayıplar önlenir)
-        const currentAuditIds = new Set();
-        auditLogs.slice(0, 200).forEach(logItem => {
-          if (!logItem || !logItem.id) return;
-          const aId = String(logItem.id);
-          currentAuditIds.add(aId);
-          if (!lastSyncedAuditIds.has(aId)) {
-            lastSyncedAuditIds.add(aId);
-            const auditDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', aId);
-            syncTasks.push(
-              setDoc(auditDocRef, {
-                ...sanitizeForCloud(logItem),
-                serverUpdatedAt: serverTsToken
-              }, { merge: true }).catch(() => {
-                lastSyncedAuditIds.delete(aId);
-              })
-            );
-          }
-        });
-        if (typeof deleteDoc === 'function') {
-          Array.from(lastSyncedAuditIds).forEach(existingAuditId => {
-            if (!currentAuditIds.has(existingAuditId)) {
-              lastSyncedAuditIds.delete(existingAuditId);
-              const staleAuditRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', existingAuditId);
-              syncTasks.push(deleteDoc(staleAuditRef).catch(() => {}));
-            }
-          });
-        }
-
-        await Promise.all(syncTasks);
-        updateLiveSyncStatusUI('LIVE');
-      } catch (err) {
-        if (isPermissionDeniedError(err)) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+        if (!cloudSyncDb || !cloudSyncUser) {
+          isCloudPushInFlight = false;
+          if (navigator && navigator.onLine === false) updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
           return;
         }
-        updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
-      } finally {
-        isCloudPushInFlight = false;
-        if (hasQueuedCloudPush) {
-          hasQueuedCloudPush = false;
-          if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
-          cloudPushDebounceTimer = setTimeout(() => {
-            cloudPushDebounceTimer = null;
-            pushAllStateToCloud();
-          }, 160);
+
+        const fsMod = window.__fsMod;
+        if (!fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.setDoc !== 'function') {
+          isCloudPushInFlight = false;
+          updateLiveSyncStatusUI('LIVE');
+          return;
         }
-      }
+
+        const isPermissionDeniedError = (err) => {
+          const code = String(err?.code || '').toLowerCase();
+          const msg = String(err?.message || '').toLowerCase();
+          return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+        };
+
+        updateLiveSyncStatusUI('SYNCING');
+        try {
+          const { doc, setDoc, deleteDoc, runTransaction, serverTimestamp } = fsMod;
+          const serverTsToken = typeof serverTimestamp === 'function' ? serverTimestamp() : pushTimestamp;
+          const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+
+          const metaPayload = {
+            ...buildCloudMetadataPayload(pushTimestamp),
+            serverUpdatedAt: serverTsToken
+          };
+
+          const syncTasks = [
+            setDoc(unifiedDocRef, metaPayload, { merge: true })
+          ];
+
+          const currentIds = new Set();
+          const snapshotOrders = orders.map(o => ensureOrderDates({ ...o }));
+          const snapshotDirtyMap = new Map(pendingOrderMutations);
+
+          snapshotOrders.forEach(ord => {
+            const idKey = String(ord.id);
+            currentIds.add(idKey);
+            const nextHash = computeOrderSyncHash(ord);
+            const dirtyMeta = snapshotDirtyMap.get(idKey);
+
+            if (lastSyncedOrderHashes.get(idKey) !== nextHash || dirtyMeta) {
+              const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', idKey);
+              const cleanOrder = sanitizeForCloud(ord);
+
+              if (typeof runTransaction === 'function' && dirtyMeta && (dirtyMeta.operatorField || (dirtyMeta.operatorUpdates && dirtyMeta.operatorUpdates.size > 0))) {
+                const opUpdates = dirtyMeta.operatorUpdates instanceof Map && dirtyMeta.operatorUpdates.size > 0
+                  ? Array.from(dirtyMeta.operatorUpdates.values())
+                  : [{
+                      operatorField: dirtyMeta.operatorField,
+                      operatorValue: dirtyMeta.operatorValue,
+                      operatorExpr: dirtyMeta.operatorExpr
+                    }];
+
+                syncTasks.push(
+                  runTransaction(cloudSyncDb, async (tx) => {
+                    const snap = await tx.get(orderDocRef);
+                    const baseRemote = snap.exists() ? snap.data() : {};
+                    const mergedExprMap = {
+                      ...(baseRemote.operatorKgExpressions || {}),
+                      ...(cleanOrder.operatorKgExpressions || {})
+                    };
+                    const mergedOrder = {
+                      ...baseRemote,
+                      ...cleanOrder,
+                      operatorKgExpressions: mergedExprMap,
+                      updatedAt: pushTimestamp,
+                      serverUpdatedAt: serverTsToken
+                    };
+                    opUpdates.forEach(u => {
+                      if (u && u.operatorField) {
+                        const localVal = Number(cleanOrder[u.operatorField]);
+                        mergedOrder[u.operatorField] = Number.isFinite(localVal) ? localVal : (Number(u.operatorValue) || 0);
+                        mergedOrder.operatorKgExpressions[u.operatorField] = cleanOrder.operatorKgExpressions && cleanOrder.operatorKgExpressions[u.operatorField] !== undefined
+                          ? cleanOrder.operatorKgExpressions[u.operatorField]
+                          : (u.operatorExpr || '');
+                      }
+                    });
+                    tx.set(orderDocRef, mergedOrder, { merge: true });
+                    lastSyncedOrderHashes.set(idKey, nextHash);
+                    const latestDirty = pendingOrderMutations.get(idKey);
+                    if (latestDirty && latestDirty.dirtyAt <= dirtyMeta.dirtyAt) {
+                      pendingOrderMutations.delete(idKey);
+                    }
+                  }).catch((e) => {
+                    lastSyncedOrderHashes.delete(idKey);
+                    throw e;
+                  })
+                );
+              } else {
+                syncTasks.push(
+                  setDoc(orderDocRef, {
+                    ...cleanOrder,
+                    updatedAt: pushTimestamp,
+                    serverUpdatedAt: serverTsToken
+                  }, { merge: true }).then(() => {
+                    lastSyncedOrderHashes.set(idKey, nextHash);
+                    const latestDirty = pendingOrderMutations.get(idKey);
+                    if (!dirtyMeta || (latestDirty && latestDirty.dirtyAt <= dirtyMeta.dirtyAt)) {
+                      pendingOrderMutations.delete(idKey);
+                    }
+                  }).catch((e) => {
+                    lastSyncedOrderHashes.delete(idKey);
+                    throw e;
+                  })
+                );
+              }
+            }
+          });
+
+          if (typeof deleteDoc === 'function') {
+            Array.from(lastSyncedOrderHashes.keys()).forEach(existingId => {
+              if (!currentIds.has(existingId)) {
+                lastSyncedOrderHashes.delete(existingId);
+                pendingOrderMutations.delete(existingId);
+                const staleRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', existingId);
+                syncTasks.push(deleteDoc(staleRef).catch(() => {}));
+              }
+            });
+          }
+
+          const currentNoteIds = new Set();
+          notes.slice(0, 150).forEach((noteItem, idx) => {
+            if (!noteItem) return;
+            if (!noteItem.id) noteItem.id = buildNoteDocId(noteItem);
+            const nId = String(noteItem.id);
+            currentNoteIds.add(nId);
+            if (!lastSyncedNoteIds.has(nId)) {
+              lastSyncedNoteIds.add(nId);
+              const noteDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes', nId);
+              syncTasks.push(
+                setDoc(noteDocRef, {
+                  ...sanitizeForCloud(noteItem),
+                  createdAtMs: Number(noteItem.createdAtMs) || (pushTimestamp - idx),
+                  serverUpdatedAt: serverTsToken
+                }, { merge: true }).catch(() => {
+                  lastSyncedNoteIds.delete(nId);
+                })
+              );
+            }
+          });
+          if (typeof deleteDoc === 'function') {
+            Array.from(lastSyncedNoteIds).forEach(existingNoteId => {
+              if (!currentNoteIds.has(existingNoteId)) {
+                lastSyncedNoteIds.delete(existingNoteId);
+                const staleNoteRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes', existingNoteId);
+                syncTasks.push(deleteDoc(staleNoteRef).catch(() => {}));
+              }
+            });
+          }
+
+          const currentAuditIds = new Set();
+          auditLogs.slice(0, 200).forEach(logItem => {
+            if (!logItem || !logItem.id) return;
+            const aId = String(logItem.id);
+            currentAuditIds.add(aId);
+            if (!lastSyncedAuditIds.has(aId)) {
+              lastSyncedAuditIds.add(aId);
+              const auditDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', aId);
+              syncTasks.push(
+                setDoc(auditDocRef, {
+                  ...sanitizeForCloud(logItem),
+                  serverUpdatedAt: serverTsToken
+                }, { merge: true }).catch(() => {
+                  lastSyncedAuditIds.delete(aId);
+                })
+              );
+            }
+          });
+          if (typeof deleteDoc === 'function') {
+            Array.from(lastSyncedAuditIds).forEach(existingAuditId => {
+              if (!currentAuditIds.has(existingAuditId)) {
+                lastSyncedAuditIds.delete(existingAuditId);
+                const staleAuditRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', existingAuditId);
+                syncTasks.push(deleteDoc(staleAuditRef).catch(() => {}));
+              }
+            });
+          }
+
+          await Promise.all(syncTasks);
+          updateLiveSyncStatusUI('LIVE');
+        } catch (err) {
+          if (isPermissionDeniedError(err)) {
+            updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+            return;
+          }
+          updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
+        } finally {
+          isCloudPushInFlight = false;
+          if (hasQueuedCloudPush) {
+            hasQueuedCloudPush = false;
+            if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+            cloudPushDebounceTimer = setTimeout(() => {
+              cloudPushDebounceTimer = null;
+              pushAllStateToCloud();
+            }, 80);
+          }
+        }
+      };
+
+      cloudSyncQueuePromise = runPushCycle();
+      return cloudSyncQueuePromise;
     }
 
     async function initRealtimeCloudSync() {
@@ -6375,7 +6351,6 @@
           }
         }
 
-        // 1) Ana ayar/rol/çöp kutusu metaverisi dinleyicisi (orders dizisini ezmez)
         onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists() || hasPendingLocalCloudSync()) return;
           const snapData = docSnap.data() || {};
@@ -6387,7 +6362,6 @@
           applyCloudMetadataPayload(snapData);
         }, () => {});
 
-        // 2) İş emri bazlı granüler canlı dinleyici (20 kişi aynı anda işlem yapsa dahi sadece değişen emir güncellenir)
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || querySnap.empty || hasPendingLocalCloudSync()) return;
           let changedAny = false;
@@ -6409,6 +6383,12 @@
 
               const normalizedRemote = ensureOrderDates({ ...rawDoc });
               delete normalizedRemote.serverUpdatedAt;
+              const existingLocal = orders.find(o => o.id === docId);
+              const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
+              const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
+              if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
+                return;
+              }
               const incomingHash = computeOrderSyncHash(normalizedRemote);
               if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
 
@@ -6436,7 +6416,6 @@
           }
         }, () => {});
 
-        // 3) Vardiya notları koleksiyon dinleyicisi (ayrı dokümanlar -> eşzamanlı kayıpta ezilme olmaz)
         onSnapshot(notesColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
           const nextNotes = [];
@@ -6461,7 +6440,6 @@
           }
         }, () => {});
 
-        // 4) İşlem geçmişi koleksiyon dinleyicisi (20 kişinin tüm hareketleri eksiksiz birikir)
         onSnapshot(auditColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
           const nextLogs = [];
