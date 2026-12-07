@@ -1103,60 +1103,76 @@
       </div>
 
       <div class="space-y-2">
-        <div class="grid grid-cols-4 gap-1.5">
-          <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition">
+        <div class="grid grid-cols-4 gap-1.5 relative">
+          <div id="opStatCardIsa" onclick="handleOperatorStatCardClick('İSA')" onpointerdown="startOperatorStatCardLongPress(event, 'İSA')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'İSA')" class="relative cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition select-none">
             <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span></div>
           </div>
-          <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition">
+          <div id="opStatCardMuhiddin" onclick="handleOperatorStatCardClick('MUHİDDİN')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHİDDİN')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHİDDİN')" class="relative cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition select-none">
             <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span></div>
           </div>
-          <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition">
+          <div id="opStatCardKaddur" onclick="handleOperatorStatCardClick('KADDUR')" onpointerdown="startOperatorStatCardLongPress(event, 'KADDUR')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'KADDUR')" class="relative cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition select-none">
             <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span></div>
           </div>
-          <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition">
+          <div id="opStatCardMuhammed" onclick="handleOperatorStatCardClick('MUHAMMED')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHAMMED')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHAMMED')" class="relative cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition select-none">
             <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span></div>
           </div>
-        </div>
 
-        <div id="operatorProducedKgBelowDisplay"
-          onpointerdown="startOperatorBelowKgLongPress(event)"
-          onpointerup="cancelOperatorBelowKgLongPress()"
-          onpointercancel="cancelOperatorBelowKgLongPress()"
-          onpointerleave="cancelOperatorBelowKgLongPress()"
-          oncontextmenu="openOperatorBelowKgEditor(event)"
-          class="px-1.5 py-0.5 text-xs font-semibold text-slate-950 tabular-nums tracking-wide select-none min-h-[20px] flex items-center cursor-pointer rounded-lg hover:bg-slate-100/80 transition"></div>
-        <div id="operatorBelowKgEditRow" class="hidden items-center gap-1.5 px-1 py-1 bg-amber-50/90 border border-amber-300 rounded-xl">
-          <input id="operatorBelowKgEditInput" type="text" inputmode="decimal"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();applyOperatorBelowKgEdit();}else if(event.key==='Escape'){cancelOperatorBelowKgEdit();}"
-            placeholder="500+200 veya 700"
-            class="flex-1 min-w-0 px-2.5 py-1 bg-white border border-amber-300 focus:border-[#146C53] rounded-lg text-xs font-bold text-slate-900 tabular-nums" />
-          <button type="button" onclick="applyOperatorBelowKgEdit()" data-i18n="save_btn" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10.5px] font-extrabold shrink-0 transition">Kaydet</button>
-          <button type="button" onclick="cancelOperatorBelowKgEdit()" data-i18n="cancel_btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
+          <!-- Operatör kutusuna basılı tutulduğunda hemen üstünde açılan parça kilo penceresi -->
+          <div id="operatorBreakdownPopover"
+            onclick="event.stopPropagation()"
+            onpointerdown="startBreakdownPopoverLongPress(event)"
+            onpointerup="cancelBreakdownPopoverLongPress()"
+            onpointercancel="cancelBreakdownPopoverLongPress()"
+            onpointerleave="cancelBreakdownPopoverLongPress()"
+            oncontextmenu="openBreakdownEditorFromPopover(event)"
+            class="hidden absolute bottom-full mb-1.5 z-40 min-w-[164px] max-w-[250px] rounded-2xl bg-slate-900/95 text-white border border-slate-700/90 px-3 py-2 shadow-xl pointer-events-auto select-none transition-all">
+            <div class="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-white/15">
+              <span id="opBreakdownTitle" class="text-[10px] font-black tracking-wide text-emerald-300 truncate">MUHİDDİN</span>
+              <span id="opBreakdownTotalBadge" class="text-[10px] font-extrabold text-white tabular-nums shrink-0">0 KG</span>
+            </div>
+            <div id="opBreakdownPartsList" class="flex flex-wrap items-center gap-1 text-[11px] font-extrabold tabular-nums leading-snug"></div>
+            <div id="opBreakdownHoldHint" class="mt-1.5 pt-1 border-t border-white/10 text-[9.5px] font-bold text-amber-300 text-center">
+              Basılı tutunca kiloları düzenle
+            </div>
+            <div id="opBreakdownEditBox" class="hidden mt-1.5 pt-1.5 border-t border-white/15 space-y-1.5">
+              <input id="opBreakdownEditInput" type="text" inputmode="decimal"
+                onpointerdown="event.stopPropagation()"
+                onclick="event.stopPropagation()"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();applyBreakdownPopoverKgEdit();}else if(event.key==='Escape'){cancelBreakdownPopoverKgEdit();}"
+                placeholder="5816+400 veya 6216"
+                class="w-full px-2 py-1 bg-white text-slate-900 border border-emerald-400 rounded-lg text-xs font-extrabold tabular-nums" />
+              <div class="flex items-center justify-end gap-1.5">
+                <button type="button" onclick="cancelBreakdownPopoverKgEdit()" class="px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold">İptal</button>
+                <button type="button" onclick="applyBreakdownPopoverKgEdit()" class="px-2.5 py-0.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black">Kaydet</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="activeOperatorEntryBox" class="flex items-center gap-2 bg-slate-50/95 border border-slate-200/95 rounded-2xl p-2 shadow-2xs transition-all">
-          <div class="relative flex-1 min-w-[132px]">
-            <select id="operatorSelectDropdown" onchange="onOperatorDropdownChange(this.value)" aria-label="Operatör Seç"
-              class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold tracking-tight shadow-2xs cursor-pointer transition">
-              <option value="" data-i18n="select_operator_ph" class="text-slate-500 font-bold">Operatör Seçin...</option>
-              <option value="İSA" class="text-blue-700 font-extrabold">● İSA</option>
-              <option value="MUHİDDİN" class="text-[#146C53] font-extrabold">● MUHİDDİN</option>
-              <option value="KADDUR" class="text-amber-700 font-extrabold">● KADDUR</option>
-              <option value="MUHAMMED" class="text-purple-700 font-extrabold">● MUHAMMED</option>
+          <div class="relative w-[46%] shrink-0">
+            <select id="operatorSelectDropdown" onchange="onOperatorDropdownChange(this.value)"
+              class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold text-slate-700 tracking-tight shadow-2xs cursor-pointer transition">
+              <option value="" data-i18n="select_operator_ph">Operatör Seçin...</option>
+              <option value="İSA" class="text-blue-700 font-extrabold">İSA</option>
+              <option value="MUHİDDİN" class="text-[#146C53] font-extrabold">MUHİDDİN</option>
+              <option value="KADDUR" class="text-amber-700 font-extrabold">KADDUR</option>
+              <option value="MUHAMMED" class="text-purple-700 font-extrabold">MUHAMMED</option>
             </select>
           </div>
           <div class="relative flex-1 min-w-0">
-            <input id="activeOperatorKgInput" type="text" enterkeyhint="done" autocomplete="on" autocorrect="on" autocapitalize="sentences" spellcheck="true" placeholder="0"
+            <input id="activeOperatorKgInput" type="text" inputmode="decimal" enterkeyhint="done"
               onpointerdown="prepareKeyboardFocusForOperatorInput(this, event)"
               onfocus="onSingleOperatorInputFocus(this)"
-              onblur="onSingleOperatorInputBlur(this)"
               oninput="onSingleOperatorKgInput(this)"
+              onblur="onSingleOperatorInputBlur(this)"
               onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSingleOperatorInput();}"
-              class="w-full px-3 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-sm font-black text-slate-900 ltr:text-right rtl:text-left tabular-nums shadow-2xs transition" />
+              placeholder="0"
+              class="w-full px-3 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold text-slate-900 placeholder-slate-400 text-center tabular-nums shadow-inner transition" />
           </div>
         </div>
       </div>
@@ -1704,11 +1720,13 @@
     let draftOperatorKgValues = { isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0 };
     let draftOperatorKgExpressions = { isa: '', muhiddin: '', kaddur: '', muhammed: '' };
     let isEndingShiftInProgress = false;
-    let belowKgLongPressTimer = null;
-
-    let longPressDeleteLogId = null;
-    let longPressAuditTimer = null;
+    let opStatCardLongPressTimer = null;
+    let opStatLongPressTriggeredFlag = false;
+    let activeBreakdownPopoverOperator = null;
+    let breakdownPopoverLongPressTimer = null;
     let longPressTriggeredFlag = false;
+    let longPressAuditTimer = null;
+    let longPressDeleteLogId = null;
     let expiredAuditCleanupTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
@@ -1838,6 +1856,7 @@
 
     function closeModal(modalId) {
       if (!modalId) return;
+      closeOperatorBreakdownPopover();
       document.getElementById(modalId)?.classList.add('hidden');
       if (modalId === 'editModal') {
         closeEditModalSelectMenu();
@@ -1907,26 +1926,27 @@
     }
 
     function startPeriodicAuditExpirationCheck() {
-      if (expiredAuditCleanupTimer) clearInterval(expiredAuditCleanupTimer);
       runPeriodicAuditExpirationCheck();
-      expiredAuditCleanupTimer = setInterval(runPeriodicAuditExpirationCheck, 60 * 1000);
+      if (expiredAuditCleanupTimer) {
+        clearInterval(expiredAuditCleanupTimer);
+      }
+      expiredAuditCleanupTimer = setInterval(() => {
+        runPeriodicAuditExpirationCheck();
+      }, 60 * 1000);
     }
 
-    function formatCompletedDateTimeLabel(order) {
-      if (!order || typeof order !== 'object') return formatDateTimeNow();
-      const match = String(order.lastActionDateTime || '').trim().match(/^(\d{2}\.\d{2}\.\d{4})(?:\s+(\d{1,2}:\d{2}))?/);
-      const dateStr = (match && match[1]) || order.completedDate || order.createdDate || order.period || formatTodayDate();
-      const timeStr = (match && match[2]) || order.orderEndTime || (order.shiftSession && (order.shiftSession.endedAt || order.shiftSession.startedAt)) || '08:00';
-      return `${dateStr} · ${timeStr}`;
+    function isAdminAuditActor(entry) {
+      if (!entry || typeof entry !== 'object') return false;
+      const adminEmail = GMAIL_ADMIN_EMAIL.toLowerCase();
+      const entryEmail = String(entry.actorEmail || '').trim().toLowerCase();
+      if (entryEmail === adminEmail) return true;
+      const actorLabel = String(entry.actor || '').trim().toLocaleUpperCase('tr-TR');
+      return actorLabel === 'YÖNETİM' || actorLabel === 'YÖNETİCİ';
     }
 
-    function extractCoilDimensionsFromOrder(orderRef) {
-      if (!orderRef || typeof orderRef !== 'object') return '';
-      const rawArtive = String(orderRef.artive || '').trim();
-      if (rawArtive) return rawArtive;
-      const rawArticle = String(orderRef.article || '').trim();
-      const match = rawArticle.match(/\b(\d{2,4}\s+\d{2,4})\b/);
-      return match ? match[1].trim() : rawArticle;
+    function getVisibleAuditLogs() {
+      pruneExpiredAuditLogs(Date.now());
+      return (Array.isArray(auditLogs) ? auditLogs : []).filter(item => !isAdminAuditActor(item));
     }
 
     function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
@@ -1938,7 +1958,16 @@
         }
         const prof = getActiveRoleProfile();
         const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
+        if (actor === 'YÖNETİM' || actor === 'YÖNETİCİ') {
+          return;
+        }
         const actorEmail = normalizedCurrentEmail;
+        const opKgSummary = orderRef && shiftKg > 0
+          ? `${t('audit_prefixes').total}: ${fmt(getProd(orderRef))} KG`
+          : '';
+        const orderLabel = orderRef
+          ? `#${orderRef.orderNo || orderRef.id} · ${extractCoilDimensionsFromOrder(orderRef) || orderRef.article || ''}`
+          : '';
         const mergedDetail = [opKgSummary, String(detail || '').trim()]
           .filter((part, i, arr) => part && arr.indexOf(part) === i)
           .join(' · ');
@@ -2012,9 +2041,10 @@
 
     function updateAuditTrashBadges() {
       pruneExpiredAuditLogs(Date.now());
+      const visibleLogs = getVisibleAuditLogs();
       const hEl = document.getElementById('subTabHistoryCount');
       const tEl = document.getElementById('subTabTrashCount');
-      if (hEl) hEl.textContent = String(auditLogs.length);
+      if (hEl) hEl.textContent = String(visibleLogs.length);
       if (tEl) tEl.textContent = String(deletedOrdersTrash.length);
     }
 
@@ -2040,14 +2070,15 @@
       updateAuditTrashBadges();
       const histEl = document.getElementById('auditLogList');
       const trashEl = document.getElementById('trashOrdersList');
+      const filteredLogs = getVisibleAuditLogs();
 
       if (histEl) {
-        if (!auditLogs.length) {
+        if (!filteredLogs.length) {
           longPressDeleteLogId = null;
           histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`;
         } else {
           const seenKeys = new Set();
-          const uniqueLogs = auditLogs.filter((item) => {
+          const uniqueLogs = filteredLogs.filter((item) => {
             const key = item.dedupKey || `${item.actionType}|${item.title}|${item.orderLabel}|${item.detail}|${item.time}`;
             if (seenKeys.has(key)) return false;
             seenKeys.add(key);
@@ -2949,17 +2980,216 @@
     window.addEventListener('wheel', handleViewportScrollCollapse, { passive: true });
     document.addEventListener('touchmove', handleViewportScrollCollapse, { passive: true });
 
-    function cancelOperatorBelowKgLongPress() {
-      if (belowKgLongPressTimer) {
-        clearTimeout(belowKgLongPressTimer);
-        belowKgLongPressTimer = null;
+    function cancelBreakdownPopoverLongPress() {
+      if (breakdownPopoverLongPressTimer) {
+        clearTimeout(breakdownPopoverLongPressTimer);
+        breakdownPopoverLongPressTimer = null;
       }
     }
 
-    function startOperatorBelowKgLongPress(event) {
+    function openBreakdownPopoverEditor() {
+      cancelBreakdownPopoverLongPress();
+      const opName = activeBreakdownPopoverOperator;
+      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!cfg || !order) return;
+
+      const perms = getUserPermissions();
+      const canEditOp = perms.isManagement || perms.isTechnician || !perms.mappedOperator || (perms.mappedOperator === cfg.name);
+      if (!canEditOp || perms.isBlockedByAnotherActiveOperator || isCurrentUserAwaitingGmailAssignment()) {
+        showToast('Bu operatörün kilosunu düzenleme yetkiniz bulunmuyor');
+        return;
+      }
+
+      if (pendingModalShift) pendingModalShift.operator = cfg.name;
+      syncModalOperatorRowsUI();
+      updateModalShiftBanner();
+
+      const hintEl = document.getElementById('opBreakdownHoldHint');
+      const editBoxEl = document.getElementById('opBreakdownEditBox');
+      const editInputEl = document.getElementById('opBreakdownEditInput');
+      if (!editBoxEl || !editInputEl) return;
+
+      const { rawExpr, totalKg } = getOperatorBreakdownParts(cfg.name);
+      if (hintEl) hintEl.classList.add('hidden');
+      editBoxEl.classList.remove('hidden');
+      editInputEl.value = rawExpr || (totalKg > 0 ? String(totalKg) : '');
+      requestAnimationFrame(() => {
+        try {
+          editInputEl.focus({ preventScroll: true });
+          const len = editInputEl.value.length;
+          if (typeof editInputEl.setSelectionRange === 'function') editInputEl.setSelectionRange(len, len);
+        } catch (e) {}
+      });
+    }
+
+    function startBreakdownPopoverLongPress(event) {
+      if (event && event.target && event.target.closest('#opBreakdownEditBox, input, button')) return;
       if (event && event.pointerType === 'mouse' && event.button !== 0) return;
-      cancelOperatorBelowKgLongPress();
-      belowKgLongPressTimer = setTimeout(() => openOperatorBelowKgEditor(), 450);
+      cancelBreakdownPopoverLongPress();
+      breakdownPopoverLongPressTimer = setTimeout(() => {
+        breakdownPopoverLongPressTimer = null;
+        openBreakdownPopoverEditor();
+        if (navigator && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(20); } catch (e) {}
+        }
+      }, 420);
+    }
+
+    function openBreakdownEditorFromPopover(event) {
+      if (event) event.preventDefault();
+      openBreakdownPopoverEditor();
+    }
+
+    function cancelBreakdownPopoverKgEdit() {
+      cancelBreakdownPopoverLongPress();
+      const hintEl = document.getElementById('opBreakdownHoldHint');
+      const editBoxEl = document.getElementById('opBreakdownEditBox');
+      const editInputEl = document.getElementById('opBreakdownEditInput');
+      if (editBoxEl) editBoxEl.classList.add('hidden');
+      if (hintEl) hintEl.classList.remove('hidden');
+      if (editInputEl) editInputEl.value = '';
+    }
+
+    function applyBreakdownPopoverKgEdit() {
+      cancelBreakdownPopoverLongPress();
+      const opName = activeBreakdownPopoverOperator;
+      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
+      const order = orders.find(o => o.id === editingOrderId);
+      const editInputEl = document.getElementById('opBreakdownEditInput');
+      if (!cfg || !order || !editInputEl) {
+        cancelBreakdownPopoverKgEdit();
+        return;
+      }
+
+      const cleanedExpr = sanitizeKgExpression(editInputEl.value).replace(/\++$/, '');
+      const parsedTotal = cleanedExpr ? parseKgInput(cleanedExpr) : 0;
+
+      draftOperatorKgValues[cfg.field] = parsedTotal;
+      draftOperatorKgExpressions[cfg.field] = cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '');
+
+      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+        order.operatorKgExpressions = {};
+      }
+      order[cfg.field] = parsedTotal;
+      order.operatorKgExpressions[cfg.field] = cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '');
+      order.lastActionDateTime = formatDateTimeNow();
+
+      markOrderDirtyForCloud(order.id, {
+        operatorField: cfg.field,
+        operatorValue: parsedTotal,
+        operatorExpr: cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '')
+      });
+
+      cancelBreakdownPopoverKgEdit();
+      openOperatorBreakdownPopover(cfg.name);
+      syncModalOperatorRowsUI();
+      updateModalCalculatedTotals();
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${cfg.name}: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, cfg.name);
+      saveStateToStorage();
+      showToast(`${cfg.name} kilosu güncellendi`);
+    }
+
+    function closeOperatorBreakdownPopover() {
+      cancelBreakdownPopoverLongPress();
+      cancelBreakdownPopoverKgEdit();
+      activeBreakdownPopoverOperator = null;
+      const popEl = document.getElementById('operatorBreakdownPopover');
+      if (popEl) popEl.classList.add('hidden');
+    }
+
+    function cancelOperatorStatCardLongPress() {
+      if (opStatCardLongPressTimer) {
+        clearTimeout(opStatCardLongPressTimer);
+        opStatCardLongPressTimer = null;
+      }
+    }
+
+    function getOperatorBreakdownParts(opName) {
+      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
+      if (!cfg) return { cfg: null, parts: [], rawExpr: '', totalKg: 0 };
+      const order = orders.find(o => o.id === editingOrderId);
+      const savedExpr = order ? sanitizeKgExpression(getOrderOperatorExpression(order, cfg.field) || '').replace(/\++$/, '') : '';
+      const draftExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
+      const rawExpr = draftExpr || savedExpr;
+      const totalKg = Number(draftOperatorKgValues[cfg.field]) || (order ? (Number(order[cfg.field]) || 0) : 0) || parseKgInput(rawExpr);
+      const parts = rawExpr
+        ? rawExpr.split('+').map(p => p.trim()).filter(Boolean)
+        : (totalKg > 0 ? [String(totalKg)] : []);
+      return { cfg, parts, rawExpr, totalKg };
+    }
+
+    function openOperatorBreakdownPopover(opName) {
+      const { cfg, parts, totalKg } = getOperatorBreakdownParts(opName);
+      const popEl = document.getElementById('operatorBreakdownPopover');
+      const cardEl = cfg ? document.getElementById(cfg.statCardId) : null;
+      const gridEl = cardEl ? cardEl.parentElement : null;
+      const titleEl = document.getElementById('opBreakdownTitle');
+      const totalEl = document.getElementById('opBreakdownTotalBadge');
+      const listEl = document.getElementById('opBreakdownPartsList');
+      if (!cfg || !popEl || !cardEl || !gridEl || !titleEl || !totalEl || !listEl) return;
+
+      activeBreakdownPopoverOperator = cfg.name;
+      cancelBreakdownPopoverKgEdit();
+      titleEl.textContent = cfg.name;
+      totalEl.textContent = `${fmt(totalKg)} KG`;
+
+      if (!parts.length) {
+        listEl.innerHTML = `<span class="text-[10.5px] font-semibold text-slate-300">${currentLang === 'ar' ? 'لا توجد أوزان مجزأة مسجلة' : 'Parça kilo kaydı yok'}</span>`;
+      } else {
+        listEl.innerHTML = parts.map((partStr, idx) => {
+          const parsedVal = parseFloat(String(partStr).replace(',', '.'));
+          const displayPart = Number.isFinite(parsedVal) ? fmt(parsedVal) : escapeHtml(partStr);
+          const plusSep = idx < parts.length - 1 ? `<span class="text-emerald-400 font-black">+</span>` : '';
+          return `<span class="px-1.5 py-0.5 rounded-md bg-white/15 text-white tabular-nums">${displayPart}</span>${plusSep}`;
+        }).join('');
+      }
+
+      popEl.classList.remove('hidden');
+      const gridRect = gridEl.getBoundingClientRect();
+      const cardRect = cardEl.getBoundingClientRect();
+      const popWidth = Math.max(164, popEl.offsetWidth || 176);
+      const cardCenterX = (cardRect.left - gridRect.left) + (cardRect.width / 2);
+      const clampedLeft = Math.max(
+        0,
+        Math.min(Math.max(0, gridRect.width - popWidth), cardCenterX - (popWidth / 2))
+      );
+      popEl.style.left = `${clampedLeft}px`;
+      popEl.style.right = 'auto';
+    }
+
+    function startOperatorStatCardLongPress(event, opName) {
+      if (event && event.pointerType === 'mouse' && event.button !== 0) return;
+      cancelOperatorStatCardLongPress();
+      opStatLongPressTriggeredFlag = false;
+      opStatCardLongPressTimer = setTimeout(() => {
+        opStatLongPressTriggeredFlag = true;
+        openOperatorBreakdownPopover(opName);
+        if (navigator && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(18); } catch (e) {}
+        }
+      }, 420);
+    }
+
+    function openOperatorBreakdownPopoverOnContextMenu(event, opName) {
+      if (event) event.preventDefault();
+      cancelOperatorStatCardLongPress();
+      opStatLongPressTriggeredFlag = true;
+      openOperatorBreakdownPopover(opName);
+    }
+
+    function handleOperatorStatCardClick(opName) {
+      cancelOperatorStatCardLongPress();
+      if (opStatLongPressTriggeredFlag) {
+        setTimeout(() => { opStatLongPressTriggeredFlag = false; }, 60);
+        return;
+      }
+      if (activeBreakdownPopoverOperator) {
+        closeOperatorBreakdownPopover();
+      }
+      selectOperatorRowByName(opName);
     }
 
     function sanitizeKgExpression(rawVal) {
@@ -2991,147 +3221,8 @@
       return num > 0 ? String(num) : '';
     }
 
-    function openOperatorBelowKgEditor(event) {
-      if (event) event.preventDefault();
-      cancelOperatorBelowKgLongPress();
-      const order = orders.find(o => o.id === editingOrderId);
-      if (!order) return;
-      const perms = getUserPermissions();
-      const selectedOp = pendingModalShift ? pendingModalShift.operator : '';
-      const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)
-        || OPERATOR_INPUT_CONFIG.find(c => (Number(draftOperatorKgValues[c.field]) || 0) > 0)
-        || null;
-      if (!activeCfg) {
-        showToast('Düzenlemek için önce operatör seçin');
-        return;
-      }
-      const canEditOp = perms.isManagement || perms.isTechnician || !perms.mappedOperator || (perms.mappedOperator === activeCfg.name);
-      if (!canEditOp || perms.isBlockedByAnotherActiveOperator || isCurrentUserAwaitingGmailAssignment()) {
-        showToast('Bu operatörün kilosunu düzeltme yetkiniz bulunmuyor');
-        return;
-      }
-      if (pendingModalShift) pendingModalShift.operator = activeCfg.name;
-
-      const belowEl = document.getElementById('operatorProducedKgBelowDisplay');
-      const editRowEl = document.getElementById('operatorBelowKgEditRow');
-      const editInputEl = document.getElementById('operatorBelowKgEditInput');
-      if (!editRowEl || !editInputEl) return;
-
-      const currentExpr = sanitizeKgExpression(
-        (order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field])
-          || draftOperatorKgExpressions[activeCfg.field]
-          || (Number(draftOperatorKgValues[activeCfg.field]) > 0 ? String(draftOperatorKgValues[activeCfg.field]) : '')
-      ).replace(/\++$/, '');
-
-      if (belowEl) belowEl.classList.add('hidden');
-      editRowEl.classList.remove('hidden');
-      editRowEl.classList.add('flex');
-      editInputEl.value = currentExpr;
-      requestAnimationFrame(() => {
-        try {
-          editInputEl.focus({ preventScroll: true });
-          const len = editInputEl.value.length;
-          if (typeof editInputEl.setSelectionRange === 'function') editInputEl.setSelectionRange(len, len);
-        } catch (e) {}
-      });
-    }
-
-    function cancelOperatorBelowKgEdit() {
-      cancelOperatorBelowKgLongPress();
-      const editRowEl = document.getElementById('operatorBelowKgEditRow');
-      const editInputEl = document.getElementById('operatorBelowKgEditInput');
-      if (editRowEl) {
-        editRowEl.classList.add('hidden');
-        editRowEl.classList.remove('flex');
-      }
-      if (editInputEl) editInputEl.value = '';
-      const selectedOp = pendingModalShift ? pendingModalShift.operator : '';
-      updateOperatorAdditionTapeDisplay(OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp) || null);
-    }
-
-    function applyOperatorBelowKgEdit() {
-      cancelOperatorBelowKgLongPress();
-      const order = orders.find(o => o.id === editingOrderId);
-      const editInputEl = document.getElementById('operatorBelowKgEditInput');
-      const selectedOp = pendingModalShift ? pendingModalShift.operator : '';
-      const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp) || null;
-      if (!order || !editInputEl || !activeCfg) {
-        cancelOperatorBelowKgEdit();
-        return;
-      }
-
-      const cleanedExpr = sanitizeKgExpression(editInputEl.value).replace(/\++$/, '');
-      const parsedTotal = cleanedExpr ? parseKgInput(cleanedExpr) : 0;
-
-      draftOperatorKgValues[activeCfg.field] = parsedTotal;
-      draftOperatorKgExpressions[activeCfg.field] = cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '');
-
-      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-        order.operatorKgExpressions = {};
-      }
-      order[activeCfg.field] = parsedTotal;
-      order.operatorKgExpressions[activeCfg.field] = cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '');
-      order.lastActionDateTime = formatDateTimeNow();
-
-      const editRowEl = document.getElementById('operatorBelowKgEditRow');
-      if (editRowEl) {
-        editRowEl.classList.add('hidden');
-        editRowEl.classList.remove('flex');
-      }
-
-      markOrderDirtyForCloud(order.id, {
-        operatorField: activeCfg.field,
-        operatorValue: parsedTotal,
-        operatorExpr: cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '')
-      });
-
-      syncModalOperatorRowsUI();
-      updateModalCalculatedTotals();
-      normalizeOrderNumbers();
-      refreshAllVisibleViewsFromCloud();
-      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${activeCfg.name}: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, activeCfg.name);
-      saveStateToStorage();
-      showToast(`${activeCfg.name} kilosu güncellendi`);
-    }
-
     function updateOperatorAdditionTapeDisplay(activeCfg, liveInputExpr = null) {
-      const belowProdEl = document.getElementById('operatorProducedKgBelowDisplay');
-      if (!belowProdEl) return;
-
-      const order = orders.find(o => o.id === editingOrderId);
-      const isShiftEnded = Boolean(
-        (pendingModalShift && pendingModalShift.status === 'ENDED') ||
-        (order && order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive)
-      );
-
-      if (!activeCfg) {
-        belowProdEl.textContent = '';
-        belowProdEl.classList.add('hidden');
-        return;
-      }
-
-      const savedExpr = sanitizeKgExpression(
-        (order && order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field])
-          || draftOperatorKgExpressions[activeCfg.field]
-          || ''
-      ).replace(/\++$/, '');
-      const opTotalKg = Number(draftOperatorKgValues[activeCfg.field]) || 0;
-      const rawActiveExpr = liveInputExpr !== null
-        ? sanitizeKgExpression(liveInputExpr)
-        : sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || '');
-
-      let displayText = '';
-      if (isShiftEnded) {
-        displayText = savedExpr || rawActiveExpr.replace(/\++$/, '') || (opTotalKg > 0 ? String(opTotalKg) : '');
-      } else if (rawActiveExpr.includes('+')) {
-        const parts = rawActiveExpr.split('+').filter(Boolean);
-        displayText = parts.length > 0 ? `${parts.join('+')}+` : '';
-      } else if (savedExpr) {
-        displayText = savedExpr;
-      }
-
-      belowProdEl.textContent = displayText;
-      belowProdEl.classList.toggle('hidden', !displayText);
+      return;
     }
 
     function closeEditModalSelectMenu() {
@@ -3752,8 +3843,6 @@
         singleKgInput.classList.toggle('text-slate-400', !canEditSelected);
         singleKgInput.classList.toggle('cursor-not-allowed', !canEditSelected);
       }
-
-      updateOperatorAdditionTapeDisplay(activeCfg);
 
       OPERATOR_INPUT_CONFIG.forEach(cfg => {
         const cardEl = document.getElementById(cfg.statCardId);
@@ -4719,6 +4808,9 @@
       if (longPressTriggeredFlag) {
         longPressTriggeredFlag = false;
         return;
+      }
+      if (activeBreakdownPopoverOperator && !e.target.closest('#operatorBreakdownPopover') && !e.target.closest('[id^="opStatCard"]')) {
+        closeOperatorBreakdownPopover();
       }
       if (longPressDeleteLogId !== null && !e.target.closest('[data-audit-log-id]')) {
         longPressDeleteLogId = null;
@@ -6381,7 +6473,9 @@
               if (!item || !item.title) return;
               const aId = String(item.id || docSnap.id);
               lastSyncedAuditIds.add(aId);
-              nextLogs.push({ ...item, id: aId });
+              if (!isAdminAuditActor(item)) {
+                nextLogs.push({ ...item, id: aId });
+              }
             });
             nextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
             if (nextLogs.length > 0 || auditLogs.length > 0) {
