@@ -345,11 +345,15 @@
     }
 
     #tab-emirler .pending-num-prod-3d {
+      color: #000000;
+      font-weight: 800;
+    }
+
+    #tab-emirler .pending-num-rem-warn-3d {
       color: #1D4ED8;
       font-weight: 800;
     }
 
-    #tab-emirler .pending-num-rem-warn-3d,
     #tab-emirler .pending-num-rem-neg-3d {
       color: #DC2626;
       font-weight: 800;
@@ -523,11 +527,15 @@
     }
 
     #tab-tamamlanan .completed-num-prod-3d {
+      color: #000000;
+      font-weight: 800;
+    }
+
+    #tab-tamamlanan .completed-num-rem-warn-3d {
       color: #1D4ED8;
       font-weight: 800;
     }
 
-    #tab-tamamlanan .completed-num-rem-warn-3d,
     #tab-tamamlanan .completed-num-rem-neg-3d {
       color: #DC2626;
       font-weight: 800;
@@ -1720,7 +1728,29 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
 
+    function isPreviewEnvironment() {
+      try {
+        const href = String(window.location && window.location.href || '').toLowerCase();
+        const host = String(window.location && window.location.hostname || '').toLowerCase();
+        const origin = String(window.location && window.location.origin || '').toLowerCase();
+        const inIframe = window.self !== window.top;
+        return (
+          href.startsWith('about:') ||
+          origin === 'null' ||
+          host.includes('googleusercontent.com') ||
+          host.includes('gemini.google.com') ||
+          host.includes('webcontainer') ||
+          (inIframe && (host === '' || host === 'localhost' || host.endsWith('.goog')))
+        );
+      } catch (e) {
+        return true;
+      }
+    }
+
     function isLiveSyncReady() {
+      if (isPreviewEnvironment()) {
+        return !(typeof navigator !== 'undefined' && navigator.onLine === false) && !isVerifiedOfflineLocked;
+      }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (isVerifiedOfflineLocked) return false;
       if (!cloudSyncDb || !cloudSyncUser) return false;
@@ -1760,6 +1790,10 @@
     }
 
     function scheduleVerifiedOfflineLock(reasonLabel = 'Çevrimdışı') {
+      if (isPreviewEnvironment() && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+        return;
+      }
       updateLiveSyncStatusUI('OFFLINE', reasonLabel);
       if (isVerifiedOfflineLocked || offlineToleranceTimer) return;
       offlineToleranceTimer = setTimeout(() => {
@@ -1779,6 +1813,10 @@
         showToast(currentLang === 'ar'
           ? 'عاد الاتصال المباشر · تم فتح إدخال البيانات تلقائياً'
           : 'Bağlantı geri geldi · Veri girişi otomatik açıldı');
+      }
+      if (isPreviewEnvironment() && (!cloudSyncDb || !cloudSyncUser)) {
+        updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+        return;
       }
       if (cloudSyncDb && cloudSyncUser) {
         updateLiveSyncStatusUI('LIVE');
@@ -5031,8 +5069,9 @@
           : (isWithin12Hours ? 'bg-blue-600' : (prod > 0 ? 'bg-amber-400' : (o.restartedFromCompleted ? 'bg-rose-600' : (isRunning ? (isRunningShiftEnded ? 'bg-rose-600' : 'bg-emerald-700') : 'bg-slate-600'))));
 
         if (!isRunning) {
-          const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
-          const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
+          const isLowOrNegativeRem = rest <= 150;
+          const remNum3dClass = isLowOrNegativeRem ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
+          const prodNum3dClass = isLowOrNegativeRem ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
           const seqColorClass = (Number(o.orderNo) || 0) % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd';
           return `
             <div data-order-card-id="${o.id}"
@@ -5072,6 +5111,7 @@
 
         const cardHighlight = isRunningShiftEnded ? 'order-card-3d-running-ended' : 'order-card-3d-running';
         const metricBoxClass = isRunningShiftEnded ? 'running-3d-metric-box-ended' : 'running-3d-metric-box';
+        const isRunningLowOrNeg = rest <= 150;
 
         return `
           <div data-order-card-id="${o.id}"
@@ -5092,11 +5132,11 @@
                 </div>
                 <div class="border-x border-slate-300/90">
                   <div class="text-[9.5px] pending-label-3d leading-none tracking-wide">${t('metric_prod')}</div>
-                  <div class="text-xs sm:text-sm pending-num-prod-3d running-3d-text leading-tight mt-0.5">${fmt(prod)}</div>
+                  <div class="text-xs sm:text-sm ${isRunningLowOrNeg ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d'} running-3d-text leading-tight mt-0.5">${fmt(prod)}</div>
                 </div>
                 <div>
                   <div class="text-[9.5px] pending-label-3d leading-none tracking-wide">${t('metric_rem')}</div>
-                  <div class="text-xs sm:text-sm ${rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d'} running-3d-text leading-tight mt-0.5">${fmt(rest)}</div>
+                  <div class="text-xs sm:text-sm ${isRunningLowOrNeg ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d'} running-3d-text leading-tight mt-0.5">${fmt(rest)}</div>
                 </div>
               </div>
             </div>
@@ -5146,8 +5186,8 @@
               <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-emerald-900/15">${escapeHtml(t('yearly_grand_total_short'))}</div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
                 <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/15 text-[#000000] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/15 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/15 text-[#000000] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center ${remTotalDiffKg <= 150 ? 'text-[#DC2626]' : 'text-[#1D4ED8]'} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
               </div>
             </div>
           </div>`
@@ -5285,8 +5325,9 @@
         const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 ? '-' : fmt(rest);
         const seqNum = rowIdx + 1;
         const seqColorClass = seqNum % 2 === 0 ? 'completed-seq-even' : 'completed-seq-odd';
-        const remNum3dClass = rest < 0 ? 'completed-num-rem-neg-3d' : 'completed-num-rem-warn-3d';
-        const prodNum3dClass = rest <= 150 ? 'completed-num-rem-neg-3d' : 'completed-num-prod-3d';
+        const isLowOrNegativeRem = rest <= 150;
+        const remNum3dClass = isLowOrNegativeRem ? 'completed-num-rem-neg-3d' : 'completed-num-rem-warn-3d';
+        const prodNum3dClass = isLowOrNegativeRem ? 'completed-num-rem-neg-3d' : 'completed-num-prod-3d';
 
         return `
           <div data-completed-card-id="${o.id}"
@@ -5352,8 +5393,8 @@
                 <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-rose-950 uppercase border-r border-rose-900/15">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
                   <span class="py-1 px-0.5 flex items-center justify-center border-r border-rose-900/15 text-slate-950 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-rose-900/15 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-rose-900/15 text-[#000000] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ${groupTotalDiffKg <= 150 ? 'text-[#DC2626]' : 'text-[#1D4ED8]'} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
             </div>
@@ -6185,6 +6226,8 @@
           cloudPushDebounceTimer = null;
           pushAllStateToCloud();
         }, opts && opts.skipBackgroundRender ? 220 : 80);
+      } else if (isPreviewEnvironment()) {
+        updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -6214,7 +6257,11 @@
 
         if (!cloudSyncDb || !cloudSyncUser) {
           isCloudPushInFlight = false;
-          if (navigator && navigator.onLine === false) updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
+          if (isPreviewEnvironment() && !(navigator && navigator.onLine === false)) {
+            updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+          } else if (navigator && navigator.onLine === false) {
+            updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
+          }
           return;
         }
 
@@ -6441,7 +6488,11 @@
       try {
         const firebaseConfig = resolveFirebaseConfig();
         if (!firebaseConfig) {
-          updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
+          if (isPreviewEnvironment()) {
+            updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+          } else {
+            updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
+          }
           return;
         }
 
@@ -6464,7 +6515,11 @@
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
         if (!cloudSyncUser) {
-          updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
+          if (isPreviewEnvironment()) {
+            updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+          } else {
+            updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
+          }
           return;
         }
 
@@ -6646,14 +6701,18 @@
           updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
           return;
         }
-        updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+        if (isPreviewEnvironment()) {
+          updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
+        } else {
+          updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+        }
       }
     }
 
     function initApp() {
       initBrowserTabRealtimeSync();
       loadStateFromStorage();
-      updateLiveSyncStatusUI('CONNECTING');
+      updateLiveSyncStatusUI(isPreviewEnvironment() ? 'LIVE' : 'CONNECTING', isPreviewEnvironment() ? 'Ön İzleme' : '');
       applyTranslations();
       updateHeaderRoleUI();
       renderOrders();
