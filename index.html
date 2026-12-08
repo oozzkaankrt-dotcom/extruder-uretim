@@ -651,10 +651,10 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
-      <span id="liveSyncBadge" title="Canlı Çok Kullanıcılı Senkronizasyon Durumu" class="inline-flex items-center gap-1 bg-white/85 border border-[#B5C9C0] px-2 py-1 rounded-full text-[9.5px] font-extrabold text-slate-600 shadow-2xs transition">
+      <button id="liveSyncBadge" type="button" onclick="retryLiveCloudSync()" title="Canlı Çok Kullanıcılı Senkronizasyon Durumu · Yeniden bağlanmak için dokunun" class="inline-flex items-center gap-1 bg-white/85 border border-[#B5C9C0] px-2 py-1 rounded-full text-[9.5px] font-extrabold text-slate-600 shadow-2xs active:scale-95 transition cursor-pointer">
         <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
         <span id="liveSyncText" data-i18n-dynamic="sync_connecting">Bağlanıyor</span>
-      </span>
+      </button>
       <button id="headerRoleBtn" type="button" onclick="openAccountModal()" title="Rol & Hesap Seçimi" class="inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition">
         <span class="w-1.5 h-1.5 rounded-full bg-[#146C53]"></span>
         <span id="headerUserBadge">Yönetim</span>
@@ -1691,6 +1691,60 @@
     let hasQueuedCloudPush = false;
     let syncBadgeFallbackTimer = null;
     let recentlyDeletedOrderIds = new Map();
+    let liveSyncStateCode = 'CONNECTING';
+    let liveSyncCustomLabel = '';
+
+    function isLiveSyncReady() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      if (!cloudSyncDb || !cloudSyncUser) return false;
+      if (liveSyncStateCode === 'OFFLINE' || liveSyncStateCode === 'CONNECTING') return false;
+      if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
+      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING';
+    }
+
+    function guardLiveConnection(customMsg = '') {
+      if (isLiveSyncReady()) return true;
+      showToast(customMsg || (currentLang === 'ar'
+        ? 'الاتصال المباشر غير نشط. إدخال البيانات متوقف حتى يتم الاتصال.'
+        : 'Canlı bağlantı aktif değil. Bağlantı kurulana kadar veri girişi kapalıdır.'));
+      return false;
+    }
+
+    function retryLiveCloudSync() {
+      if (isLiveSyncReady() && liveSyncStateCode === 'LIVE') {
+        showToast(currentLang === 'ar' ? 'الاتصال المباشر نشط بالفعل' : 'Canlı bağlantı zaten aktif');
+        return;
+      }
+      showToast(currentLang === 'ar' ? 'جارٍ إعادة الاتصال بالبث المباشر...' : 'Canlı bağlantıya yeniden bağlanılıyor...');
+      if (cloudSyncDb && cloudSyncUser) {
+        pushAllStateToCloud();
+      } else {
+        initRealtimeCloudSync();
+      }
+    }
+
+    function applyLiveLockStateToUI() {
+      const liveReady = isLiveSyncReady();
+      const noteInputEl = document.getElementById('noteInput');
+      if (noteInputEl) {
+        if (!liveReady) {
+          noteInputEl.disabled = true;
+          noteInputEl.placeholder = currentLang === 'ar'
+            ? 'بانتظار الاتصال المباشر...'
+            : 'Canlı bağlantı bekleniyor...';
+        }
+      }
+      const newOrderBtn = document.getElementById('newOrderMainBtn');
+      if (newOrderBtn) {
+        newOrderBtn.classList.toggle('opacity-50', !liveReady || isCurrentUserAwaitingGmailAssignment() || getUserPermissions().kind !== 'MANAGEMENT');
+      }
+      const editModalEl = document.getElementById('editModal');
+      if (editModalEl && !editModalEl.classList.contains('hidden')) {
+        syncModalOperatorRowsUI();
+        updateModalCalculatedTotals();
+        updateModalShiftBanner();
+      }
+    }
 
     function markOrderDirtyForCloud(orderId, patchData = null) {
       const idKey = String(orderId ?? '').trim();
@@ -2451,6 +2505,7 @@
     }
 
     function guardAction(actionType = '') {
+      if (!guardLiveConnection()) return false;
       if (isCurrentUserAwaitingGmailAssignment()) {
         showToast('İsim ataması yapılana kadar salt okunur İzleyici modundasınız');
         return false;
@@ -3007,6 +3062,7 @@
 
     function applyBreakdownPopoverKgEdit() {
       cancelBreakdownPopoverLongPress();
+      if (!guardLiveConnection()) return;
       const opName = activeBreakdownPopoverOperator;
       const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
       const order = orders.find(o => o.id === editingOrderId);
@@ -3595,6 +3651,7 @@
     }
 
     function isOrderStartedForKgInput(order) {
+      if (!isLiveSyncReady()) return false;
       if (!order || order.closed || order.cancelled || getWorkStatus(order) !== 'RUNNING') return false;
       if (pendingModalShift && pendingModalShift.status === 'ENDED') return false;
       const activeShiftOwner = getActiveShiftOwnerOperator(order);
@@ -3741,6 +3798,7 @@
     }
 
     function syncModalOperatorRowsUI() {
+      const liveReady = isLiveSyncReady();
       const order = orders.find(o => o.id === editingOrderId);
       const orderStarted = isOrderStartedForKgInput(order);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
@@ -3766,7 +3824,7 @@
       }
 
       if (singleKgInput) {
-        const canEditSelected = Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name);
+        const canEditSelected = liveReady && Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name);
         const isShiftEnded = Boolean(
           !orderStarted ||
           (pendingModalShift && pendingModalShift.status === 'ENDED') ||
@@ -3774,9 +3832,11 @@
         );
         singleKgInput.readOnly = !canEditSelected;
         singleKgInput.disabled = !canEditSelected;
-        singleKgInput.placeholder = canEditSelected
-          ? '0'
-          : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0');
+        singleKgInput.placeholder = !liveReady
+          ? (currentLang === 'ar' ? 'بانتظار الاتصال المباشر...' : 'Canlı bağlantı bekleniyor...')
+          : (canEditSelected
+              ? '0'
+              : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0'));
         if (document.activeElement !== singleKgInput) {
           if (!canEditSelected || isShiftEnded) {
             singleKgInput.value = '';
@@ -3995,6 +4055,7 @@
     }
 
     function updateModalShiftBanner() {
+      const liveReady = isLiveSyncReady();
       const startBtn = document.getElementById('startShiftBtn');
       const endBtn = document.getElementById('endShiftBtn');
       const order = orders.find(o => o.id === editingOrderId);
@@ -4003,7 +4064,7 @@
 
       if (startBtn) {
         const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
-        const canStart = !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const canStart = liveReady && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
         startBtn.classList.toggle('opacity-40', !canStart);
         startBtn.classList.toggle('cursor-not-allowed', !canStart);
@@ -4023,7 +4084,7 @@
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = hasActiveShiftOrSession && canEndByRole;
+        const canEnd = liveReady && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('cursor-not-allowed', !canEnd);
@@ -5727,6 +5788,8 @@
     }
 
     function updateLiveSyncStatusUI(state, customLabel = '') {
+      liveSyncStateCode = state || 'CONNECTING';
+      liveSyncCustomLabel = customLabel || '';
       const badgeEl = document.getElementById('liveSyncBadge');
       const dotEl = document.getElementById('liveSyncDot');
       const textEl = document.getElementById('liveSyncText');
@@ -5738,12 +5801,12 @@
       }
 
       if (state === 'LIVE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition cursor-pointer';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_live');
         textEl.textContent = customLabel || t('sync_live');
       } else if (state === 'SYNCING') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs active:scale-95 transition cursor-pointer';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
         textEl.textContent = customLabel || t('sync_syncing');
@@ -5752,16 +5815,17 @@
           if (!isCloudPushInFlight) updateLiveSyncStatusUI('LIVE');
         }, 15000);
       } else if (state === 'OFFLINE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs active:scale-95 transition cursor-pointer';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
       } else {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
+        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs active:scale-95 transition cursor-pointer';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
         textEl.textContent = customLabel || t('sync_connecting');
       }
+      applyLiveLockStateToUI();
     }
 
     function sanitizeForCloud(obj) {
