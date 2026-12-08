@@ -671,6 +671,29 @@
     <span id="toast-msg">Kaydedildi</span>
   </div>
 
+  <!-- ANLIK İNTERNET KESİNTİSİ DOĞRULANMIŞ UYARI PENCERESİ (2,5 SN TAMPON SONRASI) -->
+  <div id="offlineBlockerOverlay" class="fixed inset-0 z-[80] hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border-2 border-rose-500 text-center space-y-3">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-xs">
+        <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3"/>
+        </svg>
+      </div>
+      <div class="space-y-1">
+        <h3 id="offlineBlockerTitle" class="text-base font-extrabold text-slate-900">İnternet Bağlantısı Kesildi</h3>
+        <p id="offlineBlockerDesc" class="text-xs font-medium text-slate-600 leading-relaxed">
+          Veri girişi güvenlik nedeniyle durduruldu. Yazdığınız rakamlar ekranda korunmaktadır; bağlantı geldiğinde otomatik açılacaktır.
+        </p>
+      </div>
+      <div class="pt-1 flex items-center justify-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-extrabold text-rose-700">
+          <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span>
+          <span id="offlineBlockerBadgeText">Bağlantı bekleniyor...</span>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN CONTAINER -->
   <main id="appMainContainer" class="max-w-3xl mx-auto px-1 sm:px-2.5 pt-3 transition-all">
 
@@ -1693,13 +1716,78 @@
     let recentlyDeletedOrderIds = new Map();
     let liveSyncStateCode = 'CONNECTING';
     let liveSyncCustomLabel = '';
+    let offlineToleranceTimer = null;
+    let isVerifiedOfflineLocked = false;
+    let cloudWriteTimeoutTimer = null;
 
     function isLiveSyncReady() {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      if (isVerifiedOfflineLocked) return false;
       if (!cloudSyncDb || !cloudSyncUser) return false;
       if (liveSyncStateCode === 'OFFLINE' || liveSyncStateCode === 'CONNECTING') return false;
       if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
       return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING';
+    }
+
+    function clearOfflineToleranceTimer() {
+      if (offlineToleranceTimer) {
+        clearTimeout(offlineToleranceTimer);
+        offlineToleranceTimer = null;
+      }
+    }
+
+    function setOfflineBlockerVisible(visible) {
+      isVerifiedOfflineLocked = Boolean(visible);
+      const overlayEl = document.getElementById('offlineBlockerOverlay');
+      const titleEl = document.getElementById('offlineBlockerTitle');
+      const descEl = document.getElementById('offlineBlockerDesc');
+      const badgeEl = document.getElementById('offlineBlockerBadgeText');
+      if (titleEl) {
+        titleEl.textContent = currentLang === 'ar' ? 'انقطع الاتصال بالإنترنت' : 'İnternet Bağlantısı Kesildi';
+      }
+      if (descEl) {
+        descEl.textContent = currentLang === 'ar'
+          ? 'تم إيقاف إدخال البيانات مؤقتاً للحفاظ على سلامة البيانات. الأرقام التي كتبتها محفوظة على الشاشة وستفتح تلقائياً عند عودة الاتصال.'
+          : 'Veri girişi güvenlik nedeniyle durduruldu. Yazdığınız rakamlar ekranda korunmaktadır; bağlantı geldiğinde otomatik açılacaktır.';
+      }
+      if (badgeEl) {
+        badgeEl.textContent = currentLang === 'ar' ? 'بانتظار عودة الاتصال...' : 'Bağlantı bekleniyor...';
+      }
+      if (overlayEl) {
+        overlayEl.classList.toggle('hidden', !isVerifiedOfflineLocked);
+      }
+      applyLiveLockStateToUI();
+    }
+
+    function scheduleVerifiedOfflineLock(reasonLabel = 'Çevrimdışı') {
+      updateLiveSyncStatusUI('OFFLINE', reasonLabel);
+      if (isVerifiedOfflineLocked || offlineToleranceTimer) return;
+      offlineToleranceTimer = setTimeout(() => {
+        offlineToleranceTimer = null;
+        const stillDisconnected = (typeof navigator !== 'undefined' && navigator.onLine === false)
+          || liveSyncStateCode === 'OFFLINE';
+        if (stillDisconnected) {
+          setOfflineBlockerVisible(true);
+        }
+      }, 2500);
+    }
+
+    function handleRealtimeConnectionRestored() {
+      clearOfflineToleranceTimer();
+      if (isVerifiedOfflineLocked) {
+        setOfflineBlockerVisible(false);
+        showToast(currentLang === 'ar'
+          ? 'عاد الاتصال المباشر · تم فتح إدخال البيانات تلقائياً'
+          : 'Bağlantı geri geldi · Veri girişi otomatik açıldı');
+      }
+      if (cloudSyncDb && cloudSyncUser) {
+        updateLiveSyncStatusUI('LIVE');
+        if (hasPendingLocalCloudSync()) {
+          pushAllStateToCloud();
+        }
+      } else {
+        initRealtimeCloudSync();
+      }
     }
 
     function guardLiveConnection(customMsg = '') {
@@ -3837,7 +3925,8 @@
           : (canEditSelected
               ? '0'
               : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0'));
-        if (document.activeElement !== singleKgInput) {
+        const hasDraftTypedValue = Boolean(String(singleKgInput.value || '').trim());
+        if (document.activeElement !== singleKgInput && !(!liveReady && hasDraftTypedValue)) {
           if (!canEditSelected || isShiftEnded) {
             singleKgInput.value = '';
           } else {
@@ -6143,6 +6232,13 @@
         };
 
         updateLiveSyncStatusUI('SYNCING');
+        if (cloudWriteTimeoutTimer) clearTimeout(cloudWriteTimeoutTimer);
+        cloudWriteTimeoutTimer = setTimeout(() => {
+          cloudWriteTimeoutTimer = null;
+          if (isCloudPushInFlight) {
+            scheduleVerifiedOfflineLock('Zaman Aşımı');
+          }
+        }, 4000);
         try {
           const { doc, setDoc, deleteDoc, runTransaction, serverTimestamp } = fsMod;
           const serverTsToken = typeof serverTimestamp === 'function' ? serverTimestamp() : pushTimestamp;
@@ -6306,13 +6402,23 @@
           }
 
           await Promise.all(syncTasks);
+          if (cloudWriteTimeoutTimer) {
+            clearTimeout(cloudWriteTimeoutTimer);
+            cloudWriteTimeoutTimer = null;
+          }
+          clearOfflineToleranceTimer();
+          if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
           updateLiveSyncStatusUI('LIVE');
         } catch (err) {
+          if (cloudWriteTimeoutTimer) {
+            clearTimeout(cloudWriteTimeoutTimer);
+            cloudWriteTimeoutTimer = null;
+          }
           if (isPermissionDeniedError(err)) {
             updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
             return;
           }
-          updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
+          scheduleVerifiedOfflineLock('Yazma Hatası');
         } finally {
           isCloudPushInFlight = false;
           if (hasQueuedCloudPush) {
@@ -6574,10 +6680,11 @@
 
       window.addEventListener('pagehide', () => saveStateToStorage());
       window.addEventListener('online', () => {
-        if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
-        else initRealtimeCloudSync();
+        handleRealtimeConnectionRestored();
       });
-      window.addEventListener('offline', () => updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı'));
+      window.addEventListener('offline', () => {
+        scheduleVerifiedOfflineLock('Çevrimdışı');
+      });
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
