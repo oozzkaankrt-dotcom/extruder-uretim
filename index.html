@@ -1043,7 +1043,7 @@
           <div>
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_order">SİPARİŞ</div>
             <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1 cursor-default">0</div>
-            <input id="manualTonInput" type="number" step="any"
+            <input id="manualTonInput" type="text" inputmode="text"
               oninput="onManualMetricInput('TON')"
               onchange="applyInlineMetricAutoSave('TON')"
               onblur="finishInlineMetricEdit('TON')"
@@ -1053,7 +1053,7 @@
           <div class="border-x border-slate-300/80">
             <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_prod">ÜRETİM</div>
             <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 cursor-default">0</div>
-            <input id="manualProdInput" type="number" step="any"
+            <input id="manualProdInput" type="text" inputmode="text"
               oninput="onManualMetricInput('PROD')"
               onchange="applyInlineMetricAutoSave('PROD')"
               onblur="finishInlineMetricEdit('PROD')"
@@ -1104,7 +1104,7 @@
               Basılı tutunca kiloları düzenle
             </div>
             <div id="opBreakdownEditBox" class="hidden mt-1.5 pt-1.5 border-t border-white/15 space-y-1.5">
-              <input id="opBreakdownEditInput" type="text" inputmode="decimal"
+              <input id="opBreakdownEditInput" type="text" inputmode="text"
                 onpointerdown="event.stopPropagation()"
                 onclick="event.stopPropagation()"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();applyBreakdownPopoverKgEdit();}else if(event.key==='Escape'){cancelBreakdownPopoverKgEdit();}"
@@ -1130,7 +1130,7 @@
             </select>
           </div>
           <div class="relative flex-1 min-w-0">
-            <input id="activeOperatorKgInput" type="text" inputmode="decimal" enterkeyhint="done"
+            <input id="activeOperatorKgInput" type="text" inputmode="text" enterkeyhint="done"
               onpointerdown="prepareKeyboardFocusForOperatorInput(this, event)"
               onfocus="onSingleOperatorInputFocus(this)"
               oninput="onSingleOperatorKgInput(this)"
@@ -1257,7 +1257,7 @@
         </div>
         <div>
           <label for="newTon" data-i18n="ton_label" class="block text-[11px] font-bold text-slate-700 mb-1">Hedef Tonaj (TON - KG)</label>
-          <input id="newTon" type="text" inputmode="decimal" placeholder="10000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 tabular-nums" />
+          <input id="newTon" type="text" inputmode="text" placeholder="10000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 tabular-nums" />
         </div>
       </div>
 
@@ -1599,6 +1599,7 @@
     const FIXED_SHARED_APP_ID = 'extruder-1';
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
 
     const FALLBACK_FIREBASE_CONFIG = {
@@ -2051,13 +2052,79 @@
 
     function runPeriodicAuditExpirationCheck() {
       const removedAny = pruneExpiredAuditLogs(Date.now());
+      const movedExpiredRedOrders = autoCompleteExpiredLowRemainingOrders(Date.now());
       updateAuditTrashBadges();
+      if (movedExpiredRedOrders) {
+        normalizeOrderNumbers();
+        refreshAllVisibleViewsFromCloud();
+      }
       if (removedAny) {
         if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
           renderAuditAndTrashView();
         }
+      }
+      if (removedAny || movedExpiredRedOrders) {
         saveStateToStorage({ skipBackgroundRender: true });
       }
+    }
+
+    function isLowRemainingRedOrder(order) {
+      if (!order || order.closed || order.cancelled) return false;
+      return getRest(order) <= 150;
+    }
+
+    function parseOrderLastActionMs(order) {
+      if (!order || typeof order !== 'object') return NaN;
+      const explicitMs = Number(order.lastActionAtMs);
+      if (Number.isFinite(explicitMs) && explicitMs > 0) return explicitMs;
+      const raw = String(order.lastActionDateTime || '').trim();
+      const m = raw.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+      if (!m) return NaN;
+      const dt = new Date(
+        parseInt(m[3], 10),
+        parseInt(m[2], 10) - 1,
+        parseInt(m[1], 10),
+        m[4] !== undefined ? parseInt(m[4], 10) : 0,
+        m[5] !== undefined ? parseInt(m[5], 10) : 0,
+        0, 0
+      );
+      return Number.isFinite(dt.getTime()) ? dt.getTime() : NaN;
+    }
+
+    function autoCompleteExpiredLowRemainingOrders(nowMs = Date.now()) {
+      if (!Array.isArray(orders) || !orders.length) return false;
+      let movedAny = false;
+      const todayStr = formatTodayDate();
+      const nowClock = formatClockTime();
+
+      orders.forEach(o => {
+        if (!o || o.closed || o.cancelled) return;
+        if (getWorkStatus(o) === 'RUNNING') return;
+        if (!isLowRemainingRedOrder(o)) return;
+
+        const lastTs = parseOrderLastActionMs(o);
+        if (!Number.isFinite(lastTs) || lastTs <= 0) {
+          o.lastActionAtMs = nowMs;
+          return;
+        }
+
+        if ((nowMs - lastTs) >= TWELVE_HOURS_MS) {
+          o.closed = true;
+          o.completedDate = todayStr;
+          o.restartedFromCompleted = false;
+          o.workStatus = 'FINISHED';
+          o.shiftActive = false;
+          o.activeOperator = null;
+          o.orderEndTime = nowClock;
+          o.lastActionDateTime = `${todayStr} ${nowClock}`;
+          o.lastActionAtMs = nowMs;
+          markOrderDirtyForCloud(o.id);
+          recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `12 saat işlem yapılmadı · Bitiş saati: ${nowClock}`, o);
+          movedAny = true;
+        }
+      });
+
+      return movedAny;
     }
 
     function startPeriodicAuditExpirationCheck() {
@@ -2071,154 +2138,134 @@
     }
 
     function isAdminAuditActor(entry) {
-      if (!entry || typeof entry !== 'object') return false;
-      const adminEmail = GMAIL_ADMIN_EMAIL.toLowerCase();
-      const entryEmail = String(entry.actorEmail || '').trim().toLowerCase();
-      if (entryEmail === adminEmail) return true;
-      const actorLabel = String(entry.actor || '').trim().toLocaleUpperCase('tr-TR');
-      return actorLabel === 'YÖNETİM' || actorLabel === 'YÖNETİCİ';
+      return false;
     }
 
     function getVisibleAuditLogs() {
       pruneExpiredAuditLogs(Date.now());
-      return (Array.isArray(auditLogs) ? auditLogs : []).filter(item => !isAdminAuditActor(item));
+      return Array.isArray(auditLogs) ? auditLogs : [];
     }
 
     function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
       try {
         const normalizedCurrentEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        if (normalizedCurrentEmail === GMAIL_ADMIN_EMAIL.toLowerCase()) {
-          return;
-        }
         const prof = getActiveRoleProfile();
         const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
-        if (actor === 'YÖNETİM' || actor === 'YÖNETİCİ') {
-          return;
-        }
         const actorEmail = normalizedCurrentEmail;
-        const opKgSummary = orderRef && shiftKg > 0
-          ? `${t('audit_prefixes').total}: ${fmt(getProd(orderRef))} KG`
+        const fullBobineText = orderRef
+          ? String(orderRef.artive || orderRef.article || '').trim()
           : '';
-        const orderLabel = orderRef
-          ? `#${orderRef.orderNo || orderRef.id} · ${extractCoilDimensionsFromOrder(orderRef) || orderRef.article || ''}`
+        const orderLabel = orderRef && fullBobineText
+          ? `#${orderRef.orderNo || orderRef.id} · ${fullBobineText}`
           : '';
-        const mergedDetail = [opKgSummary, String(detail || '').trim()]
-          .filter((part, i, arr) => part && arr.indexOf(part) === i)
-          .join(' · ');
+        const mergedDetail = String(detail || '').trim();
 
         const nowStamp = formatDateTimeNow();
         const nowMs = Date.now();
-        const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
-        const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
-        const cleanType = String(actionType || 'INFO');
-        const trTitle = String(title || '').trim();
-        const arTitle = (I18N.ar && I18N.ar.audit_titles && I18N.ar.audit_titles[cleanType]) || trTitle;
-        const dedupKey = `${cleanType}|${actor}|${orderKey}|${trTitle}|${mergedDetail}`;
-        const latestItem = auditLogs[0];
-
-        if (latestItem && latestItem.dedupKey === dedupKey && String(latestItem.time || '').slice(0, 16) === nowStamp.slice(0, 16)) {
-          latestItem.time = nowStamp;
-          latestItem.createdAtMs = nowMs;
-          latestItem.isOperatorActor = isOperatorActor;
-          if (!latestItem.titleAr) latestItem.titleAr = arTitle;
-          pruneExpiredAuditLogs(nowMs);
-          updateAuditTrashBadges();
-          return;
-        }
-
-        auditLogs.unshift({
-          id: `${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
-          dedupKey,
-          actionType: cleanType,
-          title: trTitle,
-          titleAr: arTitle,
-          detail: mergedDetail,
-          orderLabel: orderLabel.trim(),
+        const isOperatorActor = OPERATORS.includes(actor);
+        const logEntry = {
+          id: `${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+          actionType,
           actor,
           actorEmail,
           isOperatorActor,
+          title,
+          titleAr: translateAuditTextToArabic(title, actionType),
+          orderLabel,
+          detail: mergedDetail,
           time: nowStamp,
           createdAtMs: nowMs
-        });
+        };
+
+        auditLogs.unshift(logEntry);
         pruneExpiredAuditLogs(nowMs);
         if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
         updateAuditTrashBadges();
+        if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+          renderAuditAndTrashView();
+        }
       } catch (e) {}
     }
 
-    function translateAuditTextToArabic(text, actionType = '') {
-      const raw = String(text || '').trim();
-      if (!raw) return '';
-      if (actionType) {
-        const mappedTitle = I18N.ar && I18N.ar.audit_titles && I18N.ar.audit_titles[actionType];
-        if (mappedTitle && (raw === mappedTitle || [
-          'İş emri başlangıcı', 'İş emri bitişi', 'İş emri KG girişi', 'Vardiya notu eklendi',
-          'Vardiya notu silindi', 'Yeni iş emri eklendi', 'Toplu yapıştır ile iş emri eklendi',
-          'İş emri çöp kutusuna taşındı', 'İş emri çöp kutusundan geri alındı',
-          'İş emri yeniden başlatıldı', 'İş emri bitenler listesine gitti',
-          'İş emri sırası değiştirildi', 'Sipariş KG güncellendi', 'Üretim KG güncellendi'
-        ].includes(raw))) {
-          return mappedTitle;
-        }
+    function translateAuditTextToArabic(rawText, actionType = '') {
+      const text = String(rawText || '').trim();
+      if (!text) return '';
+      const titlesMap = (I18N.ar && I18N.ar.audit_titles) || {};
+      if (actionType && titlesMap[actionType] && [
+        'İş emri başlangıcı',
+        'İş emri bitişi',
+        'İş emri KG girişi',
+        'Vardiya notu eklendi',
+        'Vardiya notu silindi',
+        'Yeni iş emri eklendi',
+        'Toplu yapıştır ile iş emri eklendi',
+        'İş emri çöp kutusuna taşındı',
+        'İş emri çöp kutusundan geri alındı',
+        'İş emri yeniden başlatıldı',
+        'İş emri bitenler listesine gitti',
+        'İş emri sırası değiştirildi',
+        'Sipariş KG güncellendi',
+        'Üretim KG güncellendi'
+      ].includes(text)) {
+        return titlesMap[actionType];
       }
-      return raw
-        .replace(/\bBaşlangıç saati\b/gi, 'وقت البدء')
-        .replace(/\bBitiş saati\b/gi, 'وقت الانتهاء')
-        .replace(/\bHedef\b/gi, 'الهدف')
-        .replace(/\bToplam\b/gi, 'الإجمالي')
-        .replace(/\bYeni sıra\b/gi, 'الترتيب الجديد')
-        .replace(/\bSaat\b/gi, 'الساعة')
-        .replace(/\bÜretim\b/gi, 'الإنتاج')
-        .replace(/\bSipariş\b/gi, 'الطلبية')
-        .replace(/\bKG\b/g, 'كغ');
+      return text
+        .replace(/Başlangıç saati:/g, 'وقت البدء:')
+        .replace(/Bitiş saati:/g, 'وقت الانتهاء:')
+        .replace(/Toplam:/g, 'الإجمالي:')
+        .replace(/Hedef:/g, 'الهدف:')
+        .replace(/Sipariş:/g, 'الطلبية:')
+        .replace(/Yeni sıra:/g, 'الترتيب الجديد:')
+        .replace(/Saat:/g, 'الساعة:');
     }
 
     function updateAuditTrashBadges() {
-      pruneExpiredAuditLogs(Date.now());
       const visibleLogs = getVisibleAuditLogs();
-      const hEl = document.getElementById('subTabHistoryCount');
-      const tEl = document.getElementById('subTabTrashCount');
-      if (hEl) hEl.textContent = String(visibleLogs.length);
-      if (tEl) tEl.textContent = String(deletedOrdersTrash.length);
+      const histCountEl = document.getElementById('subTabHistoryCount');
+      const trashCountEl = document.getElementById('subTabTrashCount');
+      if (histCountEl) histCountEl.textContent = String(visibleLogs.length);
+      if (trashCountEl) trashCountEl.textContent = String(Array.isArray(deletedOrdersTrash) ? deletedOrdersTrash.length : 0);
     }
 
     function setAuditTrashSubTab(subTab) {
       activeAuditTrashSubTab = subTab === 'TRASH' ? 'TRASH' : 'HISTORY';
+      const isHistory = activeAuditTrashSubTab === 'HISTORY';
       const histBtn = document.getElementById('subTabHistoryBtn');
       const trashBtn = document.getElementById('subTabTrashBtn');
-      if (histBtn && trashBtn) {
-        histBtn.className = activeAuditTrashSubTab === 'HISTORY'
+      const histPanel = document.getElementById('auditHistoryPanel');
+      const trashPanel = document.getElementById('trashBinPanel');
+
+      if (histBtn) {
+        histBtn.className = isHistory
           ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5'
           : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
-        trashBtn.className = activeAuditTrashSubTab === 'TRASH'
-          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5'
+      }
+      if (trashBtn) {
+        trashBtn.className = !isHistory
+          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5'
           : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
       }
-      document.getElementById('auditHistoryPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'HISTORY');
-      document.getElementById('trashBinPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'TRASH');
-      renderAuditAndTrashView();
+      if (histPanel) histPanel.classList.toggle('hidden', !isHistory);
+      if (trashPanel) trashPanel.classList.toggle('hidden', isHistory);
     }
 
     function renderAuditAndTrashView() {
-      pruneExpiredAuditLogs(Date.now());
       updateAuditTrashBadges();
       const histEl = document.getElementById('auditLogList');
       const trashEl = document.getElementById('trashOrdersList');
-      const filteredLogs = getVisibleAuditLogs();
 
       if (histEl) {
-        if (!filteredLogs.length) {
-          longPressDeleteLogId = null;
+        const visibleLogs = getVisibleAuditLogs();
+        if (!visibleLogs.length) {
           histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`;
         } else {
           const seenKeys = new Set();
-          const uniqueLogs = filteredLogs.filter((item) => {
-            const key = item.dedupKey || `${item.actionType}|${item.title}|${item.orderLabel}|${item.detail}|${item.time}`;
-            if (seenKeys.has(key)) return false;
-            seenKeys.add(key);
+          const uniqueLogs = visibleLogs.filter(item => {
+            const dedupeKey = `${item.id || ''}_${item.actionType || ''}_${item.time || ''}_${item.orderLabel || ''}_${item.detail || ''}`;
+            if (seenKeys.has(dedupeKey)) return false;
+            seenKeys.add(dedupeKey);
             return true;
           });
-
           if (longPressDeleteLogId && !uniqueLogs.some(u => String(u.id) === String(longPressDeleteLogId))) {
             longPressDeleteLogId = null;
           }
@@ -2227,10 +2274,26 @@
             const safeLogId = escapeHtml(String(item.id));
             const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
             const cleanOrderLabel = String(item.orderLabel || '').replace(/^\s*#\d+\s*(?:·\s*)?/g, '').trim();
+            const matchedOrder = orders.find(o => {
+              if (!o) return false;
+              const numMatch = String(item.orderLabel || '').match(/^\s*#(\d+)/);
+              if (numMatch && String(o.orderNo || o.id) === numMatch[1]) return true;
+              const dimText = extractCoilDimensionsFromOrder(o);
+              return cleanOrderLabel && (dimText === cleanOrderLabel || String(o.artive || '').includes(cleanOrderLabel));
+            });
+            const displayBobineFull = (matchedOrder && String(matchedOrder.artive || '').trim())
+              ? String(matchedOrder.artive).trim()
+              : cleanOrderLabel;
             const rawTitle = currentLang === 'ar'
               ? (item.titleAr || translateAuditTextToArabic(item.title, item.actionType))
               : item.title;
-            const rawDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+            let rawDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+            if (item.actionType === 'KG_ENTRY') {
+              const singleOpMatch = rawDetail.match(/([A-ZÇĞİÖŞÜ]+:\s*\+[\d.,]+\s*KG)/i);
+              if (singleOpMatch) {
+                rawDetail = singleOpMatch[1];
+              }
+            }
             const cleanDetail = currentLang === 'ar'
               ? translateAuditTextToArabic(rawDetail, item.actionType)
               : rawDetail;
@@ -2264,7 +2327,7 @@
                     ` : ''}
                   </div>
                 </div>
-                ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug">${escapeHtml(cleanOrderLabel)}</div>` : ''}
+                ${displayBobineFull ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug truncate" title="${escapeHtml(displayBobineFull)}">${escapeHtml(displayBobineFull)}</div>` : ''}
                 ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug">${escapeHtml(cleanDetail)}</div>` : ''}
               </div>`;
           }).join('');
@@ -4244,11 +4307,14 @@
       }
 
       const nowClock = formatClockTime();
+      const nowMs = Date.now();
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
           o.workStatus = 'PAUSED';
           o.shiftActive = false;
           o.activeOperator = null;
+          o.lastActionDateTime = formatDateTimeNow();
+          o.lastActionAtMs = nowMs;
           lastStoppedOrderId = o.id;
           markOrderDirtyForCloud(o.id);
         }
@@ -4267,6 +4333,7 @@
       order.orderStartTime = nowClock;
       order.orderEndTime = null;
       order.lastActionDateTime = formatDateTimeNow();
+      order.lastActionAtMs = nowMs;
       order.shiftSession = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
       pendingModalShift = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
       expandedIdleOrderId = null;
@@ -4343,6 +4410,7 @@
         order.activeOperator = null;
         order.orderEndTime = nowClock;
         order.lastActionDateTime = formatDateTimeNow();
+        order.lastActionAtMs = Date.now();
         expandedIdleOrderId = null;
         order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
@@ -4369,7 +4437,7 @@
         normalizeOrderNumbers();
         refreshAllVisibleViewsFromCloud();
         if (enteredShiftKg > 0 && targetCfg && op) {
-          recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
+          recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG`, order, enteredShiftKg, op);
         }
         recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op || 'OPERATÖR'} · Bitiş saati: ${nowClock}`, order, 0, op || '');
         saveStateToStorage();
@@ -4610,8 +4678,11 @@
           (!restartedFirstOrder || o.id !== restartedFirstOrder.id) &&
           (!stoppedSecondOrder || o.id !== stoppedSecondOrder.id)
         );
-        const ordered = [...restPool];
-        if (stoppedSecondOrder) ordered.unshift(stoppedSecondOrder);
+        const normalPool = restPool.filter(o => !isLowRemainingRedOrder(o));
+        const redBottomPool = restPool.filter(o => isLowRemainingRedOrder(o));
+        const ordered = [...normalPool, ...redBottomPool];
+        if (stoppedSecondOrder && !isLowRemainingRedOrder(stoppedSecondOrder)) ordered.unshift(stoppedSecondOrder);
+        if (stoppedSecondOrder && isLowRemainingRedOrder(stoppedSecondOrder)) ordered.push(stoppedSecondOrder);
         if (restartedFirstOrder) ordered.unshift(restartedFirstOrder);
         if (runningOrder && (!restartedFirstOrder || runningOrder.id !== restartedFirstOrder.id)) ordered.unshift(runningOrder);
         active.splice(0, active.length, ...ordered);
@@ -5079,8 +5150,8 @@
               onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
               class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
               <div class="flex items-stretch w-full min-w-0">
-                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#94A3B8]/65 ${seqColorClass}">
-                  <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
+                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#94A3B8]/65 ${seqColorClass}">
+                  <input type="number" inputmode="text" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
                     class="w-full h-full bg-transparent text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums outline-none" />
@@ -5161,7 +5232,12 @@
 
       const remainingList = filtered
         .filter(o => getWorkStatus(o) !== 'RUNNING')
-        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+        .sort((a, b) => {
+          const aRed = isLowRemainingRedOrder(a) ? 1 : 0;
+          const bRed = isLowRemainingRedOrder(b) ? 1 : 0;
+          if (aRed !== bRed) return aRed - bRed;
+          return (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id;
+        });
       const remainingCardsHtml = remainingList.map(renderOrderCard).join('');
 
       const remTotalOrderKg = remainingList.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
