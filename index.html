@@ -2230,6 +2230,7 @@
       if (actionType && titlesMap[actionType] && [
         'İş emri başlangıcı',
         'İş emri bitişi',
+        'İş emri bitişi & KG girişi',
         'İş emri KG girişi',
         'Vardiya notu eklendi',
         'Vardiya notu silindi',
@@ -2244,6 +2245,9 @@
         'Üretim KG güncellendi'
       ].includes(text)) {
         return titlesMap[actionType];
+      }
+      if (text === 'İş emri bitişi & KG girişi') {
+        return 'إنهاء أمر الإنتاج وإدخال الكمية (كغ)';
       }
       return text
         .replace(/Başlangıç saati:/g, 'وقت البدء:')
@@ -2333,6 +2337,17 @@
             const cleanDetail = currentLang === 'ar'
               ? translateAuditTextToArabic(rawDetail, item.actionType)
               : rawDetail;
+            const actorUpper = String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
+            const operatorBadgeColorMap = {
+              'İSA': 'bg-blue-600 text-white border border-blue-700',
+              'MUHİDDİN': 'bg-[#146C53] text-white border border-[#0B4635]',
+              'KADDUR': 'bg-amber-600 text-white border border-amber-700',
+              'MUHAMMED': 'bg-purple-600 text-white border border-purple-700'
+            };
+            const actorBadgeClass = operatorBadgeColorMap[actorUpper]
+              || (item.isOperatorActor
+                ? 'bg-blue-600 text-white border border-blue-700'
+                : 'bg-emerald-50 text-[#146C53] border border-emerald-200');
             return `
               <div data-audit-log-id="${safeLogId}"
                 onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
@@ -2345,9 +2360,7 @@
                   : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="px-2 py-0.5 rounded-full ${item.isOperatorActor
-                      ? 'bg-blue-600 text-white border border-blue-700'
-                      : 'bg-emerald-50 text-[#146C53] border border-emerald-200'} text-[9.5px] font-extrabold shrink-0">${escapeHtml(item.actor)}</span>
+                    <span class="px-2 py-0.5 rounded-full ${actorBadgeClass} text-[9.5px] font-extrabold shrink-0">${escapeHtml(item.actor)}</span>
                     <span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(rawTitle)}</span>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
@@ -4473,9 +4486,10 @@
         normalizeOrderNumbers();
         refreshAllVisibleViewsFromCloud();
         if (enteredShiftKg > 0 && targetCfg && op) {
-          recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG`, order, enteredShiftKg, op);
+          recordAuditLog('SHIFT_END', 'İş emri bitişi & KG girişi', `${op}: +${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`, order, enteredShiftKg, op);
+        } else {
+          recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op || 'OPERATÖR'} · Bitiş saati: ${nowClock}`, order, 0, op || '');
         }
-        recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op || 'OPERATÖR'} · Bitiş saati: ${nowClock}`, order, 0, op || '');
         saveStateToStorage();
         showToast(t('shift_ended_toast', op || 'OPERATÖR', nowClock));
       } finally {
@@ -4639,7 +4653,7 @@
 
       const startTime = order.orderStartTime || (order.shiftSession && order.shiftSession.startedAt) || (wStatus === 'RUNNING' ? formatClockTime() : '');
       const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
-      const timeLabel = isFinished ? endTime : startTime;
+      const timeLabel = (isFinished || isShiftEnded) ? (endTime || startTime) : startTime;
       const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
       const opBarTone = isEmirlerPage
         ? (isShiftEnded
@@ -5039,7 +5053,7 @@
       if (targetOrder && getWorkStatus(targetOrder) === 'RUNNING') {
         targetOrder.orderNo = 0;
         refreshActiveMenus();
-        showToast('Çalışan iş emri sırası #0 kalır');
+        showToast('Çalışan iş emri sırası #0 sabit kalır');
         return;
       }
       const num = parseInt(newVal, 10);
