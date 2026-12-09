@@ -1728,6 +1728,7 @@
     let offlineToleranceTimer = null;
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
+    let cloudReconnectTimer = null;
 
     function isPreviewEnvironment() {
       try {
@@ -1755,9 +1756,9 @@
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (isVerifiedOfflineLocked) return false;
       if (!cloudSyncDb || !cloudSyncUser) return false;
-      if (liveSyncStateCode === 'OFFLINE' || liveSyncStateCode === 'CONNECTING') return false;
+      if (liveSyncStateCode === 'OFFLINE') return false;
       if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
-      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING';
+      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING' || liveSyncStateCode === 'CONNECTING';
     }
 
     function clearOfflineToleranceTimer() {
@@ -1911,11 +1912,45 @@
       const key = String(orderId ?? '').trim();
       if (!key || !recentlyDeletedOrderIds.has(key)) return false;
       const deletedAt = Number(recentlyDeletedOrderIds.get(key)) || 0;
-      if ((Date.now() - deletedAt) > 15000) {
+      if ((Date.now() - deletedAt) > 120000) {
         recentlyDeletedOrderIds.delete(key);
         return false;
       }
       return true;
+    }
+
+    function scheduleRealtimeReconnect(delayMs = 2500) {
+      if (cloudReconnectTimer) {
+        clearTimeout(cloudReconnectTimer);
+        cloudReconnectTimer = null;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      cloudReconnectTimer = setTimeout(() => {
+        cloudReconnectTimer = null;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        initRealtimeCloudSync();
+      }, Math.max(500, Number(delayMs) || 2500));
+    }
+
+    function flushPendingCloudSyncImmediately() {
+      try {
+        if (cloudPushDebounceTimer) {
+          clearTimeout(cloudPushDebounceTimer);
+          cloudPushDebounceTimer = null;
+        }
+        const nowTs = Date.now();
+        lastLocalMutationAt = Math.max(nowTs, lastLocalMutationAt || 0);
+        const payload = buildSyncSnapshotPayload();
+        payload.updatedAt = lastLocalMutationAt;
+        safeWriteLocalCache(payload);
+        try {
+          if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
+        } catch (e) {}
+        if (cloudSyncDb && cloudSyncUser) {
+          return pushAllStateToCloud();
+        }
+      } catch (e) {}
+      return Promise.resolve();
     }
 
     const t = (key, ...args) => {
@@ -2180,6 +2215,7 @@
         auditLogs.unshift(logEntry);
         pruneExpiredAuditLogs(nowMs);
         if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
+        saveStateToStorage({ skipBackgroundRender: true });
         updateAuditTrashBadges();
         if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
           renderAuditAndTrashView();
@@ -6661,10 +6697,12 @@
             lastAppliedCloudServerMs = remoteServerMs;
           }
           applyCloudMetadataPayload(snapData);
-        }, () => {});
+        }, () => {
+          scheduleRealtimeReconnect(2500);
+        });
 
         onSnapshot(ordersColRef, (querySnap) => {
-          if (!querySnap || querySnap.empty || hasPendingLocalCloudSync()) return;
+          if (!querySnap || hasPendingLocalCloudSync()) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -6715,7 +6753,9 @@
           } finally {
             isApplyingRemoteCloudSnapshot = false;
           }
-        }, () => {});
+        }, () => {
+          scheduleRealtimeReconnect(2500);
+        });
 
         onSnapshot(notesColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
@@ -6739,7 +6779,9 @@
           } finally {
             isApplyingRemoteCloudSnapshot = false;
           }
-        }, () => {});
+        }, () => {
+          scheduleRealtimeReconnect(2500);
+        });
 
         onSnapshot(auditColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
@@ -6767,7 +6809,9 @@
           } finally {
             isApplyingRemoteCloudSnapshot = false;
           }
-        }, () => {});
+        }, () => {
+          scheduleRealtimeReconnect(2500);
+        });
 
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
@@ -6781,6 +6825,7 @@
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
           updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+          scheduleRealtimeReconnect(3000);
         }
       }
     }
@@ -6804,7 +6849,7 @@
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveStateToStorage();
+          flushPendingCloudSyncImmediately();
         } else if (document.visibilityState === 'visible') {
           runPeriodicAuditExpirationCheck();
           if (cloudSyncDb && cloudSyncUser && hasPendingLocalCloudSync()) {
@@ -6813,7 +6858,9 @@
         }
       });
 
-      window.addEventListener('pagehide', () => saveStateToStorage());
+      window.addEventListener('pagehide', () => {
+        flushPendingCloudSyncImmediately();
+      });
       window.addEventListener('online', () => {
         handleRealtimeConnectionRestored();
       });
