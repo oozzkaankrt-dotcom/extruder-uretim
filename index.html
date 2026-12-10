@@ -1015,6 +1015,10 @@
                 <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
                 <span data-i18n="menu_edit">DÜZENLE</span>
               </button>
+              <button id="setTargetLotModalBtn" type="button" onclick="handleEditModalSelectAction('TARGET_LOT')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 ltr:text-left rtl:text-right transition">
+                <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                <span data-i18n="menu_target_lot">HEDEF LOT</span>
+              </button>
               <button id="deleteOrderModalBtn" type="button" onclick="handleEditModalSelectAction('DELETE')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
                 <span data-i18n="delete_note_btn">SİL</span>
@@ -1037,6 +1041,23 @@
             <span id="editModalArtive">BOBINE SF-PET</span>
           </p>
           <h3 id="editModalArticle" class="text-[10px] leading-tight font-medium text-slate-600 mt-0.5">ARTICLE</h3>
+          <div class="mt-1">
+            <span id="editModalTargetLotBadge" class="hidden px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[9.5px] font-extrabold tabular-nums shadow-2xs">LOT: 0</span>
+          </div>
+          <div id="targetLotEditorBar" class="hidden mt-2 p-2.5 rounded-xl bg-indigo-50/90 border border-indigo-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="targetLotKgInput" data-i18n="target_lot_prompt" class="text-[10.5px] font-extrabold text-indigo-950">Ara Hedef / Lot Miktarı (KG)</label>
+              <button type="button" onclick="closeTargetLotEditor()" class="text-[10px] font-bold text-slate-500 hover:text-slate-800">×</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="targetLotKgInput" type="number" min="0" step="any" inputmode="decimal"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();saveOrderTargetLot();}else if(event.key==='Escape'){closeTargetLotEditor();}"
+                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-indigo-300 focus:border-indigo-600 rounded-lg text-xs font-extrabold text-slate-900 tabular-nums" />
+              <button type="button" onclick="saveOrderTargetLot()" data-i18n="save_btn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold shrink-0">Kaydet</button>
+              <button type="button" onclick="clearOrderTargetLot()" title="Ara hedefi kaldır" class="px-2 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-extrabold shrink-0">×</button>
+            </div>
+            <div id="targetLotHelperText" class="text-[9.5px] font-semibold text-indigo-800/85 tabular-nums"></div>
+          </div>
         </div>
 
         <div class="grid grid-cols-3 bg-white/85 border border-slate-300/80 rounded-xl py-2 px-2 text-center shadow-2xs tabular-nums">
@@ -1293,6 +1314,8 @@
         menu_finished: 'Bitti',
         menu_reset: 'GİRİŞ',
         menu_edit: 'DÜZENLE',
+        menu_target_lot: 'HEDEF LOT',
+        target_lot_prompt: 'Ara Hedef / Lot Miktarı (KG)',
         menu_restart: 'YENİDEN BAŞLAT',
         menu_finish_action: 'BİTİR',
         complete_completely_btn: 'TAMAMEN BİTİR',
@@ -1453,6 +1476,8 @@
         menu_finished: 'منتهي',
         menu_reset: 'دخول',
         menu_edit: 'تعديل',
+        menu_target_lot: 'هدف الدفعة',
+        target_lot_prompt: 'الكمية المستهدفة للدفعة (كغ)',
         menu_restart: 'إعادة البدء',
         menu_finish_action: 'إنهاء',
         complete_completely_btn: 'إنهاء بالكامل',
@@ -1967,38 +1992,34 @@
     };
 
     const getProd = (o) => (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
-    const getRest = (o) => (Number(o.ton) || 0) - getProd(o);
+    const hasActiveTargetLot = (o) => Boolean(o && Number(o.targetLotKg) > 0 && Number(o.targetLotKg) < (Number(o.ton) || 0));
+    const getEffectiveTargetKg = (o) => (hasActiveTargetLot(o) ? Number(o.targetLotKg) : (Number(o.ton) || 0));
+    const getRest = (o) => getEffectiveTargetKg(o) - getProd(o);
+    const getLotBatchDisplayKg = (o) => {
+      if (!hasActiveTargetLot(o)) return 0;
+      const lotDelta = Number(o.targetLotDeltaKg);
+      return lotDelta > 0 ? lotDelta : Number(o.targetLotKg);
+    };
+
+    const isLowRemainingRedOrder = (o) => Boolean(o && !o.closed && !o.cancelled && getRest(o) <= 150);
 
     function escapeHtml(str) {
-      return String(str || '')
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function formatArtiveHighlight(artiveText) {
-      return escapeHtml(artiveText || '').replace(
-        /\b(\d{2,4}\s+\d{2,4})\b/g,
-        '<span class="coil-dim-highlight">$1</span>'
-      );
-    }
-
-    function extractCoilDimensionsFromOrder(order) {
-      if (!order || typeof order !== 'object') return '';
-      const artiveStr = String(order.artive || '');
-      const dimMatch = artiveStr.match(/\b(\d{2,4}\s+\d{2,4})\b/);
-      return dimMatch ? dimMatch[1].trim() : artiveStr.trim();
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function formatTodayDate() {
-      const now = new Date();
-      return `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
+      const d = new Date();
+      return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
     }
 
     function formatClockTime() {
-      const now = new Date();
-      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
     function formatDateTimeNow() {
@@ -2006,212 +2027,148 @@
     }
 
     function showToast(msg) {
-      try {
-        const toastEl = document.getElementById('toast');
-        const msgEl = document.getElementById('toast-msg');
-        if (!toastEl || !msgEl) return;
-        const isAlertWarning = String(msg || '').toUpperCase().includes('ÇALIŞAN BİR İŞ EMRİ VAR');
-        const dotEl = toastEl.querySelector('span.rounded-full');
-        toastEl.className = isAlertWarning
-          ? 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-rose-50 border-2 border-rose-600 text-rose-700 text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 transition-all tracking-wide'
-          : 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all';
-        if (dotEl) {
-          dotEl.className = isAlertWarning ? 'w-2 h-2 rounded-full bg-rose-600 animate-pulse' : 'w-2 h-2 rounded-full bg-emerald-400';
-        }
-        msgEl.textContent = msg;
-        toastEl.classList.remove('hidden');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
-      } catch (e) {}
+      const toastEl = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      if (!toastEl || !msgEl) return;
+      msgEl.textContent = String(msg || '');
+      toastEl.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2800);
     }
 
     function closeModal(modalId) {
-      if (!modalId) return;
-      closeOperatorBreakdownPopover();
-      document.getElementById(modalId)?.classList.add('hidden');
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
       if (modalId === 'editModal') {
-        closeEditModalSelectMenu();
-        hideLowRemainingFinishChoice();
-        isEditingMetricsMode = false;
         editingOrderId = null;
-        pendingModalShift = null;
+        isEditingMetricsMode = false;
+        closeEditModalSelectMenu();
+        closeTargetLotEditor();
+        closeOperatorBreakdownPopover();
       }
+    }
+
+    function formatArtiveHighlight(artiveStr) {
+      return escapeHtml(String(artiveStr || '').trim());
+    }
+
+    function extractCoilDimensionsFromOrder(order) {
+      const raw = String((order && order.artive) || '').trim();
+      const match = raw.match(/\b(\d{2,4}\s+\d{2,4})\b/);
+      return match ? match[1] : raw;
     }
 
     function hideLowRemainingFinishChoice() {
-      pendingFinishDecisionOrderId = null;
       document.getElementById('lowRemainingFinishChoiceBox')?.classList.add('hidden');
     }
 
-    function parseAuditLogTimestampMs(item) {
-      if (!item || typeof item !== 'object') return NaN;
-      const rawCreatedAtMs = Number(item.createdAtMs);
-      if (Number.isFinite(rawCreatedAtMs) && rawCreatedAtMs > 0) return rawCreatedAtMs;
-      const rawTime = String(item.time || '').trim();
-      const match = rawTime.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-      if (!match) return NaN;
-      const dt = new Date(
-        parseInt(match[3], 10),
-        parseInt(match[2], 10) - 1,
-        parseInt(match[1], 10),
-        match[4] !== undefined ? parseInt(match[4], 10) : 0,
-        match[5] !== undefined ? parseInt(match[5], 10) : 0,
-        0, 0
-      );
-      return Number.isFinite(dt.getTime()) ? dt.getTime() : NaN;
+    function toggleOrderMetricsEditor() {
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+      isEditingMetricsMode = !isEditingMetricsMode;
+      const tonInput = document.getElementById('manualTonInput');
+      const prodInput = document.getElementById('manualProdInput');
+      const calcTon = document.getElementById('editCalcTon');
+      const calcProd = document.getElementById('editCalcProd');
+      if (isEditingMetricsMode) {
+        if (tonInput) { tonInput.value = Number(order.ton) || 0; tonInput.classList.remove('hidden'); }
+        if (prodInput) { prodInput.value = getProd(order); prodInput.classList.remove('hidden'); }
+        calcTon?.classList.add('hidden');
+        calcProd?.classList.add('hidden');
+      } else {
+        tonInput?.classList.add('hidden');
+        prodInput?.classList.add('hidden');
+        calcTon?.classList.remove('hidden');
+        calcProd?.classList.remove('hidden');
+      }
+      updateModalCalculatedTotals();
+    }
+
+    function enableInlineMetricEdit(metricType) {
+      if (!canEditOrDeleteOrderByGmail()) return;
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+      isEditingMetricsMode = true;
+      const isTon = metricType === 'TON';
+      const inputEl = document.getElementById(isTon ? 'manualTonInput' : 'manualProdInput');
+      const textEl = document.getElementById(isTon ? 'editCalcTon' : 'editCalcProd');
+      if (inputEl && textEl) {
+        inputEl.value = isTon ? (Number(order.ton) || 0) : getProd(order);
+        textEl.classList.add('hidden');
+        inputEl.classList.remove('hidden');
+        inputEl.focus();
+        inputEl.select();
+      }
+    }
+
+    function applyInlineMetricAutoSave(metricType) {
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+      markOrderDirtyForCloud(order.id);
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      saveStateToStorage();
+    }
+
+    function isAdminAuditActor(item) {
+      const actor = String((item && item.actor) || '').trim().toUpperCase();
+      return actor === 'YÖNETİM' || actor === 'YONETIM' || actor === 'ADMIN';
     }
 
     function pruneExpiredAuditLogs(nowMs = Date.now()) {
-      if (!Array.isArray(auditLogs)) {
-        auditLogs = [];
-        return false;
-      }
-      const prevLen = auditLogs.length;
-      auditLogs = auditLogs
-        .map(item => {
-          if (!item || typeof item !== 'object') return null;
-          const ts = parseAuditLogTimestampMs(item);
-          return Number.isFinite(ts) && ts > 0 ? { ...item, createdAtMs: ts } : item;
-        })
-        .filter(item => {
-          if (!item) return false;
-          const ts = parseAuditLogTimestampMs(item);
-          return !(Number.isFinite(ts) && ts > 0) || (nowMs - ts) < FORTY_EIGHT_HOURS_MS;
-        });
-
-      if (longPressDeleteLogId && !auditLogs.some(entry => String(entry && entry.id) === String(longPressDeleteLogId))) {
-        longPressDeleteLogId = null;
-      }
-      return auditLogs.length !== prevLen;
-    }
-
-    function runPeriodicAuditExpirationCheck() {
-      const removedAny = pruneExpiredAuditLogs(Date.now());
-      const movedExpiredRedOrders = autoCompleteExpiredLowRemainingOrders(Date.now());
-      updateAuditTrashBadges();
-      if (movedExpiredRedOrders) {
-        normalizeOrderNumbers();
-        refreshAllVisibleViewsFromCloud();
-      }
-      if (removedAny) {
-        if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
-          renderAuditAndTrashView();
-        }
-      }
-      if (removedAny || movedExpiredRedOrders) {
-        saveStateToStorage({ skipBackgroundRender: true });
-      }
-    }
-
-    function isLowRemainingRedOrder(order) {
-      if (!order || order.closed || order.cancelled) return false;
-      return getRest(order) <= 150;
-    }
-
-    function parseOrderLastActionMs(order) {
-      if (!order || typeof order !== 'object') return NaN;
-      const explicitMs = Number(order.lastActionAtMs);
-      if (Number.isFinite(explicitMs) && explicitMs > 0) return explicitMs;
-      const raw = String(order.lastActionDateTime || '').trim();
-      const m = raw.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-      if (!m) return NaN;
-      const dt = new Date(
-        parseInt(m[3], 10),
-        parseInt(m[2], 10) - 1,
-        parseInt(m[1], 10),
-        m[4] !== undefined ? parseInt(m[4], 10) : 0,
-        m[5] !== undefined ? parseInt(m[5], 10) : 0,
-        0, 0
-      );
-      return Number.isFinite(dt.getTime()) ? dt.getTime() : NaN;
-    }
-
-    function autoCompleteExpiredLowRemainingOrders(nowMs = Date.now()) {
-      if (!Array.isArray(orders) || !orders.length) return false;
-      let movedAny = false;
-      const todayStr = formatTodayDate();
-      const nowClock = formatClockTime();
-
-      orders.forEach(o => {
-        if (!o || o.closed || o.cancelled) return;
-        if (getWorkStatus(o) === 'RUNNING') return;
-        if (!isLowRemainingRedOrder(o)) return;
-
-        const lastTs = parseOrderLastActionMs(o);
-        if (!Number.isFinite(lastTs) || lastTs <= 0) {
-          o.lastActionAtMs = nowMs;
-          return;
-        }
-
-        if ((nowMs - lastTs) >= TWELVE_HOURS_MS) {
-          o.closed = true;
-          o.completedDate = todayStr;
-          o.restartedFromCompleted = false;
-          o.workStatus = 'FINISHED';
-          o.shiftActive = false;
-          o.activeOperator = null;
-          o.orderEndTime = nowClock;
-          o.lastActionDateTime = `${todayStr} ${nowClock}`;
-          o.lastActionAtMs = nowMs;
-          markOrderDirtyForCloud(o.id);
-          recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `12 saat işlem yapılmadı · Bitiş saati: ${nowClock}`, o);
-          movedAny = true;
-        }
+      const cutoff = nowMs - FORTY_EIGHT_HOURS_MS;
+      auditLogs = (Array.isArray(auditLogs) ? auditLogs : []).filter(entry => {
+        if (!entry) return false;
+        const ts = Number(entry.createdAtMs);
+        return !Number.isFinite(ts) || ts <= 0 || ts >= cutoff;
       });
-
-      return movedAny;
-    }
-
-    function startPeriodicAuditExpirationCheck() {
-      runPeriodicAuditExpirationCheck();
-      if (expiredAuditCleanupTimer) {
-        clearInterval(expiredAuditCleanupTimer);
-      }
-      expiredAuditCleanupTimer = setInterval(() => {
-        runPeriodicAuditExpirationCheck();
-      }, 60 * 1000);
-    }
-
-    function isAdminAuditActor(entry) {
-      return false;
     }
 
     function getVisibleAuditLogs() {
       pruneExpiredAuditLogs(Date.now());
-      return Array.isArray(auditLogs) ? auditLogs : [];
+      return (Array.isArray(auditLogs) ? auditLogs : []).filter(item => item && !isAdminAuditActor(item));
     }
 
-    function recordAuditLog(actionType, title, detail = '', orderRef = null, shiftKg = 0, operatorName = '') {
-      try {
-        const normalizedCurrentEmail = String(currentAccountEmail || '').trim().toLowerCase();
-        const prof = getActiveRoleProfile();
-        const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
-        const actorEmail = normalizedCurrentEmail;
-        const fullBobineText = orderRef
-          ? String(orderRef.artive || orderRef.article || '').trim()
-          : '';
-        const orderLabel = orderRef && fullBobineText
-          ? `#${orderRef.orderNo || orderRef.id} · ${fullBobineText}`
-          : '';
-        const mergedDetail = String(detail || '').trim();
+    function runPeriodicAuditExpirationCheck() {
+      const prevLen = auditLogs.length;
+      pruneExpiredAuditLogs(Date.now());
+      if (auditLogs.length !== prevLen) {
+        updateAuditTrashBadges();
+        if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+          renderAuditAndTrashView();
+        }
+      }
+    }
 
-        const nowStamp = formatDateTimeNow();
+    function startPeriodicAuditExpirationCheck() {
+      if (expiredAuditCleanupTimer) clearInterval(expiredAuditCleanupTimer);
+      expiredAuditCleanupTimer = setInterval(runPeriodicAuditExpirationCheck, 60000);
+    }
+
+    function recordAuditLog(actionType, title, detail = '', order = null, kgAmount = 0, explicitActor = '') {
+      try {
         const nowMs = Date.now();
-        const isOperatorActor = OPERATORS.includes(actor);
+        const prof = getActiveRoleProfile();
+        const actorName = String(explicitActor || prof.label || 'YÖNETİM').trim().toLocaleUpperCase('tr-TR');
+        const isOp = OPERATORS.includes(actorName);
+        const orderLabel = order
+          ? `#${order.orderNo || order.id} · ${String(order.artive || order.article || '').trim()}`
+          : '';
         const logEntry = {
-          id: `${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
-          actionType,
-          actor,
-          actorEmail,
-          isOperatorActor,
-          title,
+          id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+          actionType: String(actionType || ''),
+          title: String(title || ''),
           titleAr: translateAuditTextToArabic(title, actionType),
+          detail: String(detail || ''),
+          actor: actorName,
+          isOperatorActor: isOp,
           orderLabel,
-          detail: mergedDetail,
-          time: nowStamp,
+          kgAmount: Number(kgAmount) || 0,
+          time: formatClockTime(),
           createdAtMs: nowMs
         };
-
         auditLogs.unshift(logEntry);
         pruneExpiredAuditLogs(nowMs);
         if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
@@ -3535,119 +3492,108 @@
         return;
       }
       if (actionType === 'EDIT') toggleOrderMetricsEditor();
+      else if (actionType === 'TARGET_LOT') openTargetLotEditor();
       else if (actionType === 'DELETE') deleteEditingOrder();
     }
 
-    function toggleOrderMetricsEditor() {
+    function openTargetLotEditor() {
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
-      isEditingMetricsMode = !isEditingMetricsMode;
-      const manualTonEl = document.getElementById('manualTonInput');
-      const calcTonEl = document.getElementById('editCalcTon');
-      const manualProdEl = document.getElementById('manualProdInput');
-      const calcProdEl = document.getElementById('editCalcProd');
+      const bar = document.getElementById('targetLotEditorBar');
+      const inputEl = document.getElementById('targetLotKgInput');
+      const helperEl = document.getElementById('targetLotHelperText');
+      if (!bar || !inputEl) return;
 
-      if (manualTonEl) {
-        manualTonEl.value = Number(order.ton) || 0;
-        manualTonEl.classList.toggle('hidden', !isEditingMetricsMode);
-        if (calcTonEl) calcTonEl.classList.toggle('hidden', isEditingMetricsMode);
+      const currentProd = getProd(order);
+      const maxRemaining = Math.max(0, (Number(order.ton) || 0) - currentProd);
+      const existingDelta = hasActiveTargetLot(order)
+        ? Math.max(0, (Number(order.targetLotKg) || 0) - currentProd)
+        : 0;
+      inputEl.value = existingDelta > 0 ? String(existingDelta) : '2000';
+      if (helperEl) {
+        helperEl.textContent = currentLang === 'ar'
+          ? `الكمية الإضافية لهذه الدفعة · المتبقي الأقصى: ${fmt(maxRemaining)} كغ`
+          : `Bu parti üretilecek miktar · Maks. kalan: ${fmt(maxRemaining)} KG`;
       }
-      if (manualProdEl) {
-        manualProdEl.value = getProd(order);
-        manualProdEl.classList.toggle('hidden', !isEditingMetricsMode);
-        if (calcProdEl) calcProdEl.classList.toggle('hidden', isEditingMetricsMode);
-      }
-      if (isEditingMetricsMode && manualTonEl) {
-        requestAnimationFrame(() => {
-          try {
-            manualTonEl.focus({ preventScroll: true });
-            if (typeof manualTonEl.select === 'function') manualTonEl.select();
-          } catch (e) {}
-        });
-      }
-      updateModalCalculatedTotals();
+      bar.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        try {
+          inputEl.focus({ preventScroll: true });
+          inputEl.select();
+        } catch (e) {}
+      });
     }
 
-    function enableInlineMetricEdit(metricType) {
-      if (!isEditingMetricsMode) return;
+    function closeTargetLotEditor() {
+      document.getElementById('targetLotEditorBar')?.classList.add('hidden');
+    }
+
+    function saveOrderTargetLot() {
       if (!canEditOrDeleteOrderByGmail()) {
-        showToast('SİPARİŞ / ÜRETİM düzenleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+        showToast('Bu işlem yalnızca Yönetim veya Teknisyen yetkili hesabına açıktır');
         return;
       }
       const order = orders.find(o => o.id === editingOrderId);
-      if (!order) return;
+      const inputEl = document.getElementById('targetLotKgInput');
+      if (!order || !inputEl) return;
 
-      const isTon = metricType === 'TON';
-      const displayEl = document.getElementById(isTon ? 'editCalcTon' : 'editCalcProd');
-      const inputEl = document.getElementById(isTon ? 'manualTonInput' : 'manualProdInput');
-      if (inputEl) {
-        inputEl.value = isTon ? (Number(order.ton) || 0) : getProd(order);
-        inputEl.classList.remove('hidden');
-        if (displayEl) displayEl.classList.add('hidden');
-        requestAnimationFrame(() => {
-          try {
-            inputEl.focus({ preventScroll: true });
-            if (typeof inputEl.select === 'function') inputEl.select();
-          } catch (e) {}
-        });
+      const batchLotVal = parseFloat(String(inputEl.value || '').replace(',', '.'));
+      const totalTon = Number(order.ton) || 0;
+      const currentProd = getProd(order);
+
+      if (!Number.isFinite(batchLotVal) || batchLotVal <= 0) {
+        clearOrderTargetLot();
+        return;
       }
+
+      const cleanBatchLot = Math.round(batchLotVal * 1000) / 1000;
+      const finalCumulativeTarget = Math.round((currentProd + cleanBatchLot) * 1000) / 1000;
+
+      if (finalCumulativeTarget >= totalTon) {
+        clearOrderTargetLot();
+        return;
+      }
+
+      order.targetLotDeltaKg = cleanBatchLot;
+      order.targetLotKg = finalCumulativeTarget;
+      order.lastActionDateTime = formatDateTimeNow();
+      markOrderDirtyForCloud(order.id);
+      closeTargetLotEditor();
+      syncTargetLotBadgeUI(order);
       updateModalCalculatedTotals();
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('UPDATE_ORDER_TON', 'Ara hedef (Lot) belirlendi', `Parti Hedefi: +${fmt(cleanBatchLot)} KG (Toplam: ${fmt(finalCumulativeTarget)} / ${fmt(totalTon)} KG)`, order, cleanBatchLot);
+      saveStateToStorage();
+      showToast(currentLang === 'ar'
+        ? `تم تحديد دفعة الإنتاج: +${fmt(cleanBatchLot)} كغ`
+        : `Parti lot hedefi ayarlandı: +${fmt(cleanBatchLot)} KG`);
     }
 
-    function applyInlineMetricAutoSave(metricType) {
+    function clearOrderTargetLot() {
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
+      order.targetLotKg = null;
+      order.targetLotDeltaKg = null;
+      order.lastActionDateTime = formatDateTimeNow();
+      markOrderDirtyForCloud(order.id);
+      closeTargetLotEditor();
+      syncTargetLotBadgeUI(order);
+      updateModalCalculatedTotals();
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      saveStateToStorage();
+      showToast(currentLang === 'ar' ? 'تم إلغاء هدف الدفعة' : 'Ara lot hedefi kaldırıldı');
+    }
 
-      if (metricType === 'TON') {
-        const inputEl = document.getElementById('manualTonInput');
-        if (!inputEl || inputEl.value === '') return;
-        const roundedTon = Math.round(Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0) * 1000) / 1000;
-        const prevTon = Number(order.ton) || 0;
-        if (roundedTon === prevTon) {
-          updateModalCalculatedTotals();
-          return;
-        }
-        order.ton = roundedTon;
-        order.lastActionDateTime = formatDateTimeNow();
-        markOrderDirtyForCloud(order.id);
-        updateModalCalculatedTotals();
-        normalizeOrderNumbers();
-        refreshAllVisibleViewsFromCloud();
-        recordAuditLog('UPDATE_ORDER_TON', 'Sipariş KG güncellendi', `${fmt(prevTon)} KG → ${fmt(roundedTon)} KG`, order, roundedTon);
-        saveStateToStorage();
-      } else if (metricType === 'PROD') {
-        const inputEl = document.getElementById('manualProdInput');
-        if (!inputEl || inputEl.value === '') return;
-        const roundedProd = Math.round(Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0) * 1000) / 1000;
-        if (roundedProd === getProd(order)) {
-          updateModalCalculatedTotals();
-          return;
-        }
-        const activeOpName = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-          ? pendingModalShift.operator
-          : (getActiveOperatorName(order) || 'İSA');
-        const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOpName) || OPERATOR_INPUT_CONFIG[0];
-        const otherOpsTotal = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => (cfg.field === targetCfg.field ? sum : sum + (Number(order[cfg.field]) || 0)), 0);
-        const adjustedOpKg = Math.max(0, Math.round((roundedProd - otherOpsTotal) * 1000) / 1000);
-
-        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
-        order[targetCfg.field] = adjustedOpKg;
-        order.operatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
-        draftOperatorKgValues[targetCfg.field] = adjustedOpKg;
-        draftOperatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
-        order.lastActionDateTime = formatDateTimeNow();
-        markOrderDirtyForCloud(order.id, {
-          operatorField: targetCfg.field,
-          operatorValue: adjustedOpKg,
-          operatorExpr: adjustedOpKg > 0 ? String(adjustedOpKg) : ''
-        });
-
-        syncModalOperatorRowsUI();
-        updateModalCalculatedTotals();
-        normalizeOrderNumbers();
-        refreshAllVisibleViewsFromCloud();
-        recordAuditLog('KG_ENTRY', 'Üretim KG güncellendi', `${targetCfg.name}: ${fmt(roundedProd)} KG`, order, roundedProd, targetCfg.name);
-        saveStateToStorage();
+    function syncTargetLotBadgeUI(order) {
+      const badgeEl = document.getElementById('editModalTargetLotBadge');
+      if (!badgeEl) return;
+      if (hasActiveTargetLot(order)) {
+        badgeEl.textContent = `LOT: +${fmt(getLotBatchDisplayKg(order))}`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
       }
     }
 
@@ -3944,7 +3890,7 @@
         selectMenuBtn.classList.toggle('cursor-not-allowed', !canOpenSelectMenu);
       }
 
-      ['editOrderMetricsBtn', 'deleteOrderModalBtn', 'finishOrderMenuBtn'].forEach(btnId => {
+      ['editOrderMetricsBtn', 'setTargetLotModalBtn', 'deleteOrderModalBtn', 'finishOrderMenuBtn'].forEach(btnId => {
         const btn = document.getElementById(btnId);
         if (btn) {
           btn.disabled = !canEditOrDeleteByGmail;
@@ -4005,6 +3951,8 @@
       if (artiveEl) artiveEl.innerHTML = formatArtiveHighlight(order.artive || order.article || '');
       const articleEl = document.getElementById('editModalArticle');
       if (articleEl) articleEl.textContent = order.article || '';
+      closeTargetLotEditor();
+      syncTargetLotBadgeUI(order);
 
       const manualTonEl = document.getElementById('manualTonInput');
       const manualProdEl = document.getElementById('manualProdInput');
@@ -4279,17 +4227,18 @@
       const baseTon = (isTonEditing && manualTonEl && manualTonEl.value !== '')
         ? Math.max(0, parseFloat(String(manualTonEl.value).replace(',', '.')) || 0)
         : (Number(order.ton) || 0);
+      const effectiveTarget = (!isTonEditing && hasActiveTargetLot(order)) ? Number(order.targetLotKg) : baseTon;
       const totalProd = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => sum + (Number(draftOperatorKgValues[cfg.field]) || 0), 0);
       const finalProd = (isProdEditing && manualProdEl && manualProdEl.value !== '')
         ? Math.max(0, parseFloat(String(manualProdEl.value).replace(',', '.')) || 0)
         : totalProd;
-      const finalRest = baseTon - finalProd;
+      const finalRest = effectiveTarget - finalProd;
 
       if (calcTonEl) calcTonEl.textContent = fmt(baseTon);
       if (calcProdEl) calcProdEl.textContent = fmt(finalProd);
       if (calcRestEl) {
         calcRestEl.textContent = fmt(finalRest);
-        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${finalRest < 0 ? 'text-rose-600' : 'text-rose-700'}`;
+        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${finalRest <= 150 ? 'text-rose-600' : 'text-rose-700'}`;
       }
     }
 
@@ -5181,6 +5130,7 @@
         const orderCellText = (Number(o.ton) || 0) === 0 ? '-' : fmt(o.ton);
         const prodCellText = prod === 0 ? '-' : fmt(prod);
         const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 ? '-' : fmt(rest);
+        const hasLotTarget = hasActiveTargetLot(o);
         const isRunning = getWorkStatus(o) === 'RUNNING';
         const activeOpName = getActiveOperatorName(o);
         const isRunningShiftEnded = isRunning && (!activeOpName || (o.shiftSession && o.shiftSession.status === 'ENDED'));
@@ -5239,25 +5189,26 @@
             onclick="toggleIdleOrderDetailView(event, ${o.id})"
             class="rounded-2xl p-3 ${cardHighlight} cursor-pointer transition space-y-2">
             <div class="space-y-2">
-              <div>
-                <p class="text-xs font-extrabold running-3d-text text-slate-950 flex flex-wrap items-center gap-1.5 min-w-0 emirler-card-text-clip">
+              <div class="min-w-0">
+                <p class="text-[12px] sm:text-[13.5px] leading-[1.25] font-extrabold tracking-[0.025em] running-3d-text text-slate-950 flex items-center gap-1.5 min-w-0">
                   <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
-                  <span class="min-w-0 emirler-card-text-clip">${formatArtiveHighlight(o.artive)}</span>
+                  <span class="min-w-0 flex-1 truncate inline-block origin-left scale-x-[1.03]" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
                 </p>
-                <h3 class="text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 emirler-card-text-clip">${escapeHtml(o.article)}</h3>
+                <h3 class="text-[9px] sm:text-[10px] leading-tight font-semibold running-3d-text text-slate-800 mt-0.5 truncate" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article)}</h3>
               </div>
-              <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-2 text-center tabular-nums">
+
+              <div class="grid grid-cols-3 ${metricBoxClass} rounded-xl py-2 px-2 text-center shadow-2xs tabular-nums">
                 <div>
-                  <div class="text-[9.5px] pending-label-3d leading-none tracking-wide">${t('metric_order')}</div>
-                  <div class="text-xs sm:text-sm pending-num-order-3d running-3d-text leading-tight mt-0.5">${fmt(o.ton)}</div>
+                  <div class="text-[9.5px] font-bold text-slate-500 leading-none tracking-wide">${escapeHtml(t('metric_order'))}</div>
+                  <div class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1">${orderCellText}</div>
                 </div>
-                <div class="border-x border-slate-300/90">
-                  <div class="text-[9.5px] pending-label-3d leading-none tracking-wide">${t('metric_prod')}</div>
-                  <div class="text-xs sm:text-sm ${isRunningLowOrNeg ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d'} running-3d-text leading-tight mt-0.5">${fmt(prod)}</div>
+                <div class="border-x border-slate-300/70">
+                  <div class="text-[9.5px] font-bold text-slate-500 leading-none tracking-wide">${escapeHtml(t('metric_prod'))}</div>
+                  <div class="text-xs sm:text-sm font-black ${isRunningLowOrNeg ? 'text-rose-600' : 'text-slate-950'} leading-tight mt-1">${prodCellText}</div>
                 </div>
                 <div>
-                  <div class="text-[9.5px] pending-label-3d leading-none tracking-wide">${t('metric_rem')}</div>
-                  <div class="text-xs sm:text-sm ${isRunningLowOrNeg ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d'} running-3d-text leading-tight mt-0.5">${fmt(rest)}</div>
+                  <div class="text-[9.5px] font-bold ${hasLotTarget ? 'text-indigo-700' : 'text-slate-500'} leading-none tracking-wide">${hasLotTarget ? 'LOT KALAN' : escapeHtml(t('metric_rem'))}</div>
+                  <div class="text-xs sm:text-sm font-black ${isRunningLowOrNeg ? 'text-rose-600' : 'text-blue-700'} leading-tight mt-1">${remCellText}</div>
                 </div>
               </div>
             </div>
