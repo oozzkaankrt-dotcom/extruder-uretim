@@ -1833,37 +1833,45 @@
       applyLiveLockStateToUI();
     }
 
+    function applyLiveLockStateToUI() {
+      try {
+        const liveReady = isLiveSyncReady();
+        const lockInputs = Boolean(isVerifiedOfflineLocked || !liveReady);
+        const singleKgInput = document.getElementById('activeOperatorKgInput');
+        if (singleKgInput && isVerifiedOfflineLocked) {
+          singleKgInput.disabled = true;
+          singleKgInput.readOnly = true;
+        }
+        const editModalEl = document.getElementById('editModal');
+        if (editModalEl && !editModalEl.classList.contains('hidden') && editingOrderId !== null) {
+          syncModalOperatorRowsUI();
+          updateModalShiftBanner();
+        }
+        const newOrderBtn = document.getElementById('newOrderMainBtn');
+        if (newOrderBtn) {
+          newOrderBtn.setAttribute('aria-busy', String(lockInputs));
+        }
+      } catch (e) {}
+    }
+
     function scheduleVerifiedOfflineLock(reasonLabel = 'Çevrimdışı') {
       if (isPreviewEnvironment() && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
         updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         return;
       }
-      updateLiveSyncStatusUI('OFFLINE', reasonLabel);
-      if (isVerifiedOfflineLocked || offlineToleranceTimer) return;
-      offlineToleranceTimer = setTimeout(() => {
-        offlineToleranceTimer = null;
-        const stillDisconnected = (typeof navigator !== 'undefined' && navigator.onLine === false);
-        if (stillDisconnected) {
-          setOfflineBlockerVisible(true);
-        }
-      }, 2500);
-    }
-
-    function applyLiveLockStateToUI() {
-      const liveReady = isLiveSyncReady();
-      const blockerOverlay = document.getElementById('offlineBlockerOverlay');
-      if (blockerOverlay) {
-        blockerOverlay.classList.toggle('hidden', !isVerifiedOfflineLocked);
-      }
-      const newOrderBtn = document.getElementById('newOrderMainBtn');
-      if (newOrderBtn) {
-        newOrderBtn.classList.toggle('opacity-50', !liveReady || isCurrentUserAwaitingGmailAssignment() || getUserPermissions().kind !== 'MANAGEMENT');
-      }
-      const editModalEl = document.getElementById('editModal');
-      if (editModalEl && !editModalEl.classList.contains('hidden')) {
-        syncModalOperatorRowsUI();
-        updateModalCalculatedTotals();
-        updateModalShiftBanner();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        updateLiveSyncStatusUI('OFFLINE', reasonLabel);
+        if (isVerifiedOfflineLocked || offlineToleranceTimer) return;
+        offlineToleranceTimer = setTimeout(() => {
+          offlineToleranceTimer = null;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setOfflineBlockerVisible(true);
+          }
+        }, 2500);
+      } else {
+        clearOfflineToleranceTimer();
+        if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
+        updateLiveSyncStatusUI('LIVE');
       }
     }
 
@@ -6432,13 +6440,10 @@
         };
 
         updateLiveSyncStatusUI('SYNCING');
-        if (cloudWriteTimeoutTimer) clearTimeout(cloudWriteTimeoutTimer);
-        cloudWriteTimeoutTimer = setTimeout(() => {
+        if (cloudWriteTimeoutTimer) {
+          clearTimeout(cloudWriteTimeoutTimer);
           cloudWriteTimeoutTimer = null;
-          if (isCloudPushInFlight) {
-            scheduleVerifiedOfflineLock('Zaman Aşımı');
-          }
-        }, 4000);
+        }
         try {
           const { doc, setDoc, deleteDoc, runTransaction, serverTimestamp } = fsMod;
           const serverTsToken = typeof serverTimestamp === 'function' ? serverTimestamp() : pushTimestamp;
@@ -6618,7 +6623,7 @@
             updateLiveSyncStatusUI('LIVE', t('sync_live'));
             return;
           }
-          scheduleVerifiedOfflineLock('Yazma Hatası');
+          updateLiveSyncStatusUI('LIVE');
         } finally {
           isCloudPushInFlight = false;
           if (hasQueuedCloudPush) {
@@ -6872,7 +6877,6 @@
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
           updateLiveSyncStatusUI('LIVE', t('sync_live'));
-          scheduleRealtimeReconnect(5000);
         }
       }
     }
