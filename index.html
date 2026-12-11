@@ -2347,6 +2347,10 @@
                 rawDetail = singleOpMatch[1];
               }
             }
+            // Üstte renkli operatör rozeti zaten yer aldığı için alt detay satırındaki tekrar eden operatör adını temizle
+            rawDetail = rawDetail
+              .replace(/^(?:İSA|MUHİDDİN|KADDUR|MUHAMMED|OPERATÖR|YÖNETİM|TEKNİSYEN)\s*(?:·|:|-)\s*/i, '')
+              .trim();
             const cleanDetail = currentLang === 'ar'
               ? (item.detailAr || translateAuditTextToArabic(rawDetail, item.actionType))
               : rawDetail;
@@ -3357,7 +3361,7 @@
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${cfg.name}: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, cfg.name);
+      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, cfg.name);
       saveStateToStorage();
       showToast(`${cfg.name} kilosu güncellendi`);
     }
@@ -4428,7 +4432,7 @@
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
+      recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       showToast(t('shift_started_toast', op, nowClock));
     }
@@ -4513,9 +4517,9 @@
         normalizeOrderNumbers();
         refreshAllVisibleViewsFromCloud();
         if (enteredShiftKg > 0 && targetCfg && op) {
-          recordAuditLog('SHIFT_END', 'İş emri bitişi & KG girişi', `${op}: +${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`, order, enteredShiftKg, op);
+          recordAuditLog('SHIFT_END', 'İş emri bitişi & KG girişi', `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`, order, enteredShiftKg, op);
         } else {
-          recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op || 'OPERATÖR'} · Bitiş saati: ${nowClock}`, order, 0, op || '');
+          recordAuditLog('SHIFT_END', 'İş emri bitişi', `Bitiş saati: ${nowClock}`, order, 0, op || '');
         }
         saveStateToStorage();
         showToast(t('shift_ended_toast', op || 'OPERATÖR', nowClock));
