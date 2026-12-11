@@ -2157,20 +2157,77 @@
         const prof = getActiveRoleProfile();
         const actorName = String(explicitActor || prof.label || 'YÖNETİM').trim().toLocaleUpperCase('tr-TR');
         const isOp = OPERATORS.includes(actorName);
+        const orderIdVal = order && order.id !== undefined && order.id !== null ? String(order.id) : '';
         const orderLabel = order
           ? `#${order.orderNo || order.id} · ${String(order.artive || order.article || '').trim()}`
           : '';
+        const nowClock = formatClockTime();
+
+        // BİTİŞ yapıldığında aynı iş emrine ait açık (bitişi girilmemiş) başlangıç bildirimini tek kartta birleştir
+        if (actionType === 'SHIFT_END' && orderIdVal) {
+          const openStartIdx = auditLogs.findIndex(entry =>
+            entry &&
+            entry.actionType === 'SHIFT_START' &&
+            String(entry.orderId || '') === orderIdVal &&
+            !entry.shiftCompleted
+          );
+          if (openStartIdx !== -1) {
+            const existingStart = auditLogs[openStartIdx];
+            const startClock = existingStart.startTime || existingStart.time || '';
+            const kgPart = Number(kgAmount) > 0 ? `+${fmt(kgAmount)} KG · ` : '';
+            const timeRangeTr = startClock ? `Başlangıç: ${startClock} → Bitiş: ${nowClock}` : `Bitiş: ${nowClock}`;
+            const timeRangeAr = startClock ? `البدء: ${startClock} ← الانتهاء: ${nowClock}` : `وقت الانتهاء: ${nowClock}`;
+            const mergedTitleTr = Number(kgAmount) > 0 ? 'İş emri bitişi & KG girişi' : 'İş emri bitişi';
+            const mergedTitleAr = Number(kgAmount) > 0 ? 'إنهاء أمر الإنتاج وإدخال الكمية (كغ)' : 'إنهاء أمر الإنتاج';
+
+            const mergedEntry = {
+              ...existingStart,
+              actionType: 'SHIFT_END',
+              shiftCompleted: true,
+              title: mergedTitleTr,
+              titleAr: mergedTitleAr,
+              detail: `${kgPart}${timeRangeTr}`,
+              detailAr: `${kgPart}${timeRangeAr}`,
+              actor: actorName,
+              isOperatorActor: isOp,
+              orderId: orderIdVal,
+              orderLabel: orderLabel || existingStart.orderLabel,
+              kgAmount: Number(kgAmount) || 0,
+              startTime: startClock,
+              endTime: nowClock,
+              time: startClock ? `${startClock} → ${nowClock}` : nowClock,
+              createdAtMs: nowMs
+            };
+
+            auditLogs.splice(openStartIdx, 1);
+            auditLogs.unshift(mergedEntry);
+            pruneExpiredAuditLogs(nowMs);
+            if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
+            saveStateToStorage({ skipBackgroundRender: true });
+            updateAuditTrashBadges();
+            if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+              renderAuditAndTrashView();
+            }
+            return;
+          }
+        }
+
         const logEntry = {
           id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
           actionType: String(actionType || ''),
+          shiftCompleted: actionType === 'SHIFT_END',
           title: String(title || ''),
           titleAr: translateAuditTextToArabic(title, actionType),
           detail: String(detail || ''),
+          detailAr: translateAuditTextToArabic(detail, actionType),
           actor: actorName,
           isOperatorActor: isOp,
+          orderId: orderIdVal,
           orderLabel,
           kgAmount: Number(kgAmount) || 0,
-          time: formatClockTime(),
+          startTime: actionType === 'SHIFT_START' ? nowClock : '',
+          endTime: actionType === 'SHIFT_END' ? nowClock : '',
+          time: nowClock,
           createdAtMs: nowMs
         };
         auditLogs.unshift(logEntry);
@@ -2296,7 +2353,7 @@
               }
             }
             const cleanDetail = currentLang === 'ar'
-              ? translateAuditTextToArabic(rawDetail, item.actionType)
+              ? (item.detailAr || translateAuditTextToArabic(rawDetail, item.actionType))
               : rawDetail;
             const actorUpper = String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
             const operatorBadgeColorMap = {
