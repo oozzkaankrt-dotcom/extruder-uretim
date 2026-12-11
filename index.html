@@ -6597,7 +6597,7 @@
             cloudWriteTimeoutTimer = null;
           }
           if (isPermissionDeniedError(err)) {
-            updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+            updateLiveSyncStatusUI('LIVE', t('sync_live'));
             return;
           }
           scheduleVerifiedOfflineLock('Yazma Hatası');
@@ -6841,13 +6841,13 @@
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          updateLiveSyncStatusUI('LIVE', t('sync_live'));
           return;
         }
         if (isPreviewEnvironment()) {
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          updateLiveSyncStatusUI('LIVE', t('sync_live'));
           scheduleRealtimeReconnect(5000);
         }
       }
