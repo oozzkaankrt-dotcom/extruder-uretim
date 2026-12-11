@@ -2173,6 +2173,7 @@
 
             const mergedEntry = {
               ...existingStart,
+              id: existingStart.id,
               actionType: 'SHIFT_END',
               shiftCompleted: true,
               title: mergedTitleTr,
@@ -2190,6 +2191,9 @@
               createdAtMs: nowMs
             };
 
+            if (existingStart.id) {
+              lastSyncedAuditIds.delete(String(existingStart.id));
+            }
             auditLogs.splice(openStartIdx, 1);
             auditLogs.unshift(mergedEntry);
             pruneExpiredAuditLogs(nowMs);
