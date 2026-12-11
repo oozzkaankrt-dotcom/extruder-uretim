@@ -1750,6 +1750,7 @@
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
+    let queuedRemoteSnapshotPayload = null;
     let syncBadgeFallbackTimer = null;
     let recentlyDeletedOrderIds = new Map();
     let liveSyncStateCode = 'CONNECTING';
@@ -4551,7 +4552,8 @@
         return;
       }
       if (editingOrderId === null) return;
-      const targetOrder = orders.find(o => o.id === editingOrderId);
+      const deletedId = editingOrderId;
+      const targetOrder = orders.find(o => o.id === deletedId);
       if (targetOrder) {
         const prof = getActiveRoleProfile();
         deletedOrdersTrash.unshift({
@@ -4562,8 +4564,9 @@
         if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
         recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
       }
-      markOrderIdRecentlyDeleted(editingOrderId);
-      orders = orders.filter(o => o.id !== editingOrderId);
+      markOrderIdRecentlyDeleted(deletedId);
+      markOrderDirtyForCloud(deletedId, { deleted: true });
+      orders = orders.filter(o => o.id !== deletedId);
       closeModal('editModal');
       normalizeOrderNumbers();
       renderOrders();
@@ -4624,9 +4627,9 @@
           const palette = opColors[opName] || { bar: 'bg-[#146C53]', badge: 'text-slate-700 bg-slate-100 border-slate-200' };
           return `
             <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs font-bold">
-                <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold ${palette.badge}">${escapeHtml(opName)}</span>
-                <span class="tabular-nums text-slate-800">${fmt(kg)} KG</span>
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="px-2 py-0.5 rounded-full border font-extrabold text-[10px] ${palette.badge}">${escapeHtml(opName)}</span>
+                <span class="font-extrabold text-slate-900 tabular-nums">${fmt(kg)} KG</span>
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                 <div class="h-full ${palette.bar} rounded-full" style="width: ${widthPct}%"></div>
@@ -6287,6 +6290,7 @@
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
       if (!includeSessionIdentity && hasPendingLocalCloudSync()) {
+        queuedRemoteSnapshotPayload = data;
         return;
       }
 
@@ -6644,6 +6648,10 @@
               cloudPushDebounceTimer = null;
               pushAllStateToCloud();
             }, 80);
+          } else if (queuedRemoteSnapshotPayload) {
+            const pendingRemote = queuedRemoteSnapshotPayload;
+            queuedRemoteSnapshotPayload = null;
+            applySyncSnapshotPayload(pendingRemote, false);
           }
         }
       };
@@ -6825,6 +6833,11 @@
           const nextNotes = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
+            querySnap.docChanges().forEach((change) => {
+              if (change.type === 'removed') {
+                lastSyncedNoteIds.delete(String(change.doc.id));
+              }
+            });
             lastSyncedNoteIds.clear();
             querySnap.forEach((docSnap) => {
               const item = docSnap.data();
@@ -6834,11 +6847,9 @@
               nextNotes.push({ ...item, id: nId });
             });
             nextNotes.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-            if (nextNotes.length > 0 || notes.length > 0) {
-              notes = nextNotes.slice(0, 150);
-              safeWriteLocalCache(buildSyncSnapshotPayload());
-              if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
-            }
+            notes = nextNotes.slice(0, 150);
+            safeWriteLocalCache(buildSyncSnapshotPayload());
+            if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
           } finally {
             isApplyingRemoteCloudSnapshot = false;
           }
@@ -6851,6 +6862,11 @@
           const nextLogs = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
+            querySnap.docChanges().forEach((change) => {
+              if (change.type === 'removed') {
+                lastSyncedAuditIds.delete(String(change.doc.id));
+              }
+            });
             lastSyncedAuditIds.clear();
             querySnap.forEach((docSnap) => {
               const item = docSnap.data();
@@ -6862,13 +6878,11 @@
               }
             });
             nextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-            if (nextLogs.length > 0 || auditLogs.length > 0) {
-              auditLogs = nextLogs.slice(0, 200);
-              pruneExpiredAuditLogs(Date.now());
-              safeWriteLocalCache(buildSyncSnapshotPayload());
-              updateAuditTrashBadges();
-              if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
-            }
+            auditLogs = nextLogs.slice(0, 200);
+            pruneExpiredAuditLogs(Date.now());
+            safeWriteLocalCache(buildSyncSnapshotPayload());
+            updateAuditTrashBadges();
+            if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
           } finally {
             isApplyingRemoteCloudSnapshot = false;
           }
@@ -6898,7 +6912,6 @@
       updateLiveSyncStatusUI(isPreviewEnvironment() ? 'LIVE' : 'CONNECTING', isPreviewEnvironment() ? 'Ön İzleme' : '');
       applyTranslations();
       updateHeaderRoleUI();
-      renderOrders();
       switchTab('emirler');
       startPeriodicAuditExpirationCheck();
       initRealtimeCloudSync();
