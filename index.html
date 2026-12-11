@@ -1790,6 +1790,19 @@
       return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING' || liveSyncStateCode === 'CONNECTING';
     }
 
+    function guardLiveConnection() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        scheduleVerifiedOfflineLock('Çevrimdışı');
+        showToast(currentLang === 'ar' ? 'لا يوجد اتصال بالإنترنت' : 'İnternet bağlantısı yok');
+        return false;
+      }
+      if (isVerifiedOfflineLocked) {
+        setOfflineBlockerVisible(true);
+        return false;
+      }
+      return true;
+    }
+
     function clearOfflineToleranceTimer() {
       if (offlineToleranceTimer) {
         clearTimeout(offlineToleranceTimer);
@@ -1829,67 +1842,18 @@
       if (isVerifiedOfflineLocked || offlineToleranceTimer) return;
       offlineToleranceTimer = setTimeout(() => {
         offlineToleranceTimer = null;
-        const stillDisconnected = (typeof navigator !== 'undefined' && navigator.onLine === false)
-          || liveSyncStateCode === 'OFFLINE';
+        const stillDisconnected = (typeof navigator !== 'undefined' && navigator.onLine === false);
         if (stillDisconnected) {
           setOfflineBlockerVisible(true);
         }
       }, 2500);
     }
 
-    function handleRealtimeConnectionRestored() {
-      clearOfflineToleranceTimer();
-      if (isVerifiedOfflineLocked) {
-        setOfflineBlockerVisible(false);
-        showToast(currentLang === 'ar'
-          ? 'عاد الاتصال المباشر · تم فتح إدخال البيانات تلقائياً'
-          : 'Bağlantı geri geldi · Veri girişi otomatik açıldı');
-      }
-      if (isPreviewEnvironment() && (!cloudSyncDb || !cloudSyncUser)) {
-        updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
-        return;
-      }
-      if (cloudSyncDb && cloudSyncUser) {
-        updateLiveSyncStatusUI('LIVE');
-        if (hasPendingLocalCloudSync()) {
-          pushAllStateToCloud();
-        }
-      } else {
-        initRealtimeCloudSync();
-      }
-    }
-
-    function guardLiveConnection(customMsg = '') {
-      if (isLiveSyncReady()) return true;
-      showToast(customMsg || (currentLang === 'ar'
-        ? 'الاتصال المباشر غير نشط. إدخال البيانات متوقف حتى يتم الاتصال.'
-        : 'Canlı bağlantı aktif değil. Bağlantı kurulana kadar veri girişi kapalıdır.'));
-      return false;
-    }
-
-    function retryLiveCloudSync() {
-      if (isLiveSyncReady() && liveSyncStateCode === 'LIVE') {
-        showToast(currentLang === 'ar' ? 'الاتصال المباشر نشط بالفعل' : 'Canlı bağlantı zaten aktif');
-        return;
-      }
-      showToast(currentLang === 'ar' ? 'جارٍ إعادة الاتصال بالبث المباشر...' : 'Canlı bağlantıya yeniden bağlanılıyor...');
-      if (cloudSyncDb && cloudSyncUser) {
-        pushAllStateToCloud();
-      } else {
-        initRealtimeCloudSync();
-      }
-    }
-
     function applyLiveLockStateToUI() {
       const liveReady = isLiveSyncReady();
-      const noteInputEl = document.getElementById('noteInput');
-      if (noteInputEl) {
-        if (!liveReady) {
-          noteInputEl.disabled = true;
-          noteInputEl.placeholder = currentLang === 'ar'
-            ? 'بانتظار الاتصال المباشر...'
-            : 'Canlı bağlantı bekleniyor...';
-        }
+      const blockerOverlay = document.getElementById('offlineBlockerOverlay');
+      if (blockerOverlay) {
+        blockerOverlay.classList.toggle('hidden', !isVerifiedOfflineLocked);
       }
       const newOrderBtn = document.getElementById('newOrderMainBtn');
       if (newOrderBtn) {
@@ -6695,19 +6659,19 @@
         }
 
         const { doc, collection, onSnapshot, getDoc, getDocs } = fsMod;
+        const withTimeout = (promise, ms = 3500) => Promise.race([
+          promise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('firestore_connect_timeout')), ms))
+        ]);
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         const ordersColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
         const notesColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes');
         const auditColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs');
 
-        const [unifiedSnap, ordersSnap] = await Promise.all([
+        const [unifiedSnap, ordersSnap] = await withTimeout(Promise.all([
           getDoc(unifiedDocRef).catch(() => null),
           getDocs(ordersColRef).catch(() => null)
-        ]);
-        const remoteData = (unifiedSnap && unifiedSnap.exists()) ? unifiedSnap.data() : null;
-        const hasOrdersCollection = Boolean(ordersSnap && !ordersSnap.empty);
-        const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
-        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+        ]), 3500);
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
@@ -6883,8 +6847,8 @@
         if (isPreviewEnvironment()) {
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
-          updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
-          scheduleRealtimeReconnect(3000);
+          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          scheduleRealtimeReconnect(5000);
         }
       }
     }
