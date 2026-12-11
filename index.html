@@ -1925,6 +1925,24 @@
       }, Math.max(500, Number(delayMs) || 2500));
     }
 
+    function retryLiveCloudSync() {
+      clearOfflineToleranceTimer();
+      if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
+      updateLiveSyncStatusUI('CONNECTING');
+      scheduleRealtimeReconnect(100);
+    }
+
+    function handleRealtimeConnectionRestored() {
+      clearOfflineToleranceTimer();
+      if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
+      updateLiveSyncStatusUI('CONNECTING');
+      initRealtimeCloudSync().then(() => {
+        if (cloudSyncDb && cloudSyncUser && hasPendingLocalCloudSync()) {
+          pushAllStateToCloud();
+        }
+      }).catch(() => {});
+    }
+
     function flushPendingCloudSyncImmediately() {
       try {
         if (cloudPushDebounceTimer) {
@@ -6672,6 +6690,12 @@
           getDoc(unifiedDocRef).catch(() => null),
           getDocs(ordersColRef).catch(() => null)
         ]), 3500);
+        const remoteData = (unifiedSnap && typeof unifiedSnap.exists === 'function' && unifiedSnap.exists())
+          ? (unifiedSnap.data() || null)
+          : null;
+        const hasOrdersCollection = Boolean(ordersSnap && typeof ordersSnap.forEach === 'function' && ordersSnap.size > 0);
+        const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
+        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
