@@ -3477,12 +3477,14 @@
               : getActiveOperatorName(order);
             order.closed = true;
             order.completedDate = formatTodayDate();
+            order.completedAtMs = Date.now();
             order.restartedFromCompleted = false;
             order.workStatus = 'FINISHED';
             order.shiftActive = false;
             order.activeOperator = null;
             order.orderEndTime = nowClock;
             order.lastActionDateTime = formatDateTimeNow();
+            order.lastActionAtMs = order.completedAtMs;
             order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
             markOrderDirtyForCloud(order.id);
             closeModal('editModal');
@@ -4459,11 +4461,13 @@
       const op = getActiveOperatorName(order) || (pendingModalShift && pendingModalShift.operator) || null;
       order.closed = true;
       order.completedDate = formatTodayDate();
+      order.completedAtMs = Date.now();
       order.workStatus = 'FINISHED';
       order.shiftActive = false;
       order.activeOperator = null;
       order.orderEndTime = nowClock;
       order.lastActionDateTime = formatDateTimeNow();
+      order.lastActionAtMs = order.completedAtMs;
       markOrderDirtyForCloud(order.id);
       hideLowRemainingFinishChoice();
       closeModal('editModal');
@@ -5194,13 +5198,10 @@
             class="rounded-2xl p-3 ${cardHighlight} cursor-pointer transition space-y-2">
             <div class="space-y-2">
               <div class="min-w-0">
-                <div class="flex items-center justify-between gap-1 min-w-0">
-                  <p class="text-[12px] sm:text-[13.5px] leading-[1.25] font-extrabold tracking-[0.025em] running-3d-text text-slate-950 flex items-center gap-1.5 min-w-0 flex-1">
-                    <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
-                    <span class="min-w-0 flex-1 truncate inline-block origin-left scale-x-[1.03]" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
-                  </p>
-                  ${hasLotTarget ? `<span class="shrink-0 inline-block px-1.5 py-[1px] rounded-full bg-indigo-600 text-white text-[8px] leading-none font-extrabold tabular-nums shadow-2xs">LOT:+${fmt(getLotBatchDisplayKg(o))}</span>` : ''}
-                </div>
+                <p class="text-[12px] sm:text-[13.5px] leading-[1.25] font-extrabold tracking-[0.025em] running-3d-text text-slate-950 flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
+                  <span class="min-w-0 flex-1 truncate inline-block origin-left scale-x-[1.03]" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
+                </p>
                 <h3 class="text-[9px] sm:text-[10px] leading-tight font-semibold running-3d-text text-slate-800 mt-0.5 truncate" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article)}</h3>
               </div>
 
@@ -5349,9 +5350,29 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const all = orders.filter(o => o.closed);
+      const parseCompletedSortTs = (item) => {
+        const directMs = Number(item.completedAtMs) || Number(item.lastActionAtMs) || 0;
+        if (directMs > 0) return directMs;
+        const rawDt = String(item.lastActionDateTime || '').trim();
+        const dtMatch = rawDt.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+        if (dtMatch) {
+          return new Date(
+            parseInt(dtMatch[3], 10),
+            parseInt(dtMatch[2], 10) - 1,
+            parseInt(dtMatch[1], 10),
+            dtMatch[4] ? parseInt(dtMatch[4], 10) : 0,
+            dtMatch[5] ? parseInt(dtMatch[5], 10) : 0
+          ).getTime() || 0;
+        }
+        const dateMatch = String(item.completedDate || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (dateMatch) {
+          return new Date(parseInt(dateMatch[3], 10), parseInt(dateMatch[2], 10) - 1, parseInt(dateMatch[1], 10)).getTime() || 0;
+        }
+        return 0;
+      };
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => b.id - a.id);
+        .sort((a, b) => (parseCompletedSortTs(b) - parseCompletedSortTs(a)) || (b.id - a.id));
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
