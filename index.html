@@ -3897,13 +3897,14 @@
     }
 
     function isOrderStartedForKgInput(order) {
-      if (!isLiveSyncReady()) return false;
-      if (!order || order.closed || order.cancelled || getWorkStatus(order) !== 'RUNNING') return false;
+      if (!order || order.closed || order.cancelled) return false;
+      const status = getWorkStatus(order);
+      if (status === 'FINISHED' || status === 'CANCELLED') return false;
       if (pendingModalShift && pendingModalShift.status === 'ENDED') return false;
       const activeShiftOwner = getActiveShiftOwnerOperator(order);
-      if (!activeShiftOwner) return false;
+      if (activeShiftOwner) return true;
       if (pendingModalShift && pendingModalShift.status === 'ACTIVE') return true;
-      return Boolean(order.shiftActive) && order.shiftSession && order.shiftSession.status === 'ACTIVE';
+      return status === 'RUNNING' || Boolean(order.shiftActive);
     }
 
     function canOperatorEnterKgOnOrder(order, opName = '') {
@@ -3912,7 +3913,7 @@
       if (perms.isBlockedByAnotherActiveOperator || perms.isViewer) return false;
 
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const targetOp = String(opName || (pendingModalShift && pendingModalShift.operator) || shiftOwnerOp || '').trim();
+      const targetOp = String(opName || (pendingModalShift && pendingModalShift.operator) || shiftOwnerOp || (perms.isOperator ? perms.mappedOperator : '') || '').trim();
       if (!targetOp || !OPERATORS.includes(targetOp)) return false;
       if (shiftOwnerOp && targetOp !== shiftOwnerOp) return false;
 
@@ -3930,13 +3931,23 @@
       pendingFinishDecisionOrderId = null;
       hideLowRemainingFinishChoice();
 
-      const isOrderRunning = getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive);
-      const activeOp = isOrderRunning ? getActiveOperatorName(order) : null;
+      const hasActiveShiftSession = Boolean(order.shiftSession && order.shiftSession.status === 'ACTIVE');
+      const isOrderRunning = (getWorkStatus(order) === 'RUNNING' || Boolean(order.shiftActive) || hasActiveShiftSession) &&
+        !(order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive);
+      const activeOp = isOrderRunning
+        ? (getActiveOperatorName(order) || (order.shiftSession && OPERATORS.includes(order.shiftSession.operator) ? order.shiftSession.operator : null) || getShiftPickerOperator(order))
+        : null;
+
+      if (isOrderRunning && activeOp && !order.shiftActive) {
+        order.shiftActive = true;
+        order.activeOperator = activeOp;
+        if (!order.workStatus || order.workStatus === 'IDLE') order.workStatus = 'RUNNING';
+      }
 
       pendingModalShift = {
         operator: activeOp || null,
         status: isOrderRunning ? 'ACTIVE' : 'IDLE',
-        startedAt: isOrderRunning ? ((order.shiftSession && order.shiftSession.startedAt) || null) : null,
+        startedAt: isOrderRunning ? ((order.shiftSession && order.shiftSession.startedAt) || order.orderStartTime || formatClockTime()) : null,
         endedAt: (order.shiftSession && order.shiftSession.endedAt) || null
       };
 
@@ -4046,7 +4057,6 @@
     }
 
     function syncModalOperatorRowsUI() {
-      const liveReady = isLiveSyncReady();
       const order = orders.find(o => o.id === editingOrderId);
       const orderStarted = isOrderStartedForKgInput(order);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
@@ -4072,7 +4082,7 @@
       }
 
       if (singleKgInput) {
-        const canEditSelected = liveReady && Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name);
+        const canEditSelected = Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name);
         const isShiftEnded = Boolean(
           !orderStarted ||
           (pendingModalShift && pendingModalShift.status === 'ENDED') ||
@@ -4080,13 +4090,10 @@
         );
         singleKgInput.readOnly = !canEditSelected;
         singleKgInput.disabled = !canEditSelected;
-        singleKgInput.placeholder = !liveReady
-          ? (currentLang === 'ar' ? 'بانتظار الاتصال المباشر...' : 'Canlı bağlantı bekleniyor...')
-          : (canEditSelected
-              ? '0'
-              : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0'));
-        const hasDraftTypedValue = Boolean(String(singleKgInput.value || '').trim());
-        if (document.activeElement !== singleKgInput && !(!liveReady && hasDraftTypedValue)) {
+        singleKgInput.placeholder = canEditSelected
+          ? '0'
+          : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0');
+        if (document.activeElement !== singleKgInput) {
           if (!canEditSelected || isShiftEnded) {
             singleKgInput.value = '';
           } else {
@@ -4112,7 +4119,11 @@
         const valEl = document.getElementById(cfg.statValId);
         const isSelected = activeCfg && activeCfg.name === cfg.name;
         const isOtherOpDuringActiveShift = Boolean(orderStarted && shiftOwnerOp && cfg.name !== shiftOwnerOp);
-        if (valEl) valEl.textContent = fmt(Number(draftOperatorKgValues[cfg.field]) || 0);
+        const orderFieldVal = order ? (Number(order[cfg.field]) || 0) : 0;
+        const draftFieldVal = Number(draftOperatorKgValues[cfg.field]) || 0;
+        const displayFieldVal = Math.max(draftFieldVal, orderFieldVal);
+        draftOperatorKgValues[cfg.field] = displayFieldVal;
+        if (valEl) valEl.textContent = fmt(displayFieldVal);
         if (cardEl) {
           cardEl.className = `cursor-pointer rounded-xl border px-2 py-1.5 text-center transition ${isSelected ? cfg.cardActiveClass : cfg.cardIdleClass} ${isOtherOpDuringActiveShift ? 'opacity-55' : ''}`;
         }
