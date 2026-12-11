@@ -2309,6 +2309,15 @@
               || (item.isOperatorActor
                 ? 'bg-blue-600 text-white border border-blue-700'
                 : 'bg-emerald-50 text-[#146C53] border border-emerald-200');
+            const isStartAction = item.actionType === 'SHIFT_START' || item.actionType === 'RESTART_ORDER';
+            const isEndOrKgAction = item.actionType === 'SHIFT_END' || item.actionType === 'KG_ENTRY' || item.actionType === 'MOVED_TO_COMPLETED';
+            const auditCardToneClass = isStartAction
+              ? 'pro-card rounded-2xl p-3 space-y-1 !border-2 !border-emerald-500'
+              : (isEndOrKgAction
+                  ? 'pro-card rounded-2xl p-3 space-y-1 !border-2 !border-rose-500'
+                  : (item.isOperatorActor
+                      ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
+                      : 'pro-card rounded-2xl p-3 space-y-1'));
             return `
               <div data-audit-log-id="${safeLogId}"
                 onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
@@ -2316,9 +2325,7 @@
                 onpointercancel="cancelAuditLogLongPress()"
                 onpointerleave="cancelAuditLogLongPress()"
                 oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
-                class="${item.isOperatorActor
-                  ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
-                  : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
+                class="${auditCardToneClass} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="px-2 py-0.5 rounded-full ${actorBadgeClass} text-[9.5px] font-extrabold shrink-0">${escapeHtml(item.actor)}</span>
@@ -2369,8 +2376,8 @@
     }
 
     function clearAuditLogs() {
-      if (!canEditOrDeleteOrderByGmail()) {
-        showToast('Geçmişi temizleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+      if (!canManageGmailAssignments()) {
+        showToast(`Geçmişi temizleme yalnızca Yönetim (${GMAIL_ADMIN_EMAIL}) hesabına açıktır`);
         return;
       }
       auditLogs = [];
@@ -2406,6 +2413,7 @@
     }
 
     function startAuditLogLongPress(event, logId) {
+      if (!canManageGmailAssignments()) return;
       if (event && event.pointerType === 'mouse' && event.button !== 0) return;
       cancelAuditLogLongPress();
       longPressTriggeredFlag = false;
@@ -2426,14 +2434,15 @@
 
     function openAuditLogDeleteOnContextMenu(event, logId) {
       if (event) event.preventDefault();
+      if (!canManageGmailAssignments()) return;
       cancelAuditLogLongPress();
       longPressDeleteLogId = String(logId || '');
       renderAuditAndTrashView();
     }
 
     function deleteSingleAuditLog(logId) {
-      if (!canEditOrDeleteOrderByGmail()) {
-        showToast('Bildirim silme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+      if (!canManageGmailAssignments()) {
+        showToast(`Bildirim silme yalnızca Yönetim (${GMAIL_ADMIN_EMAIL}) hesabına açıktır`);
         return;
       }
       const targetId = String(logId || '');
