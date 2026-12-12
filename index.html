@@ -5787,22 +5787,22 @@
             : (isPeakMonthKg ? 'text-blue-700 font-black' : 'text-slate-900 font-extrabold');
           const opVals = [m.isa, m.muhiddin, m.kaddur, m.muhammed];
           const maxOpVal = Math.max(0, ...opVals);
-          const renderOpTd = (val, isLast = false) => {
+          const renderOpTd = (val, isLast = false, colTintClass = 'bg-white') => {
             const num = Number(val) || 0;
             const isTopOp = num > 0 && num === maxOpVal;
             const cellTone = num <= 0
               ? 'text-slate-300 font-normal'
               : (isTopOp ? 'text-blue-700 font-black' : 'text-slate-800 font-semibold');
-            return `<td class="py-[2.5px] px-0.5 text-[8.5px] tabular-nums text-center whitespace-nowrap bg-white ${isLast ? '' : 'border-r border-slate-300/80'} leading-tight ${cellTone}">${formatReportCellVal(num)}</td>`;
+            return `<td class="py-[2.5px] px-0.5 text-[8.5px] tabular-nums text-center whitespace-nowrap ${colTintClass} ${isLast ? '' : 'border-r border-slate-300/80'} leading-tight ${cellTone}">${formatReportCellVal(num)}</td>`;
           };
           return `
             <tr class="hover:bg-[#ECFDF5]/45 transition border-b border-slate-300/80">
               <td class="py-[2.5px] px-1 text-[8.5px] font-bold whitespace-nowrap text-center border-r border-slate-300/80 leading-tight ${monthColTint} ${isZero ? 'text-slate-600' : 'text-slate-900'}">${escapeHtml(m.shortName)}</td>
               <td class="py-[2.5px] px-1 text-[8.5px] tabular-nums text-center whitespace-nowrap border-r border-slate-400/85 leading-tight ${totalColTint} ${monthTotalTone}">${formatReportCellVal(m.kg)}</td>
-              ${renderOpTd(m.isa, false)}
-              ${renderOpTd(m.muhiddin, false)}
-              ${renderOpTd(m.kaddur, false)}
-              ${renderOpTd(m.muhammed, true)}
+              ${renderOpTd(m.isa, false, 'bg-blue-50/55')}
+              ${renderOpTd(m.muhiddin, false, 'bg-emerald-50/55')}
+              ${renderOpTd(m.kaddur, false, 'bg-amber-50/55')}
+              ${renderOpTd(m.muhammed, true, 'bg-purple-50/55')}
             </tr>`;
         }).join('');
 
@@ -5825,10 +5825,10 @@
                 <tr class="border-t border-slate-400/90 bg-[#F4F8F6]">
                   <td class="py-1.5 px-1 text-[7.5px] font-black uppercase tracking-tight text-center text-slate-800 border-r border-slate-300/85 whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
                   <td class="py-1.5 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#E4F4EC] text-[#0F5C45] border-r border-slate-400/85 whitespace-nowrap leading-none">${fmt(totalYearlyKg)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center text-slate-800 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center text-slate-800 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center text-slate-800 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center text-slate-800 whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-blue-50/75 text-blue-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-emerald-50/75 text-emerald-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-amber-50/75 text-amber-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-purple-50/75 text-purple-900 whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
                 </tr>
               </tfoot>
             </table>
@@ -5882,29 +5882,26 @@
 
         opChartEl.innerHTML = `
           <div class="flex items-stretch gap-1.5 w-full min-w-0 pt-0.5 select-none">
-            <div class="flex flex-col justify-between items-end h-[102px] pb-[1px] shrink-0 text-[7px] font-bold text-slate-400 tabular-nums leading-none">
+            <div class="flex flex-col justify-between items-end h-[102px] pb-[1px] shrink-0 text-[6.5px] font-bold text-slate-400 tabular-nums leading-none">
               ${opTicks.map(v => `<span>${v === 0 ? '0' : fmt(v)}</span>`).join('')}
             </div>
             <div class="flex-1 min-w-0 flex flex-col">
-              <div class="relative h-[102px] w-full border-b border-slate-400/90 flex flex-col justify-between">
-                ${opTicks.slice(0, 5).map(() => `<div class="w-full border-t border-slate-200/85"></div>`).join('')}
-                <div class="absolute inset-x-0 bottom-0 top-0 grid grid-cols-12 gap-[2px] items-end px-0.5">
-                  ${monthly.map(m => {
-                    const tipParts = opBarDefs.map(op => `${op.name}: ${fmt(m[op.key])} KG`).join(' | ');
-                    return `
-                      <div class="h-full flex items-end justify-center gap-[1px] min-w-0" title="${escapeHtml(m.name)} — ${tipParts}">
-                        ${opBarDefs.map(op => {
-                          const val = Number(m[op.key]) || 0;
-                          const hPct = val > 0 ? Math.max(4, Math.min(100, Math.round((val / opAxisTop) * 100))) : 0;
-                          return val > 0
-                            ? `<div class="w-[3px] sm:w-[3.5px] rounded-t-[2px] ${op.barClass}" style="height: ${hPct}%"></div>`
-                            : `<div class="w-[3px] sm:w-[3.5px]"></div>`;
-                        }).join('')}
-                      </div>`;
-                  }).join('')}
+              <div class="op-vertical-track">
+                <div class="grid grid-cols-12 gap-[3px] items-end w-full h-full px-0.5">
+                  ${monthly.map(m => `
+                    <div class="h-full flex items-end justify-center gap-[1px] min-w-0">
+                      ${opBarDefs.map(op => {
+                        const val = Number(m[op.key]) || 0;
+                        const hPct = val > 0 ? Math.max(4, Math.min(100, Math.round((val / opAxisTop) * 100))) : 0;
+                        return val > 0
+                          ? `<div class="op-vertical-bar ${op.barClass}" style="height: ${hPct}%" title="${escapeHtml(m.name)} · ${escapeHtml(op.name)}: ${fmt(val)} KG"></div>`
+                          : `<div class="op-vertical-bar opacity-0" style="height: 0%"></div>`;
+                      }).join('')}
+                    </div>
+                  `).join('')}
                 </div>
               </div>
-              <div class="grid grid-cols-12 gap-[2px] px-0.5 pt-1">
+              <div class="grid grid-cols-12 gap-[3px] px-0.5 pt-1">
                 ${monthly.map(m => `<span class="text-[7.5px] font-bold text-slate-600 text-center leading-none tracking-tighter truncate">${escapeHtml(m.shortName)}</span>`).join('')}
               </div>
             </div>
