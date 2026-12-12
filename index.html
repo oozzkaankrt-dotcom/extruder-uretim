@@ -1169,7 +1169,6 @@
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span></div>
           </div>
 
-          <!-- Operatör kutusuna basılı tutulduğunda hemen üstünde açılan parça kilo penceresi -->
           <div id="operatorBreakdownPopover"
             onclick="event.stopPropagation()"
             onpointerdown="startBreakdownPopoverLongPress(event)"
@@ -2212,7 +2211,6 @@
           ? `#${order.orderNo || order.id} · ${String(order.artive || order.article || '').trim()}`
           : '';
         const nowClock = formatClockTime();
-        // BİTİŞ yapıldığında aynı iş emrine ve aynı operatöre ait açık başlangıç bildirimini tek kartta birleştir
         if (actionType === 'SHIFT_END' && orderIdVal) {
           const openStartIdx = auditLogs.findIndex(entry =>
             entry &&
@@ -2409,7 +2407,6 @@
                 rawDetail = singleOpMatch[1];
               }
             }
-            // Üstte renkli operatör rozeti zaten yer aldığı için alt detay satırındaki tekrar eden operatör adını temizle
             rawDetail = rawDetail
               .replace(/^(?:İSA|MUHİDDİN|KADDUR|MUHAMMED|OPERATÖR|YÖNETİM|TEKNİSYEN)\s*(?:·|:|-)\s*/i, '')
               .trim();
@@ -3410,6 +3407,7 @@
       order[cfg.field] = parsedTotal;
       order.operatorKgExpressions[cfg.field] = cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '');
       order.lastActionDateTime = formatDateTimeNow();
+      order.lastActionAtMs = Date.now();
 
       markOrderDirtyForCloud(order.id, {
         operatorField: cfg.field,
