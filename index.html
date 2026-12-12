@@ -2153,13 +2153,13 @@
           ? `#${order.orderNo || order.id} · ${String(order.artive || order.article || '').trim()}`
           : '';
         const nowClock = formatClockTime();
-
-        // BİTİŞ yapıldığında aynı iş emrine ait açık (bitişi girilmemiş) başlangıç bildirimini tek kartta birleştir
+        // BİTİŞ yapıldığında aynı iş emrine ve aynı operatöre ait açık başlangıç bildirimini tek kartta birleştir
         if (actionType === 'SHIFT_END' && orderIdVal) {
           const openStartIdx = auditLogs.findIndex(entry =>
             entry &&
             entry.actionType === 'SHIFT_START' &&
             String(entry.orderId || '') === orderIdVal &&
+            (!actorName || String(entry.actor || '').trim().toLocaleUpperCase('tr-TR') === actorName) &&
             !entry.shiftCompleted
           );
           if (openStartIdx !== -1) {
@@ -2173,7 +2173,7 @@
 
             const mergedEntry = {
               ...existingStart,
-              id: existingStart.id,
+              id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
               actionType: 'SHIFT_END',
               shiftCompleted: true,
               title: mergedTitleTr,
@@ -4282,10 +4282,51 @@
 
     function confirmSingleOperatorInput() {
       const inputEl = document.getElementById('activeOperatorKgInput');
-      if (inputEl) {
-        onSingleOperatorInputBlur(inputEl);
-        inputEl.blur();
+      if (!inputEl) return;
+      const order = orders.find(o => o.id === editingOrderId);
+      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
+      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
+      const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
+
+      if (order && activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
+        const cleanedExpr = sanitizeKgExpression(inputEl.value).replace(/\++$/, '');
+        const prevSavedExpr = sanitizeKgExpression(getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '');
+        const prevSavedNum = Number(order[activeCfg.field]) || 0;
+        if (cleanedExpr) {
+          const mergedExpr = prevSavedExpr ? `${prevSavedExpr}+${cleanedExpr}` : cleanedExpr;
+          const nextTotalKg = parseKgInput(mergedExpr);
+          const addedKg = Math.max(0, Math.round((nextTotalKg - prevSavedNum) * 1000) / 1000);
+          if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+            order.operatorKgExpressions = {};
+          }
+          order[activeCfg.field] = nextTotalKg;
+          order.operatorKgExpressions[activeCfg.field] = mergedExpr;
+          order.lastActionDateTime = formatDateTimeNow();
+          order.lastActionAtMs = Date.now();
+          draftOperatorKgValues[activeCfg.field] = nextTotalKg;
+          draftOperatorKgExpressions[activeCfg.field] = mergedExpr;
+          inputEl.value = '';
+
+          markOrderDirtyForCloud(order.id, {
+            operatorField: activeCfg.field,
+            operatorValue: nextTotalKg,
+            operatorExpr: mergedExpr
+          });
+          syncModalOperatorRowsUI();
+          updateModalCalculatedTotals();
+          normalizeOrderNumbers();
+          refreshAllVisibleViewsFromCloud();
+          if (addedKg > 0) {
+            recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `+${fmt(addedKg)} KG (Toplam: ${fmt(nextTotalKg)} KG)`, order, addedKg, activeCfg.name);
+          }
+          saveStateToStorage();
+          showToast(`${activeCfg.name}: +${fmt(addedKg)} KG kaydedildi`);
+          inputEl.blur();
+          return;
+        }
       }
+      onSingleOperatorInputBlur(inputEl);
+      inputEl.blur();
     }
 
     function updateModalCalculatedTotals() {
