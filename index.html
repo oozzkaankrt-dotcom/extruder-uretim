@@ -1743,6 +1743,7 @@
     let lastSyncedOrderHashes = new Map();
     let lastSyncedNoteIds = new Set();
     let lastSyncedAuditIds = new Set();
+    let suppressedAuditIds = new Set();
     let pendingOrderMutations = new Map();
     let cloudSyncQueuePromise = Promise.resolve();
     let broadcastChannelSync = null;
@@ -2176,6 +2177,7 @@
               id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
               actionType: 'SHIFT_END',
               shiftCompleted: true,
+              mergedFromStartId: existingStart.id ? String(existingStart.id) : '',
               title: mergedTitleTr,
               titleAr: mergedTitleAr,
               detail: `${kgPart}${timeRangeTr}`,
@@ -2192,7 +2194,9 @@
             };
 
             if (existingStart.id) {
-              lastSyncedAuditIds.delete(String(existingStart.id));
+              const oldIdStr = String(existingStart.id);
+              lastSyncedAuditIds.delete(oldIdStr);
+              suppressedAuditIds.add(oldIdStr);
             }
             auditLogs.splice(openStartIdx, 1);
             auditLogs.unshift(mergedEntry);
@@ -6050,6 +6054,12 @@
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
           if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
+          auditLogs.forEach(entry => {
+            if (entry && entry.mergedFromStartId) {
+              suppressedAuditIds.add(String(entry.mergedFromStartId));
+            }
+          });
+          auditLogs = auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
           pruneExpiredAuditLogs(Date.now());
 
           if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
@@ -6392,7 +6402,12 @@
           pruneExpiredAddedOrders();
         }
         if (Array.isArray(data.notes)) notes = data.notes;
-        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.auditLogs)) {
+          data.auditLogs.forEach(entry => {
+            if (entry && entry.mergedFromStartId) suppressedAuditIds.add(String(entry.mergedFromStartId));
+          });
+          auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
+        }
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
@@ -6646,6 +6661,7 @@
           auditLogs.slice(0, 200).forEach(logItem => {
             if (!logItem || !logItem.id) return;
             const aId = String(logItem.id);
+            if (suppressedAuditIds.has(aId)) return;
             currentAuditIds.add(aId);
             if (!lastSyncedAuditIds.has(aId)) {
               lastSyncedAuditIds.add(aId);
@@ -6667,6 +6683,10 @@
                 const staleAuditRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', existingAuditId);
                 syncTasks.push(deleteDoc(staleAuditRef).catch(() => {}));
               }
+            });
+            suppressedAuditIds.forEach(supId => {
+              const supRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', String(supId));
+              syncTasks.push(deleteDoc(supRef).catch(() => {}));
             });
           }
 
@@ -6921,13 +6941,18 @@
               const item = docSnap.data();
               if (!item || !item.title) return;
               const aId = String(item.id || docSnap.id);
+              if (item.mergedFromStartId) {
+                suppressedAuditIds.add(String(item.mergedFromStartId));
+              }
+              if (suppressedAuditIds.has(aId)) return;
               lastSyncedAuditIds.add(aId);
               if (!isAdminAuditActor(item)) {
                 nextLogs.push({ ...item, id: aId });
               }
             });
-            nextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-            auditLogs = nextLogs.slice(0, 200);
+            const filteredNextLogs = nextLogs.filter(entry => !suppressedAuditIds.has(String(entry.id || '')));
+            filteredNextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+            auditLogs = filteredNextLogs.slice(0, 200);
             pruneExpiredAuditLogs(Date.now());
             safeWriteLocalCache(buildSyncSnapshotPayload());
             updateAuditTrashBadges();
