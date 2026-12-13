@@ -40,14 +40,6 @@
     html {
       overscroll-behavior: none;
       overscroll-behavior-y: none;
-      touch-action: pan-x;
-    }
-
-    html.pull-lock-active,
-    html.pull-lock-active body {
-      overflow: hidden !important;
-      height: 100dvh !important;
-      touch-action: none !important;
     }
 
     body {
@@ -7063,34 +7055,6 @@
     function initApp() {
       initBrowserTabRealtimeSync();
       loadStateFromStorage();
-
-      // Sayfanın en üstündeyken aşağı çekerek yenilemeyi engelle
-      let pullStartY = 0;
-      const setPullLock = (locked) => {
-        document.documentElement.classList.toggle('pull-lock-active', Boolean(locked));
-      };
-      document.addEventListener('touchstart', (e) => {
-        if (e.touches && e.touches.length === 1) {
-          pullStartY = e.touches[0].clientY;
-          const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-          if (scrollTop <= 0 && !pointerDragState?.activeDrag) {
-            setPullLock(true);
-          }
-        }
-      }, { passive: true });
-      document.addEventListener('touchmove', (e) => {
-        if (!e.touches || e.touches.length !== 1) return;
-        const currentY = e.touches[0].clientY;
-        const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-        if (scrollTop <= 0 && currentY > pullStartY && !pointerDragState?.activeDrag) {
-          setPullLock(true);
-          if (e.cancelable) e.preventDefault();
-        } else if (currentY < pullStartY || scrollTop > 0) {
-          setPullLock(false);
-        }
-      }, { passive: false });
-      document.addEventListener('touchend', () => setPullLock(false), { passive: true });
-      document.addEventListener('touchcancel', () => setPullLock(false), { passive: true });
 
       updateLiveSyncStatusUI(isPreviewEnvironment() ? 'LIVE' : 'CONNECTING', isPreviewEnvironment() ? 'Ön İzleme' : '');
       applyTranslations();
