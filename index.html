@@ -33,6 +33,14 @@
   <style>
     :root {
       color-scheme: light;
+      overscroll-behavior: none;
+      overscroll-behavior-y: none;
+    }
+
+    html {
+      overscroll-behavior: none;
+      overscroll-behavior-y: none;
+      touch-action: pan-x pan-y;
     }
 
     body {
@@ -40,6 +48,7 @@
       background-image: radial-gradient(circle at top center, rgba(20, 108, 83, 0.08) 0%, rgba(220, 228, 224, 0) 65%);
       font-family: 'Inter', 'Cairo', sans-serif;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
       overscroll-behavior-y: none;
     }
 
@@ -7047,6 +7056,23 @@
     function initApp() {
       initBrowserTabRealtimeSync();
       loadStateFromStorage();
+
+      // Sayfanın en üstündeyken aşağı çekerek yenilemeyi engelle
+      let pullStartY = 0;
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          pullStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const currentY = e.touches[0].clientY;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        if (scrollTop <= 0 && currentY > pullStartY && !pointerDragState?.activeDrag && e.cancelable) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
       updateLiveSyncStatusUI(isPreviewEnvironment() ? 'LIVE' : 'CONNECTING', isPreviewEnvironment() ? 'Ön İzleme' : '');
       applyTranslations();
       updateHeaderRoleUI();
