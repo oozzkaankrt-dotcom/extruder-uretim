@@ -3992,13 +3992,16 @@
       parsedItems.forEach((item, idx) => {
         maxId += 1;
         const createdAtMs = baseTime + idx;
+        const nextSeqNo = orders.filter(o => !o.closed && !o.cancelled).length + 1;
         const newOrder = ensureOrderDates({
           id: maxId,
-          orderNo: orders.filter(o => !o.closed).length + 1,
+          orderNo: nextSeqNo,
           priority: false,
           period: today,
           createdDate: today,
           createdAtMs,
+          updatedAt: createdAtMs,
+          lastLocalUpdatedAt: createdAtMs,
           completedDate: null,
           lastActionDateTime: formatDateTimeNow(),
           activeOperator: null,
@@ -4014,6 +4017,9 @@
           muhammed: 0,
           closed: false
         });
+        orders.push(newOrder);
+        markOrderDirtyForCloud(newOrder.id);
+        recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
         createdCount += 1;
       });
       const searchEl = document.getElementById('searchInput');
@@ -4026,7 +4032,6 @@
       normalizeOrderNumbers();
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       saveStateToStorage();
       flushPendingCloudSyncImmediately();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
@@ -4050,13 +4055,16 @@
       const maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
       const today = formatTodayDate();
       const createdAtMs = Date.now();
+      const nextSeqNo = orders.filter(o => !o.closed && !o.cancelled).length + 1;
       const newOrder = ensureOrderDates({
         id: maxId + 1,
-        orderNo: orders.filter(o => !o.closed).length + 1,
+        orderNo: nextSeqNo,
         priority: false,
         period: today,
         createdDate: today,
         createdAtMs,
+        updatedAt: createdAtMs,
+        lastLocalUpdatedAt: createdAtMs,
         completedDate: null,
         lastActionDateTime: formatDateTimeNow(),
         activeOperator: null,
