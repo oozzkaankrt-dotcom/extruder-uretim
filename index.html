@@ -1851,10 +1851,9 @@
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (isVerifiedOfflineLocked) return false;
-      if (!cloudSyncDb || !cloudSyncUser) return false;
       if (liveSyncStateCode === 'OFFLINE') return false;
       if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
-      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING' || liveSyncStateCode === 'CONNECTING';
+      return true;
     }
 
     function guardLiveConnection() {
@@ -1947,7 +1946,10 @@
       if (!idKey) return;
       const nowTs = Date.now();
       const targetOrder = orders.find(o => String(o && o.id) === idKey);
-      if (targetOrder) targetOrder.lastLocalUpdatedAt = nowTs;
+      if (targetOrder) {
+        targetOrder.lastLocalUpdatedAt = nowTs;
+        targetOrder.updatedAt = nowTs;
+      }
 
       const prev = pendingOrderMutations.get(idKey) || {};
       const nextMap = prev.operatorUpdates instanceof Map ? new Map(prev.operatorUpdates) : new Map();
@@ -1967,7 +1969,14 @@
     }
 
     function hasPendingLocalCloudSync() {
-      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0);
+      const nowMs = Date.now();
+      let hasFreshDirty = false;
+      pendingOrderMutations.forEach((meta) => {
+        if (meta && (nowMs - (Number(meta.dirtyAt) || 0)) < 12000) {
+          hasFreshDirty = true;
+        }
+      });
+      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || hasFreshDirty || (nowMs - (Number(lastLocalMutationAt) || 0)) < 1500);
     }
 
     function markOrderIdRecentlyDeleted(orderId) {
@@ -3236,10 +3245,13 @@
       }
       const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
       if (isClosed) {
+        order.closed = true;
+        order.workStatus = 'FINISHED';
         if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
         order.shiftActive = false;
         order.activeOperator = null;
       } else {
+        order.closed = false;
         order.completedDate = null;
         if (typeof order.shiftActive !== 'boolean') {
           order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
@@ -3604,27 +3616,31 @@
           const order = orders.find(o => o.id === targetId);
           if (order) {
             const nowClock = formatClockTime();
+            const nowMs = Date.now();
             const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
             const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
               ? pendingModalShift.operator
               : getActiveOperatorName(order);
             order.closed = true;
             order.completedDate = formatTodayDate();
-            order.completedAtMs = Date.now();
+            order.completedAtMs = nowMs;
             order.restartedFromCompleted = false;
             order.workStatus = 'FINISHED';
             order.shiftActive = false;
             order.activeOperator = null;
             order.orderEndTime = nowClock;
             order.lastActionDateTime = formatDateTimeNow();
-            order.lastActionAtMs = order.completedAtMs;
+            order.lastActionAtMs = nowMs;
+            order.updatedAt = nowMs;
+            order.lastLocalUpdatedAt = nowMs;
             order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
-            markOrderDirtyForCloud(order.id);
+            markOrderDirtyForCloud(order.id, { closed: true, workStatus: 'FINISHED' });
             closeModal('editModal');
             normalizeOrderNumbers();
             refreshAllVisibleViewsFromCloud();
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
             saveStateToStorage();
+            flushPendingCloudSyncImmediately();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
         }
@@ -5514,7 +5530,7 @@
 
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
-      const all = orders.filter(o => o.closed);
+      const all = orders.filter(o => o.closed || o.workStatus === 'FINISHED');
       const parseCompletedSortTs = (item) => {
         const directMs = Number(item.completedAtMs) || Number(item.lastActionAtMs) || 0;
         if (directMs > 0) return directMs;
@@ -6282,7 +6298,11 @@
 
     function computeOrderSyncHash(orderObj) {
       if (!orderObj || typeof orderObj !== 'object') return '';
-      return JSON.stringify(sanitizeForCloud(orderObj));
+      const cloned = sanitizeForCloud(orderObj);
+      delete cloned.updatedAt;
+      delete cloned.lastLocalUpdatedAt;
+      delete cloned.serverUpdatedAt;
+      return JSON.stringify(cloned);
     }
 
     function syncActiveEditModalWithRemoteOrder(remoteOrder) {
@@ -6936,7 +6956,7 @@
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
               const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
-              const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
+              const localMs = Math.max(Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0, Number(existingLocal && existingLocal.updatedAt) || 0);
               if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
                 return;
               }
