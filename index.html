@@ -35,11 +35,13 @@
       color-scheme: light;
       overscroll-behavior: none;
       overscroll-behavior-y: none;
+      touch-action: pan-x pan-y;
     }
 
     html {
       overscroll-behavior: none;
       overscroll-behavior-y: none;
+      touch-action: pan-x pan-y;
     }
 
     body {
@@ -47,6 +49,20 @@
       background-image: radial-gradient(circle at top center, rgba(20, 108, 83, 0.08) 0%, rgba(220, 228, 224, 0) 65%);
       font-family: 'Inter', 'Cairo', sans-serif;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+      overscroll-behavior-y: none;
+      touch-action: pan-x pan-y;
+    }
+
+    #tab-emirler,
+    #tab-tamamlanan,
+    #tab-ozet,
+    #tab-operasyon,
+    #tab-raporlar,
+    #tab-notlar,
+    #tab-gecmis-cop,
+    #ordersList,
+    #completedOrdersList {
       overscroll-behavior: none;
       overscroll-behavior-y: none;
     }
@@ -1795,7 +1811,7 @@
     let pointerHoldDragTimer = null;
     let ordersSearchDebounceTimer = null;
     let completedSearchDebounceTimer = null;
-
+    let pullToRefreshGuardStartY = null;
     let cloudSyncDb = null;
     let cloudSyncAuth = null;
     let cloudSyncUser = null;
@@ -7109,6 +7125,33 @@
       window.addEventListener('offline', () => {
         scheduleVerifiedOfflineLock('Çevrimdışı');
       });
+
+      document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          pullToRefreshGuardStartY = null;
+          return;
+        }
+        pullToRefreshGuardStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (pullToRefreshGuardStartY === null || !e.touches || e.touches.length !== 1) return;
+        if (pointerDragState && pointerDragState.activeDrag) return;
+        const currentY = e.touches[0].clientY;
+        const deltaY = currentY - pullToRefreshGuardStartY;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        if (scrollTop <= 0 && deltaY > 6 && e.cancelable) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      document.addEventListener('touchend', () => {
+        pullToRefreshGuardStartY = null;
+      }, { passive: true });
+
+      document.addEventListener('touchcancel', () => {
+        pullToRefreshGuardStartY = null;
+      }, { passive: true });
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
