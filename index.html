@@ -5819,12 +5819,7 @@
 
       const remainingList = filtered
         .filter(o => getWorkStatus(o) !== 'RUNNING')
-        .sort((a, b) => {
-          const aIsRecentNew = recentlyAddedOrderIds.has(String(a.id)) ? 1 : 0;
-          const bIsRecentNew = recentlyAddedOrderIds.has(String(b.id)) ? 1 : 0;
-          if (aIsRecentNew !== bIsRecentNew) return bIsRecentNew - aIsRecentNew;
-          return (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id;
-        });
+        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
       const remainingCardsHtml = remainingList.map(renderOrderCard).join('');
 
       const remTotalOrderKg = remainingList.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
