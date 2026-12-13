@@ -935,10 +935,10 @@
               <h3 data-i18n="monthly_operator_bars_title" class="text-[10px] font-extrabold text-slate-800 tracking-tight leading-none truncate">Aylık Operatör Üretim Göstergesi (KG)</h3>
             </div>
             <div class="flex items-center gap-1.5 text-[7px] font-extrabold leading-none shrink-0 bg-slate-50 border border-slate-200/90 text-slate-700 px-2 py-1 rounded-full">
-              <span class="inline-flex items-center gap-0.5 text-blue-700"><span class="w-1.5 h-1.5 rounded-xs bg-blue-600"></span>İSA</span>
-              <span class="inline-flex items-center gap-0.5 text-[#146C53]"><span class="w-1.5 h-1.5 rounded-xs bg-[#146C53]"></span>MUH.</span>
-              <span class="inline-flex items-center gap-0.5 text-amber-700"><span class="w-1.5 h-1.5 rounded-xs bg-amber-500"></span>KAD.</span>
-              <span class="inline-flex items-center gap-0.5 text-purple-700"><span class="w-1.5 h-1.5 rounded-xs bg-purple-600"></span>MUH.M</span>
+              <span class="inline-flex items-center gap-0.5 text-[#2563EB]"><span class="w-1.5 h-1.5 rounded-xs bg-[#60A5FA]"></span>İSA</span>
+              <span class="inline-flex items-center gap-0.5 text-[#E11D48]"><span class="w-1.5 h-1.5 rounded-xs bg-[#FB7185]"></span>MUH.</span>
+              <span class="inline-flex items-center gap-0.5 text-[#15803D]"><span class="w-1.5 h-1.5 rounded-xs bg-[#4ADE80]"></span>KAD.</span>
+              <span class="inline-flex items-center gap-0.5 text-[#9333EA]"><span class="w-1.5 h-1.5 rounded-xs bg-[#C084FC]"></span>MUH.M</span>
             </div>
           </div>
           <div id="monthlyOperatorHorizontalChart" class="w-full min-w-0"></div>
@@ -1160,20 +1160,20 @@
 
       <div class="space-y-2">
         <div class="grid grid-cols-4 gap-1.5 relative">
-          <div id="opStatCardIsa" onclick="handleOperatorStatCardClick('İSA')" onpointerdown="startOperatorStatCardLongPress(event, 'İSA')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'İSA')" class="relative cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition select-none">
-            <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
+          <div id="opStatCardIsa" onclick="handleOperatorStatCardClick('İSA')" onpointerdown="startOperatorStatCardLongPress(event, 'İSA')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'İSA')" class="relative cursor-pointer rounded-xl bg-[#60A5FA]/15 hover:bg-[#60A5FA]/25 border border-[#60A5FA]/60 px-2 py-1.5 text-center transition select-none">
+            <div class="text-[9.5px] font-extrabold text-[#2563EB] tracking-tight truncate">İSA</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span></div>
           </div>
-          <div id="opStatCardMuhiddin" onclick="handleOperatorStatCardClick('MUHİDDİN')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHİDDİN')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHİDDİN')" class="relative cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition select-none">
-            <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
+          <div id="opStatCardMuhiddin" onclick="handleOperatorStatCardClick('MUHİDDİN')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHİDDİN')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHİDDİN')" class="relative cursor-pointer rounded-xl bg-[#FB7185]/15 hover:bg-[#FB7185]/25 border border-[#FB7185]/60 px-2 py-1.5 text-center transition select-none">
+            <div class="text-[9.5px] font-extrabold text-[#E11D48] tracking-tight truncate">MUHİDDİN</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span></div>
           </div>
-          <div id="opStatCardKaddur" onclick="handleOperatorStatCardClick('KADDUR')" onpointerdown="startOperatorStatCardLongPress(event, 'KADDUR')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'KADDUR')" class="relative cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition select-none">
-            <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
+          <div id="opStatCardKaddur" onclick="handleOperatorStatCardClick('KADDUR')" onpointerdown="startOperatorStatCardLongPress(event, 'KADDUR')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'KADDUR')" class="relative cursor-pointer rounded-xl bg-[#4ADE80]/15 hover:bg-[#4ADE80]/25 border border-[#4ADE80]/60 px-2 py-1.5 text-center transition select-none">
+            <div class="text-[9.5px] font-extrabold text-[#15803D] tracking-tight truncate">KADDUR</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span></div>
           </div>
-          <div id="opStatCardMuhammed" onclick="handleOperatorStatCardClick('MUHAMMED')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHAMMED')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHAMMED')" class="relative cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition select-none">
-            <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
+          <div id="opStatCardMuhammed" onclick="handleOperatorStatCardClick('MUHAMMED')" onpointerdown="startOperatorStatCardLongPress(event, 'MUHAMMED')" onpointerup="cancelOperatorStatCardLongPress()" onpointercancel="cancelOperatorStatCardLongPress()" onpointerleave="cancelOperatorStatCardLongPress()" oncontextmenu="openOperatorBreakdownPopoverOnContextMenu(event, 'MUHAMMED')" class="relative cursor-pointer rounded-xl bg-[#C084FC]/15 hover:bg-[#C084FC]/25 border border-[#C084FC]/60 px-2 py-1.5 text-center transition select-none">
+            <div class="text-[9.5px] font-extrabold text-[#9333EA] tracking-tight truncate">MUHAMMED</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span></div>
           </div>
 
@@ -1213,10 +1213,10 @@
             <select id="operatorSelectDropdown" onchange="onOperatorDropdownChange(this.value)"
               class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold text-slate-700 tracking-tight shadow-2xs cursor-pointer transition">
               <option value="" data-i18n="select_operator_ph">Operatör Seçin...</option>
-              <option value="İSA" class="text-blue-700 font-extrabold">İSA</option>
-              <option value="MUHİDDİN" class="text-[#146C53] font-extrabold">MUHİDDİN</option>
-              <option value="KADDUR" class="text-amber-700 font-extrabold">KADDUR</option>
-              <option value="MUHAMMED" class="text-purple-700 font-extrabold">MUHAMMED</option>
+              <option value="İSA" class="text-[#2563EB] font-extrabold">İSA</option>
+              <option value="MUHİDDİN" class="text-[#E11D48] font-extrabold">MUHİDDİN</option>
+              <option value="KADDUR" class="text-[#15803D] font-extrabold">KADDUR</option>
+              <option value="MUHAMMED" class="text-[#9333EA] font-extrabold">MUHAMMED</option>
             </select>
           </div>
           <div class="relative flex-1 min-w-0">
@@ -1743,10 +1743,10 @@
     ];
 
     const OPERATOR_INPUT_CONFIG = [
-      { name: 'İSA', field: 'isa', statCardId: 'opStatCardIsa', statValId: 'opStatValIsa', selectTextClass: 'text-blue-700', boxBorderClass: 'border-blue-400 ring-2 ring-blue-500/15 bg-blue-50/35', cardActiveClass: 'ring-2 ring-blue-500/50 bg-blue-100/75 border-blue-400', cardIdleClass: 'bg-blue-50/60 hover:bg-blue-50 border-blue-200/80' },
-      { name: 'MUHİDDİN', field: 'muhiddin', statCardId: 'opStatCardMuhiddin', statValId: 'opStatValMuhiddin', selectTextClass: 'text-[#146C53]', boxBorderClass: 'border-emerald-500 ring-2 ring-emerald-600/15 bg-emerald-50/35', cardActiveClass: 'ring-2 ring-emerald-600/50 bg-emerald-100/75 border-emerald-400', cardIdleClass: 'bg-emerald-50/60 hover:bg-emerald-50 border-emerald-200/80' },
-      { name: 'KADDUR', field: 'kaddur', statCardId: 'opStatCardKaddur', statValId: 'opStatValKaddur', selectTextClass: 'text-amber-700', boxBorderClass: 'border-amber-400 ring-2 ring-amber-500/15 bg-amber-50/35', cardActiveClass: 'ring-2 ring-amber-500/50 bg-amber-100/75 border-amber-400', cardIdleClass: 'bg-amber-50/60 hover:bg-amber-50 border-amber-200/80' },
-      { name: 'MUHAMMED', field: 'muhammed', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed', selectTextClass: 'text-purple-700', boxBorderClass: 'border-purple-400 ring-2 ring-purple-500/15 bg-purple-50/35', cardActiveClass: 'ring-2 ring-purple-500/50 bg-purple-100/75 border-purple-400', cardIdleClass: 'bg-purple-50/60 hover:bg-purple-50 border-purple-200/80' }
+      { name: 'İSA', field: 'isa', statCardId: 'opStatCardIsa', statValId: 'opStatValIsa', selectTextClass: 'text-[#2563EB]', boxBorderClass: 'border-[#60A5FA] ring-2 ring-[#60A5FA]/25 bg-[#60A5FA]/10', cardActiveClass: 'ring-2 ring-[#60A5FA] bg-[#60A5FA]/30 border-[#60A5FA]', cardIdleClass: 'bg-[#60A5FA]/15 hover:bg-[#60A5FA]/25 border-[#60A5FA]/60' },
+      { name: 'MUHİDDİN', field: 'muhiddin', statCardId: 'opStatCardMuhiddin', statValId: 'opStatValMuhiddin', selectTextClass: 'text-[#E11D48]', boxBorderClass: 'border-[#FB7185] ring-2 ring-[#FB7185]/25 bg-[#FB7185]/10', cardActiveClass: 'ring-2 ring-[#FB7185] bg-[#FB7185]/30 border-[#FB7185]', cardIdleClass: 'bg-[#FB7185]/15 hover:bg-[#FB7185]/25 border-[#FB7185]/60' },
+      { name: 'KADDUR', field: 'kaddur', statCardId: 'opStatCardKaddur', statValId: 'opStatValKaddur', selectTextClass: 'text-[#15803D]', boxBorderClass: 'border-[#4ADE80] ring-2 ring-[#4ADE80]/25 bg-[#4ADE80]/10', cardActiveClass: 'ring-2 ring-[#4ADE80] bg-[#4ADE80]/30 border-[#4ADE80]', cardIdleClass: 'bg-[#4ADE80]/15 hover:bg-[#4ADE80]/25 border-[#4ADE80]/60' },
+      { name: 'MUHAMMED', field: 'muhammed', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed', selectTextClass: 'text-[#9333EA]', boxBorderClass: 'border-[#C084FC] ring-2 ring-[#C084FC]/25 bg-[#C084FC]/10', cardActiveClass: 'ring-2 ring-[#C084FC] bg-[#C084FC]/30 border-[#C084FC]', cardIdleClass: 'bg-[#C084FC]/15 hover:bg-[#C084FC]/25 border-[#C084FC]/60' }
     ];
 
     let currentLang = 'tr';
@@ -2424,10 +2424,10 @@
               : rawDetail;
             const actorUpper = String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
             const operatorBadgeColorMap = {
-              'İSA': 'bg-blue-600 text-white border border-blue-700',
-              'MUHİDDİN': 'bg-[#146C53] text-white border border-[#0B4635]',
-              'KADDUR': 'bg-amber-600 text-white border border-amber-700',
-              'MUHAMMED': 'bg-purple-600 text-white border border-purple-700'
+              'İSA': 'bg-[#60A5FA] text-slate-950 border border-[#3B82F6]',
+              'MUHİDDİN': 'bg-[#FB7185] text-white border border-[#F43F5E]',
+              'KADDUR': 'bg-[#4ADE80] text-slate-950 border border-[#22C55E]',
+              'MUHAMMED': 'bg-[#C084FC] text-white border border-[#A855F7]'
             };
             const actorBadgeClass = operatorBadgeColorMap[actorUpper]
               || (item.isOperatorActor
@@ -4734,10 +4734,10 @@
       if (opContainer) {
         const maxOpKg = Math.max(1, ...Object.values(opTotals));
         const opColors = {
-          İSA: { bar: 'bg-blue-600', badge: 'text-blue-700 bg-blue-50 border-blue-200' },
-          MUHİDDİN: { bar: 'bg-[#146C53]', badge: 'text-[#0F5C45] bg-emerald-50 border-emerald-200' },
-          KADDUR: { bar: 'bg-amber-500', badge: 'text-amber-700 bg-amber-50 border-amber-200' },
-          MUHAMMED: { bar: 'bg-purple-600', badge: 'text-purple-700 bg-purple-50 border-purple-200' }
+          İSA: { bar: 'bg-[#60A5FA]', badge: 'text-[#2563EB] bg-[#60A5FA]/15 border-[#60A5FA]/60' },
+          MUHİDDİN: { bar: 'bg-[#FB7185]', badge: 'text-[#E11D48] bg-[#FB7185]/15 border-[#FB7185]/60' },
+          KADDUR: { bar: 'bg-[#4ADE80]', badge: 'text-[#15803D] bg-[#4ADE80]/15 border-[#4ADE80]/60' },
+          MUHAMMED: { bar: 'bg-[#C084FC]', badge: 'text-[#9333EA] bg-[#C084FC]/15 border-[#C084FC]/60' }
         };
         opContainer.innerHTML = OPERATORS.map(opName => {
           const kg = opTotals[opName] || 0;
@@ -5777,10 +5777,10 @@
         const formatReportCellVal = (val) => ((Number(val) || 0) > 0 ? fmt(val) : '');
         const maxMonthKg = Math.max(0, ...monthly.map(item => Number(item.kg) || 0));
         const opHeaderDefs = [
-          { label: 'İSA', headClass: 'bg-blue-600 text-white' },
-          { label: 'MUHİDDİN', headClass: 'bg-[#146C53] text-white' },
-          { label: 'KADDUR', headClass: 'bg-amber-500 text-white' },
-          { label: 'MUHAMMED', headClass: 'bg-purple-600 text-white' }
+          { label: 'İSA', headClass: 'bg-[#60A5FA] text-slate-950' },
+          { label: 'MUHİDDİN', headClass: 'bg-[#FB7185] text-white' },
+          { label: 'KADDUR', headClass: 'bg-[#4ADE80] text-slate-950' },
+          { label: 'MUHAMMED', headClass: 'bg-[#C084FC] text-white' }
         ];
 
         const headerYearPillsEl = document.getElementById('reportsHeaderYearPills');
@@ -5814,10 +5814,10 @@
             <tr class="hover:bg-[#ECFDF5]/45 transition border-b border-slate-300/80">
               <td class="py-[2.5px] px-1 text-[8.5px] font-bold whitespace-nowrap text-center border-r border-slate-300/80 leading-tight ${monthColTint} ${isZero ? 'text-slate-600' : 'text-slate-900'}">${escapeHtml(m.shortName)}</td>
               <td class="py-[2.5px] px-1 text-[8.5px] tabular-nums text-center whitespace-nowrap border-r border-slate-400/85 leading-tight ${totalColTint} ${monthTotalTone}">${formatReportCellVal(m.kg)}</td>
-              ${renderOpTd(m.isa, false, 'bg-blue-50/55')}
-              ${renderOpTd(m.muhiddin, false, 'bg-emerald-50/55')}
-              ${renderOpTd(m.kaddur, false, 'bg-amber-50/55')}
-              ${renderOpTd(m.muhammed, true, 'bg-purple-50/55')}
+              ${renderOpTd(m.isa, false, 'bg-[#60A5FA]/15')}
+              ${renderOpTd(m.muhiddin, false, 'bg-[#FB7185]/15')}
+              ${renderOpTd(m.kaddur, false, 'bg-[#4ADE80]/15')}
+              ${renderOpTd(m.muhammed, true, 'bg-[#C084FC]/15')}
             </tr>`;
         }).join('');
 
@@ -5840,10 +5840,10 @@
                 <tr class="border-t border-slate-400/90 bg-[#F4F8F6]">
                   <td class="py-1.5 px-1 text-[7.5px] font-black uppercase tracking-tight text-center text-slate-800 border-r border-slate-300/85 whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
                   <td class="py-1.5 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#E4F4EC] text-[#0F5C45] border-r border-slate-400/85 whitespace-nowrap leading-none">${fmt(totalYearlyKg)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-blue-50/75 text-blue-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-emerald-50/75 text-emerald-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-amber-50/75 text-amber-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-purple-50/75 text-purple-900 whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#60A5FA]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#FB7185]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#4ADE80]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
+                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#C084FC]/20 text-slate-900 whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
                 </tr>
               </tfoot>
             </table>
@@ -5889,10 +5889,10 @@
         const opAxisTop = opStep * 5;
         const opTicks = [opAxisTop, opStep * 4, opStep * 3, opStep * 2, opStep, 0];
         const opBarDefs = [
-          { key: 'isa', name: 'İSA', barClass: 'bg-blue-600' },
-          { key: 'muhiddin', name: 'MUHİDDİN', barClass: 'bg-[#146C53]' },
-          { key: 'kaddur', name: 'KADDUR', barClass: 'bg-amber-500' },
-          { key: 'muhammed', name: 'MUHAMMED', barClass: 'bg-purple-600' }
+          { key: 'isa', name: 'İSA', barClass: 'bg-[#60A5FA]' },
+          { key: 'muhiddin', name: 'MUHİDDİN', barClass: 'bg-[#FB7185]' },
+          { key: 'kaddur', name: 'KADDUR', barClass: 'bg-[#4ADE80]' },
+          { key: 'muhammed', name: 'MUHAMMED', barClass: 'bg-[#C084FC]' }
         ];
 
         opChartEl.innerHTML = `
