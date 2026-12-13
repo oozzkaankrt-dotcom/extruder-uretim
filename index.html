@@ -2042,21 +2042,6 @@
         }
         return item;
       });
-
-      const existingIdSet = new Set(merged.map(x => String(x.id)));
-      const newOrdersFromRemote = merged.filter(x => !x.closed && !x.cancelled && !fallbackMap.has(String(x.id)) && getWorkStatus(x) !== 'RUNNING');
-      if (newOrdersFromRemote.length > 0) {
-        let maxExistingNo = merged
-          .filter(x => !x.closed && !x.cancelled && getWorkStatus(x) !== 'RUNNING' && !newOrdersFromRemote.some(n => String(n.id) === String(x.id)))
-          .reduce((m, x) => Math.max(m, Number(x.orderNo) || 0), 0);
-        newOrdersFromRemote.forEach(newItem => {
-          maxExistingNo += 1;
-          newItem.orderNo = maxExistingNo;
-          if (!newItem.orderSortUpdatedAt) newItem.orderSortUpdatedAt = Date.now();
-          existingIdSet.add(String(newItem.id));
-        });
-      }
-
       return merged;
     }
 
@@ -2375,10 +2360,8 @@
               lastSyncedAuditIds.delete(oldIdStr);
               suppressedAuditIds.add(oldIdStr);
             }
-            auditLogs.splice(openStartIdx, 1);
-            auditLogs.unshift(mergedEntry);
+            auditLogs[openStartIdx] = mergedEntry;
             pruneExpiredAuditLogs(nowMs);
-            if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
             saveStateToStorage({ skipBackgroundRender: true });
             updateAuditTrashBadges();
             if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
@@ -3346,40 +3329,40 @@
     }
 
     function ensureOrderDates(order) {
-      if (!order || typeof order !== 'object') return order;
-      const todayStr = formatTodayDate();
-      if (!order.createdDate) order.createdDate = order.period || todayStr;
-      if (!order.period) order.period = order.createdDate || todayStr;
-      if (!order.lastActionDateTime) {
-        order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
-      }
-      const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
-      if (isClosed) {
-        order.closed = true;
-        order.workStatus = 'FINISHED';
-        if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
-        order.shiftActive = false;
-        order.activeOperator = null;
-      } else {
-        order.closed = false;
-        order.completedDate = null;
-        if (typeof order.shiftActive !== 'boolean') {
-          order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
-        }
-        const pickerOp = getShiftPickerOperator(order);
-        order.activeOperator = order.shiftActive ? pickerOp : null;
-      }
-      if (!order.shiftSession || typeof order.shiftSession !== 'object') {
-        const pickerOp = getShiftPickerOperator(order);
-        order.shiftSession = {
-          operator: pickerOp,
-          status: order.shiftActive ? 'ACTIVE' : 'IDLE',
-          startedAt: order.shiftActive ? '08:00' : null,
-          endedAt: null
-        };
-      }
-      return order;
+  if (!order || typeof order !== 'object') return order;
+  const todayStr = formatTodayDate();
+  if (!order.createdDate) order.createdDate = order.period || todayStr;
+  if (!order.period) order.period = order.createdDate || todayStr;
+  if (!order.lastActionDateTime) {
+    order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
+  }
+  const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
+  const pickerOp = getShiftPickerOperator(order);
+  if (isClosed) {
+    order.closed = true;
+    order.workStatus = 'FINISHED';
+    if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
+    order.shiftActive = false;
+    order.activeOperator = null;
+  } else {
+    order.closed = false;
+    order.cancelled = false;
+    order.completedDate = null;
+    if (typeof order.shiftActive !== 'boolean') {
+      order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
     }
+    order.activeOperator = order.shiftActive ? pickerOp : null;
+  }
+  if (!order.shiftSession || typeof order.shiftSession !== 'object') {
+    order.shiftSession = {
+      operator: order.activeOperator || pickerOp,
+      status: order.shiftActive ? 'ACTIVE' : 'IDLE',
+      startedAt: order.shiftActive ? formatClockTime() : null,
+      endedAt: null
+    };
+  }
+  return order;
+}
 
     function getWorkStatus(o) {
       if (!o) return 'IDLE';
@@ -4031,18 +4014,21 @@
           muhammed: 0,
           closed: false
         });
-        orders.push(newOrder);
-        markOrderDirtyForCloud(newOrder.id);
-        addedOrderTimestamps.push(createdAtMs);
-        recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
         createdCount += 1;
       });
-
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl && searchEl.value.trim()) {
+        searchEl.value = '';
+      }
+      currentOrderSortMode = 'DEFAULT';
+      switchTab('emirler');
       updateAddedOrdersBadge();
       normalizeOrderNumbers();
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
+      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
     }
 
@@ -4086,16 +4072,21 @@
         muhammed: 0,
         closed: false
       });
-
       orders.push(newOrder);
       markOrderDirtyForCloud(newOrder.id);
-      addedOrderTimestamps.push(createdAtMs);
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl && searchEl.value.trim()) {
+        searchEl.value = '';
+      }
+      currentOrderSortMode = 'DEFAULT';
+      switchTab('emirler');
       updateAddedOrdersBadge();
       normalizeOrderNumbers();
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
     }
 
@@ -7098,6 +7089,10 @@
               const normalizedRemote = ensureOrderDates({ ...rawDoc });
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
+              const isDirtyLocally = pendingOrderMutations.has(idKey) || (!existingLocal && (Date.now() - (Number(lastLocalMutationAt) || 0)) < 15000);
+              if (isDirtyLocally) {
+                return;
+              }
               const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
               const localMs = Math.max(Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0, Number(existingLocal && existingLocal.updatedAt) || 0);
               if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
