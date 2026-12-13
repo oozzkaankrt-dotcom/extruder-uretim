@@ -1835,6 +1835,7 @@
     let queuedRemoteSnapshotPayload = null;
     let syncBadgeFallbackTimer = null;
     let recentlyDeletedOrderIds = new Map();
+    let localManualOrderSeqMap = new Map();
     let liveSyncStateCode = 'CONNECTING';
     let liveSyncCustomLabel = '';
     let offlineToleranceTimer = null;
@@ -1965,6 +1966,12 @@
       if (targetOrder) {
         targetOrder.lastLocalUpdatedAt = nowTs;
         targetOrder.updatedAt = nowTs;
+        if (targetOrder.orderSortUpdatedAt) {
+          localManualOrderSeqMap.set(idKey, {
+            orderNo: Number(targetOrder.orderNo) || 0,
+            orderSortUpdatedAt: Number(targetOrder.orderSortUpdatedAt) || nowTs
+          });
+        }
       }
 
       const prev = pendingOrderMutations.get(idKey) || {};
@@ -1982,6 +1989,55 @@
         operatorUpdates: nextMap,
         dirtyAt: nowTs
       });
+    }
+
+    function preserveLocalManualOrderAcrossOrders(incomingList, fallbackList = []) {
+      const fallbackMap = new Map();
+      (Array.isArray(fallbackList) ? fallbackList : []).forEach(item => {
+        if (item && item.id !== undefined && item.id !== null) {
+          fallbackMap.set(String(item.id), item);
+        }
+      });
+
+      const merged = (Array.isArray(incomingList) ? incomingList : []).map(rawItem => {
+        const item = ensureOrderDates({ ...rawItem });
+        const idKey = String(item.id);
+        const fb = fallbackMap.get(idKey);
+        const manualMeta = localManualOrderSeqMap.get(idKey);
+
+        const localSortTs = Math.max(
+          Number(fb && fb.orderSortUpdatedAt) || 0,
+          Number(manualMeta && manualMeta.orderSortUpdatedAt) || 0
+        );
+        const remoteSortTs = Number(item.orderSortUpdatedAt) || 0;
+
+        if (localSortTs > 0 && localSortTs >= remoteSortTs && getWorkStatus(item) !== 'RUNNING') {
+          const preferredNo = (fb && fb.orderNo !== undefined && fb.orderNo !== null)
+            ? Number(fb.orderNo)
+            : (manualMeta ? Number(manualMeta.orderNo) : Number(item.orderNo));
+          if (Number.isFinite(preferredNo) && preferredNo > 0) {
+            item.orderNo = preferredNo;
+            item.orderSortUpdatedAt = localSortTs;
+          }
+        }
+        return item;
+      });
+
+      const existingIdSet = new Set(merged.map(x => String(x.id)));
+      const newOrdersFromRemote = merged.filter(x => !x.closed && !x.cancelled && !fallbackMap.has(String(x.id)) && getWorkStatus(x) !== 'RUNNING');
+      if (newOrdersFromRemote.length > 0) {
+        let maxExistingNo = merged
+          .filter(x => !x.closed && !x.cancelled && getWorkStatus(x) !== 'RUNNING' && !newOrdersFromRemote.some(n => String(n.id) === String(x.id)))
+          .reduce((m, x) => Math.max(m, Number(x.orderNo) || 0), 0);
+        newOrdersFromRemote.forEach(newItem => {
+          maxExistingNo += 1;
+          newItem.orderNo = maxExistingNo;
+          if (!newItem.orderSortUpdatedAt) newItem.orderSortUpdatedAt = Date.now();
+          existingIdSet.add(String(newItem.id));
+        });
+      }
+
+      return merged;
     }
 
     function hasPendingLocalCloudSync() {
@@ -4898,7 +4954,13 @@
         const nextNo = getWorkStatus(o) === 'RUNNING' ? 0 : seq++;
         if (o.orderNo !== nextNo || sortStamp > 0) {
           o.orderNo = nextNo;
-          if (sortStamp > 0) o.orderSortUpdatedAt = sortStamp;
+          if (sortStamp > 0) {
+            o.orderSortUpdatedAt = sortStamp;
+            localManualOrderSeqMap.set(String(o.id), {
+              orderNo: nextNo,
+              orderSortUpdatedAt: sortStamp
+            });
+          }
           markOrderDirtyForCloud(o.id);
         }
       });
@@ -6487,9 +6549,8 @@
         if (remoteServerMs > 0) lastAppliedCloudServerMs = Math.max(lastAppliedCloudServerMs, remoteServerMs);
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          orders = data.orders
-            .filter(o => o && !isOrderIdRecentlyDeleted(o.id))
-            .map(o => ensureOrderDates({ ...o }));
+          const filteredRemoteOrders = data.orders.filter(o => o && !isOrderIdRecentlyDeleted(o.id));
+          orders = preserveLocalManualOrderAcrossOrders(filteredRemoteOrders, orders);
           normalizeOrderNumbers();
           lastSyncedOrderHashes.clear();
           orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
@@ -6976,6 +7037,22 @@
               if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
                 return;
               }
+
+              const localSortTs = Math.max(
+                Number(existingLocal && existingLocal.orderSortUpdatedAt) || 0,
+                Number(localManualOrderSeqMap.get(idKey) && localManualOrderSeqMap.get(idKey).orderSortUpdatedAt) || 0
+              );
+              const remoteSortTs = Number(normalizedRemote.orderSortUpdatedAt) || 0;
+              if (existingLocal && localSortTs > 0 && localSortTs >= remoteSortTs && getWorkStatus(normalizedRemote) !== 'RUNNING') {
+                normalizedRemote.orderNo = existingLocal.orderNo;
+                normalizedRemote.orderSortUpdatedAt = localSortTs;
+              } else if (!existingLocal && !normalizedRemote.closed && !normalizedRemote.cancelled && getWorkStatus(normalizedRemote) !== 'RUNNING') {
+                const maxCurrentNo = orders
+                  .filter(x => !x.closed && !x.cancelled && getWorkStatus(x) !== 'RUNNING')
+                  .reduce((m, x) => Math.max(m, Number(x.orderNo) || 0), 0);
+                normalizedRemote.orderNo = maxCurrentNo + 1;
+              }
+
               const incomingHash = computeOrderSyncHash(normalizedRemote);
               if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
 
