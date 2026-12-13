@@ -2438,14 +2438,14 @@
               : rawDetail;
             const actorUpper = String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
             const operatorBadgeColorMap = {
-              'İSA': 'bg-[#60A5FA] text-slate-950 border border-[#3B82F6]',
-              'MUHİDDİN': 'bg-[#FB7185] text-white border border-[#F43F5E]',
-              'KADDUR': 'bg-[#4ADE80] text-slate-950 border border-[#22C55E]',
-              'MUHAMMED': 'bg-[#C084FC] text-white border border-[#A855F7]'
+              'İSA': 'bg-[#60A5FA]/20 text-[#1D4ED8] border border-[#60A5FA]/70',
+              'MUHİDDİN': 'bg-[#FB7185]/20 text-[#BE123C] border border-[#FB7185]/70',
+              'KADDUR': 'bg-[#4ADE80]/20 text-[#15803D] border border-[#4ADE80]/70',
+              'MUHAMMED': 'bg-[#C084FC]/20 text-[#7E22CE] border border-[#C084FC]/70'
             };
             const actorBadgeClass = operatorBadgeColorMap[actorUpper]
               || (item.isOperatorActor
-                ? 'bg-blue-600 text-white border border-blue-700'
+                ? 'bg-blue-50 text-blue-700 border border-blue-200'
                 : 'bg-emerald-50 text-[#146C53] border border-emerald-200');
             const isStartAction = item.actionType === 'SHIFT_START' || item.actionType === 'RESTART_ORDER';
             const isEndOrKgAction = item.actionType === 'SHIFT_END' || item.actionType === 'KG_ENTRY' || item.actionType === 'MOVED_TO_COMPLETED';
