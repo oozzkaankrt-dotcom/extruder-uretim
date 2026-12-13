@@ -43,8 +43,8 @@
     }
 
     body {
-      background-color: #DCE4E0;
-      background-image: radial-gradient(circle at top center, rgba(20, 108, 83, 0.08) 0%, rgba(220, 228, 224, 0) 65%);
+      background-color: #CEDAD4;
+      background-image: radial-gradient(circle at top center, rgba(20, 108, 83, 0.11) 0%, rgba(206, 218, 212, 0) 68%);
       font-family: 'Inter', 'Cairo', sans-serif;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior: none;
@@ -61,7 +61,21 @@
     #tab-tamamlanan .completed-excel-sheet,
     .completed-card,
     .pro-card {
-      box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.1) !important;
+      box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.18), 0 1px 3px 0 rgba(15, 23, 42, 0.08) !important;
+    }
+
+    .order-card-3d,
+    .order-card-3d-orange,
+    .order-card-3d-yellow,
+    #tab-emirler .order-card-3d-empty-amber,
+    #tab-emirler .order-card-3d-running,
+    #tab-emirler .order-card-3d-running-ended,
+    #tab-emirler .pending-rows-stack,
+    #tab-tamamlanan .completed-excel-sheet,
+    .completed-card,
+    .pro-card {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7FAF8 100%);
+      border: 1.5px solid #B6C6BE;
     }
 
     header.backdrop-blur-md,
@@ -878,31 +892,31 @@
     </section>
 
     <!-- TAB 5: RAPORLAR -->
-    <section id="tab-raporlar" class="hidden w-full max-w-[420px] mx-auto min-w-0 overflow-x-clip space-y-2 pb-1">
-      <div class="flex items-center justify-between gap-2 px-0.5 pt-0.5 min-w-0">
+    <section id="tab-raporlar" class="hidden w-full max-w-[420px] mx-auto min-w-0 overflow-x-clip space-y-1.5 pb-0.5">
+      <div class="flex items-center justify-between gap-2 px-0.5 pt-0 min-w-0">
         <div class="min-w-0">
-          <h2 data-i18n="reports_title" class="text-[16px] font-extrabold text-slate-900 app-section-title leading-tight truncate">Üretim Raporları</h2>
-          <p data-i18n="reports_subtitle" class="text-[10px] text-slate-500 leading-tight truncate">Aylık üretim performansı ve operatör sıralaması.</p>
+          <h2 data-i18n="reports_title" class="text-[15.5px] font-extrabold text-slate-900 app-section-title leading-tight truncate">Üretim Raporları</h2>
+          <p data-i18n="reports_subtitle" class="text-[9.5px] text-slate-500 leading-tight truncate">Aylık üretim performansı ve operatör sıralaması.</p>
         </div>
         <div id="reportsHeaderYearPills" class="flex items-center gap-1 shrink-0"></div>
       </div>
 
       <div class="grid grid-cols-3 gap-1.5 w-full min-w-0">
-        <div class="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-2xs text-center min-w-0">
-          <div data-i18n="yearly_total" class="bg-[#E6F4EE] text-[#0F5C45] border-b border-emerald-200/70 py-1 px-1 text-[8.5px] font-extrabold tracking-tight truncate">Toplam Yıllık Üretim</div>
-          <div id="repYearly" class="py-1.5 px-1 text-[11.5px] font-black text-rose-600 tabular-nums truncate">0 KG</div>
+        <div class="rounded-2xl overflow-hidden bg-white border border-slate-300 shadow-[0_3px_10px_-3px_rgba(15,23,42,0.16)] text-center min-w-0">
+          <div data-i18n="yearly_total" class="bg-[#E6F4EE] text-[#0F5C45] border-b border-emerald-200/70 py-0.5 px-1 text-[8.5px] font-extrabold tracking-tight truncate">Toplam Yıllık Üretim</div>
+          <div id="repYearly" class="py-1 px-1 text-[11px] font-black text-rose-600 tabular-nums truncate">0 KG</div>
         </div>
-        <div class="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-2xs text-center min-w-0">
-          <div data-i18n="monthly_avg" class="bg-[#EDF3F8] text-slate-700 border-b border-slate-200/80 py-1 px-1 text-[8.5px] font-extrabold tracking-tight truncate">Aylık Ortalama</div>
-          <div id="repAvg" class="py-1.5 px-1 text-[11.5px] font-black text-blue-700 tabular-nums truncate">0 KG</div>
+        <div class="rounded-2xl overflow-hidden bg-white border border-slate-300 shadow-[0_3px_10px_-3px_rgba(15,23,42,0.16)] text-center min-w-0">
+          <div data-i18n="monthly_avg" class="bg-[#EDF3F8] text-slate-700 border-b border-slate-200/80 py-0.5 px-1 text-[8.5px] font-extrabold tracking-tight truncate">Aylık Ortalama</div>
+          <div id="repAvg" class="py-1 px-1 text-[11px] font-black text-blue-700 tabular-nums truncate">0 KG</div>
         </div>
-        <div class="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-2xs text-center min-w-0">
-          <div id="repPeakMonthLabel" class="bg-[#F2EFFA] text-indigo-900 border-b border-indigo-200/70 py-1 px-1 text-[8.5px] font-extrabold tracking-tight truncate">En Yüksek Ay</div>
-          <div id="repPeakMonthVal" class="py-1.5 px-1 text-[11.5px] font-black text-[#146C53] tabular-nums truncate">0 KG</div>
+        <div class="rounded-2xl overflow-hidden bg-white border border-slate-300 shadow-[0_3px_10px_-3px_rgba(15,23,42,0.16)] text-center min-w-0">
+          <div id="repPeakMonthLabel" class="bg-[#F2EFFA] text-indigo-900 border-b border-indigo-200/70 py-0.5 px-1 text-[8.5px] font-extrabold tracking-tight truncate">En Yüksek Ay</div>
+          <div id="repPeakMonthVal" class="py-1 px-1 text-[11px] font-black text-[#146C53] tabular-nums truncate">0 KG</div>
         </div>
       </div>
 
-      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-1.5 w-full min-w-0 overflow-hidden space-y-1 shadow-2xs">
+      <div class="bg-white border border-slate-300 rounded-2xl p-1 w-full min-w-0 overflow-hidden space-y-0.5 shadow-[0_4px_12px_-3px_rgba(15,23,42,0.16)]">
         <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 min-w-0">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="w-1.5 h-3.5 rounded-full bg-[#146C53] shrink-0"></span>
@@ -913,8 +927,8 @@
         <div id="monthlyUnifiedKgTable" class="w-full min-w-0"></div>
       </div>
 
-      <div id="reportsBottomChartsZone" class="w-full min-w-0 space-y-2 mt-1">
-        <div class="bg-white/95 border border-slate-200/90 rounded-2xl px-2.5 py-2 w-full min-w-0 overflow-hidden space-y-1.5 shadow-2xs">
+      <div id="reportsBottomChartsZone" class="w-full min-w-0 space-y-1.5 mt-0.5">
+        <div class="bg-white border border-slate-300 rounded-2xl px-2 py-1.5 w-full min-w-0 overflow-hidden space-y-1 shadow-[0_4px_12px_-3px_rgba(15,23,42,0.16)]">
           <div class="flex items-center justify-between gap-1.5 px-0.5 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="w-1.5 h-3 rounded-full bg-[#146C53] shrink-0"></span>
@@ -928,13 +942,13 @@
           <div id="monthlyProdBarChart" class="w-full min-w-0"></div>
         </div>
 
-        <div class="bg-white/95 border border-slate-200/90 rounded-2xl px-2.5 py-2 w-full min-w-0 overflow-hidden space-y-1.5 shadow-2xs">
+        <div class="bg-white border border-slate-300 rounded-2xl px-2 py-1.5 w-full min-w-0 overflow-hidden space-y-1 shadow-[0_4px_12px_-3px_rgba(15,23,42,0.16)]">
           <div class="flex items-center justify-between gap-1 px-0.5 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="w-1.5 h-3 rounded-full bg-[#146C53] shrink-0"></span>
               <h3 data-i18n="monthly_operator_bars_title" class="text-[10px] font-extrabold text-slate-800 tracking-tight leading-none truncate">Aylık Operatör Üretim Göstergesi (KG)</h3>
             </div>
-            <div class="flex items-center gap-1.5 text-[7px] font-extrabold leading-none shrink-0 bg-slate-50 border border-slate-200/90 text-slate-700 px-2 py-1 rounded-full">
+            <div class="flex items-center gap-1.5 text-[7px] font-extrabold leading-none shrink-0 bg-slate-50 border border-slate-200/90 text-slate-700 px-2 py-0.5 rounded-full">
               <span class="inline-flex items-center gap-0.5 text-[#2563EB]"><span class="w-1.5 h-1.5 rounded-xs bg-[#60A5FA]"></span>İSA</span>
               <span class="inline-flex items-center gap-0.5 text-[#E11D48]"><span class="w-1.5 h-1.5 rounded-xs bg-[#FB7185]"></span>MUH.</span>
               <span class="inline-flex items-center gap-0.5 text-[#15803D]"><span class="w-1.5 h-1.5 rounded-xs bg-[#4ADE80]"></span>KAD.</span>
@@ -5777,10 +5791,10 @@
         const formatReportCellVal = (val) => ((Number(val) || 0) > 0 ? fmt(val) : '');
         const maxMonthKg = Math.max(0, ...monthly.map(item => Number(item.kg) || 0));
         const opHeaderDefs = [
-          { label: 'İSA', headClass: 'bg-[#60A5FA] text-slate-950' },
-          { label: 'MUHİDDİN', headClass: 'bg-[#FB7185] text-white' },
-          { label: 'KADDUR', headClass: 'bg-[#4ADE80] text-slate-950' },
-          { label: 'MUHAMMED', headClass: 'bg-[#C084FC] text-white' }
+          { label: 'İSA', headClass: 'bg-[#60A5FA]/20 text-[#1D4ED8]' },
+          { label: 'MUHİDDİN', headClass: 'bg-[#FB7185]/20 text-[#BE123C]' },
+          { label: 'KADDUR', headClass: 'bg-[#4ADE80]/20 text-[#15803D]' },
+          { label: 'MUHAMMED', headClass: 'bg-[#C084FC]/20 text-[#7E22CE]' }
         ];
 
         const headerYearPillsEl = document.getElementById('reportsHeaderYearPills');
@@ -5795,8 +5809,8 @@
           const isZero = m.kg <= 0;
           const isPeakMonthKg = !isZero && Number(m.kg) === maxMonthKg;
           const isEven = idx % 2 === 1;
-          const monthColTint = isEven ? 'bg-[#EDF3F8]/75' : 'bg-white';
-          const totalColTint = isPeakMonthKg ? 'bg-blue-50/85' : (isEven ? 'bg-[#EDF3F8]/75' : 'bg-white');
+          const monthColTint = isEven ? 'bg-[#F8FAFC]' : 'bg-white';
+          const totalColTint = isPeakMonthKg ? 'bg-blue-50/45' : (isEven ? 'bg-[#F8FAFC]' : 'bg-white');
           const monthTotalTone = isZero
             ? 'text-slate-300 font-extrabold'
             : (isPeakMonthKg ? 'text-blue-700 font-black' : 'text-slate-900 font-extrabold');
@@ -5808,16 +5822,16 @@
             const cellTone = num <= 0
               ? 'text-slate-300 font-normal'
               : (isTopOp ? 'text-blue-700 font-black' : 'text-slate-800 font-semibold');
-            return `<td class="py-[2.5px] px-0.5 text-[8.5px] tabular-nums text-center whitespace-nowrap ${colTintClass} ${isLast ? '' : 'border-r border-slate-300/80'} leading-tight ${cellTone}">${formatReportCellVal(num)}</td>`;
+            return `<td class="py-[1.5px] px-0.5 text-[8.5px] tabular-nums text-center whitespace-nowrap ${colTintClass} ${isLast ? '' : 'border-r border-slate-300/80'} leading-tight ${cellTone}">${formatReportCellVal(num)}</td>`;
           };
           return `
             <tr class="hover:bg-[#ECFDF5]/45 transition border-b border-slate-300/80">
-              <td class="py-[2.5px] px-1 text-[8.5px] font-bold whitespace-nowrap text-center border-r border-slate-300/80 leading-tight ${monthColTint} ${isZero ? 'text-slate-600' : 'text-slate-900'}">${escapeHtml(m.shortName)}</td>
-              <td class="py-[2.5px] px-1 text-[8.5px] tabular-nums text-center whitespace-nowrap border-r border-slate-400/85 leading-tight ${totalColTint} ${monthTotalTone}">${formatReportCellVal(m.kg)}</td>
-              ${renderOpTd(m.isa, false, 'bg-[#60A5FA]/15')}
-              ${renderOpTd(m.muhiddin, false, 'bg-[#FB7185]/15')}
-              ${renderOpTd(m.kaddur, false, 'bg-[#4ADE80]/15')}
-              ${renderOpTd(m.muhammed, true, 'bg-[#C084FC]/15')}
+              <td class="py-[1.5px] px-1 text-[8.5px] font-bold whitespace-nowrap text-center border-r border-slate-300/80 leading-tight ${monthColTint} ${isZero ? 'text-slate-600' : 'text-slate-900'}">${escapeHtml(m.shortName)}</td>
+              <td class="py-[1.5px] px-1 text-[8.5px] tabular-nums text-center whitespace-nowrap border-r border-slate-400/85 leading-tight ${totalColTint} ${monthTotalTone}">${formatReportCellVal(m.kg)}</td>
+              ${renderOpTd(m.isa, false, 'bg-[#60A5FA]/[0.06]')}
+              ${renderOpTd(m.muhiddin, false, 'bg-[#FB7185]/[0.06]')}
+              ${renderOpTd(m.kaddur, false, 'bg-[#4ADE80]/[0.06]')}
+              ${renderOpTd(m.muhammed, true, 'bg-[#C084FC]/[0.06]')}
             </tr>`;
         }).join('');
 
@@ -5826,10 +5840,10 @@
             <table class="w-full table-fixed border-collapse">
               <thead>
                 <tr class="border-b border-slate-400/85">
-                  <th class="w-[13%] py-1.5 px-1 text-[7.5px] font-extrabold tracking-tight text-center bg-[#184E68] text-white border-r border-slate-400/80 whitespace-nowrap leading-none">${escapeHtml(t('col_month'))}</th>
-                  <th class="w-[21%] py-1.5 px-1 text-[7px] font-extrabold tracking-tight text-center bg-[#184E68] text-white border-r border-slate-400/85 whitespace-nowrap leading-none">${currentLang === 'ar' ? 'الكمية كغ' : 'Üretim Miktarı KG'}</th>
+                  <th class="w-[13%] py-1 px-1 text-[7.5px] font-extrabold tracking-tight text-center bg-[#184E68] text-white border-r border-slate-400/80 whitespace-nowrap leading-none">${escapeHtml(t('col_month'))}</th>
+                  <th class="w-[21%] py-1 px-1 text-[7px] font-extrabold tracking-tight text-center bg-[#184E68] text-white border-r border-slate-400/85 whitespace-nowrap leading-none">${currentLang === 'ar' ? 'الكمية كغ' : 'Üretim Miktarı KG'}</th>
                   ${opHeaderDefs.map((op, opIdx) => `
-                    <th class="w-[16.5%] py-1.5 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center ${op.headClass} ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-slate-400/80' : ''} whitespace-nowrap leading-none">
+                    <th class="w-[16.5%] py-1 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center ${op.headClass} ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-slate-400/80' : ''} whitespace-nowrap leading-none">
                       <span class="truncate block">${escapeHtml(op.label)}</span>
                     </th>
                   `).join('')}
@@ -5837,13 +5851,13 @@
               </thead>
               <tbody>${bodyRowsHtml}</tbody>
               <tfoot>
-                <tr class="border-t border-slate-400/90 bg-[#F4F8F6]">
-                  <td class="py-1.5 px-1 text-[7.5px] font-black uppercase tracking-tight text-center text-slate-800 border-r border-slate-300/85 whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
-                  <td class="py-1.5 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#E4F4EC] text-[#0F5C45] border-r border-slate-400/85 whitespace-nowrap leading-none">${fmt(totalYearlyKg)}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#60A5FA]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#FB7185]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#4ADE80]/20 text-slate-900 border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
-                  <td class="py-1.5 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#C084FC]/20 text-slate-900 whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
+                <tr class="border-t border-slate-400/90 bg-[#F8FAFC]">
+                  <td class="py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center text-slate-800 border-r border-slate-300/85 whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
+                  <td class="py-1 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#ECFDF5]/70 text-[#0F5C45] border-r border-slate-400/85 whitespace-nowrap leading-none">${fmt(totalYearlyKg)}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#60A5FA]/10 text-[#1D4ED8] border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyIsa > 0 ? fmt(totalYearlyIsa) : '-'}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#FB7185]/10 text-[#BE123C] border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyMuhiddin > 0 ? fmt(totalYearlyMuhiddin) : '-'}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#4ADE80]/10 text-[#15803D] border-r border-slate-300/80 whitespace-nowrap leading-none">${totalYearlyKaddur > 0 ? fmt(totalYearlyKaddur) : '-'}</td>
+                  <td class="py-1 px-0.5 text-[8.5px] font-extrabold tabular-nums text-center bg-[#C084FC]/10 text-[#7E22CE] whitespace-nowrap leading-none">${totalYearlyMuhammed > 0 ? fmt(totalYearlyMuhammed) : '-'}</td>
                 </tr>
               </tfoot>
             </table>
@@ -5859,11 +5873,11 @@
 
         barChart.innerHTML = `
           <div class="flex items-stretch gap-1.5 w-full min-w-0 pt-0.5 select-none">
-            <div class="flex flex-col justify-between items-end h-[112px] pb-[1px] shrink-0 text-[7px] font-bold text-slate-400 tabular-nums leading-none">
+            <div class="flex flex-col justify-between items-end h-[98px] pb-[1px] shrink-0 text-[7px] font-bold text-slate-400 tabular-nums leading-none">
               ${yTicks.map(v => `<span>${v === 0 ? '0' : fmt(v)}</span>`).join('')}
             </div>
             <div class="flex-1 min-w-0 flex flex-col">
-              <div class="relative h-[112px] w-full border-b border-slate-400/90 flex flex-col justify-between">
+              <div class="relative h-[98px] w-full border-b border-slate-400/90 flex flex-col justify-between">
                 ${yTicks.slice(0, 4).map(() => `<div class="w-full border-t border-slate-200/85"></div>`).join('')}
                 <div class="absolute inset-x-0 bottom-0 top-0 grid grid-cols-12 gap-[3px] items-end px-0.5">
                   ${monthly.map(m => {
@@ -5897,26 +5911,26 @@
 
         opChartEl.innerHTML = `
           <div class="flex items-stretch gap-1.5 w-full min-w-0 pt-0.5 select-none">
-            <div class="flex flex-col justify-between items-end h-[102px] pb-[1px] shrink-0 text-[6.5px] font-bold text-slate-400 tabular-nums leading-none">
+            <div class="flex flex-col justify-between items-end h-[88px] pb-[1px] shrink-0 text-[6.5px] font-bold text-slate-400 tabular-nums leading-none">
               ${opTicks.map(v => `<span>${v === 0 ? '0' : fmt(v)}</span>`).join('')}
             </div>
             <div class="flex-1 min-w-0 flex flex-col">
-              <div class="op-vertical-track">
-                <div class="grid grid-cols-12 gap-[3px] items-end w-full h-full px-0.5">
+              <div class="op-vertical-track !h-[88px]">
+                <div class="grid grid-cols-12 gap-2.5 sm:gap-3 items-end w-full h-full px-1">
                   ${monthly.map(m => `
-                    <div class="h-full flex items-end justify-center gap-[1px] min-w-0">
+                    <div class="h-full flex items-end justify-center gap-[1.5px] min-w-0">
                       ${opBarDefs.map(op => {
                         const val = Number(m[op.key]) || 0;
                         const hPct = val > 0 ? Math.max(4, Math.min(100, Math.round((val / opAxisTop) * 100))) : 0;
                         return val > 0
-                          ? `<div class="op-vertical-bar ${op.barClass}" style="height: ${hPct}%" title="${escapeHtml(m.name)} · ${escapeHtml(op.name)}: ${fmt(val)} KG"></div>`
-                          : `<div class="op-vertical-bar opacity-0" style="height: 0%"></div>`;
+                          ? `<div class="op-vertical-bar !max-w-[3.5px] sm:!max-w-[4.5px] ${op.barClass}" style="height: ${hPct}%" title="${escapeHtml(m.name)} · ${escapeHtml(op.name)}: ${fmt(val)} KG"></div>`
+                          : `<div class="op-vertical-bar !max-w-[3.5px] sm:!max-w-[4.5px] opacity-0" style="height: 0%"></div>`;
                       }).join('')}
                     </div>
                   `).join('')}
                 </div>
               </div>
-              <div class="grid grid-cols-12 gap-[3px] px-0.5 pt-1">
+              <div class="grid grid-cols-12 gap-2.5 sm:gap-3 px-1 pt-1">
                 ${monthly.map(m => `<span class="text-[7.5px] font-bold text-slate-600 text-center leading-none tracking-tighter truncate">${escapeHtml(m.shortName)}</span>`).join('')}
               </div>
             </div>
