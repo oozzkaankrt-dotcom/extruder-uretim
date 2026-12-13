@@ -5258,10 +5258,7 @@
         }
       } else {
         const restPool = active.filter(o => !runningOrder || o.id !== runningOrder.id);
-        const normalPool = restPool.filter(o => !isLowRemainingRedOrder(o));
-        const redBottomPool = restPool.filter(o => isLowRemainingRedOrder(o));
-        const ordered = [...normalPool, ...redBottomPool];
-        if (runningOrder) ordered.unshift(runningOrder);
+        const ordered = runningOrder ? [runningOrder, ...restPool] : [...restPool];
         active.splice(0, active.length, ...ordered);
       }
 
@@ -5823,9 +5820,6 @@
       const remainingList = filtered
         .filter(o => getWorkStatus(o) !== 'RUNNING')
         .sort((a, b) => {
-          const aRed = isLowRemainingRedOrder(a) ? 1 : 0;
-          const bRed = isLowRemainingRedOrder(b) ? 1 : 0;
-          if (aRed !== bRed) return aRed - bRed;
           const aIsRecentNew = recentlyAddedOrderIds.has(String(a.id)) ? 1 : 0;
           const bIsRecentNew = recentlyAddedOrderIds.has(String(b.id)) ? 1 : 0;
           if (aIsRecentNew !== bIsRecentNew) return bIsRecentNew - aIsRecentNew;
