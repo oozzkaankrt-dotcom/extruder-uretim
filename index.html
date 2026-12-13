@@ -1819,6 +1819,7 @@
     let isApplyingRemoteCloudSnapshot = false;
     let cloudInitializedOnce = false;
     let lastLocalMutationAt = 0;
+    let lastManualSequenceActionAt = 0;
     let lastAppliedCloudUpdatedAt = 0;
     let lastAppliedCloudServerMs = 0;
     let lastSyncedOrderHashes = new Map();
@@ -1991,23 +1992,42 @@
       });
     }
 
-    function preserveLocalManualOrderAcrossOrders(incomingList, fallbackList = []) {
-      const fallbackMap = new Map();
-      (Array.isArray(fallbackList) ? fallbackList : []).forEach(item => {
-        if (item && item.id !== undefined && item.id !== null) {
-          fallbackMap.set(String(item.id), item);
+    function deduplicateOrdersList(rawList) {
+      const byId = new Map();
+      (Array.isArray(rawList) ? rawList : []).forEach(item => {
+        if (!item || item.id === undefined || item.id === null) return;
+        const idKey = String(item.id).trim();
+        if (!idKey || isOrderIdRecentlyDeleted(idKey)) return;
+        const normalized = ensureOrderDates({ ...item });
+        const prev = byId.get(idKey);
+        if (!prev) {
+          byId.set(idKey, normalized);
+          return;
         }
+        const prevTs = Math.max(Number(prev.lastLocalUpdatedAt) || 0, Number(prev.updatedAt) || 0);
+        const nextTs = Math.max(Number(normalized.lastLocalUpdatedAt) || 0, Number(normalized.updatedAt) || 0);
+        byId.set(idKey, nextTs >= prevTs ? normalized : prev);
+      });
+      return Array.from(byId.values());
+    }
+
+    function preserveLocalManualOrderAcrossOrders(incomingList, fallbackList = []) {
+      const dedupedFallback = deduplicateOrdersList(fallbackList);
+      const dedupedIncoming = deduplicateOrdersList(incomingList);
+      const fallbackMap = new Map();
+      dedupedFallback.forEach(item => {
+        fallbackMap.set(String(item.id), item);
       });
 
-      const merged = (Array.isArray(incomingList) ? incomingList : []).map(rawItem => {
-        const item = ensureOrderDates({ ...rawItem });
+      const merged = dedupedIncoming.map(item => {
         const idKey = String(item.id);
         const fb = fallbackMap.get(idKey);
         const manualMeta = localManualOrderSeqMap.get(idKey);
 
         const localSortTs = Math.max(
           Number(fb && fb.orderSortUpdatedAt) || 0,
-          Number(manualMeta && manualMeta.orderSortUpdatedAt) || 0
+          Number(manualMeta && manualMeta.orderSortUpdatedAt) || 0,
+          Number(lastManualSequenceActionAt) || 0
         );
         const remoteSortTs = Number(item.orderSortUpdatedAt) || 0;
 
@@ -2044,28 +2064,40 @@
       const nowMs = Date.now();
       let hasFreshDirty = false;
       pendingOrderMutations.forEach((meta) => {
-        if (meta && (nowMs - (Number(meta.dirtyAt) || 0)) < 12000) {
+        if (meta && (nowMs - (Number(meta.dirtyAt) || 0)) < 30000) {
           hasFreshDirty = true;
         }
       });
-      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || hasFreshDirty || (nowMs - (Number(lastLocalMutationAt) || 0)) < 1500);
+      const hasRecentManualSeq = (nowMs - (Number(lastManualSequenceActionAt) || 0)) < 30000;
+      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || hasFreshDirty || hasRecentManualSeq || (nowMs - (Number(lastLocalMutationAt) || 0)) < 2500);
     }
 
     function markOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
       if (!key) return;
       recentlyDeletedOrderIds.set(key, Date.now());
+      try {
+        const cached = safeReadLocalCache();
+        const existingDeleted = Array.isArray(cached.deletedOrderIds) ? cached.deletedOrderIds : [];
+        const nextDeleted = Array.from(new Set([...existingDeleted.map(String), key])).slice(-200);
+        safeWriteLocalCache({ ...cached, deletedOrderIds: nextDeleted });
+      } catch (e) {}
     }
 
     function isOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
-      if (!key || !recentlyDeletedOrderIds.has(key)) return false;
-      const deletedAt = Number(recentlyDeletedOrderIds.get(key)) || 0;
-      if ((Date.now() - deletedAt) > 120000) {
-        recentlyDeletedOrderIds.delete(key);
-        return false;
+      if (!key) return false;
+      if (recentlyDeletedOrderIds.has(key)) {
+        return true;
       }
-      return true;
+      try {
+        const cached = safeReadLocalCache();
+        if (Array.isArray(cached.deletedOrderIds) && cached.deletedOrderIds.map(String).includes(key)) {
+          recentlyDeletedOrderIds.set(key, Date.now());
+          return true;
+        }
+      } catch (e) {}
+      return false;
     }
 
     function scheduleRealtimeReconnect(delayMs = 2500) {
@@ -2597,6 +2629,12 @@
       const target = entry.order;
       deletedOrdersTrash.splice(trashIndex, 1);
       recentlyDeletedOrderIds.delete(String(target.id));
+      try {
+        const cached = safeReadLocalCache();
+        if (Array.isArray(cached.deletedOrderIds)) {
+          safeWriteLocalCache({ ...cached, deletedOrderIds: cached.deletedOrderIds.filter(x => String(x) !== String(target.id)) });
+        }
+      } catch (e) {}
       const restored = ensureOrderDates({
         ...target,
         cancelled: false,
@@ -4926,6 +4964,7 @@
     }
 
     function normalizeOrderNumbers(movedId = null, desiredNo = null) {
+      orders = deduplicateOrdersList(orders);
       const active = orders.filter(o => !o.closed && !o.cancelled).sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
       const runningOrder = active.find(o => getWorkStatus(o) === 'RUNNING');
 
@@ -4949,6 +4988,9 @@
       }
 
       const sortStamp = movedId !== null ? Date.now() : 0;
+      if (sortStamp > 0) {
+        lastManualSequenceActionAt = Math.max(lastManualSequenceActionAt || 0, sortStamp);
+      }
       let seq = 1;
       active.forEach((o) => {
         const nextNo = getWorkStatus(o) === 'RUNNING' ? 0 : seq++;
@@ -5010,6 +5052,7 @@
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
       return true;
     }
@@ -5282,6 +5325,7 @@
       normalizeOrderNumbers(id, num === 0 ? 1 : num);
       refreshActiveMenus();
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
     }
 
@@ -5343,7 +5387,7 @@
       updateAddedOrdersBadge();
       const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
 
-      let filtered = orders.filter(o => {
+      let filtered = deduplicateOrdersList(orders).filter(o => {
         if (o.closed || o.cancelled) return false;
         return !q ||
           String(o.article || '').toLowerCase().includes(q) ||
@@ -5608,7 +5652,7 @@
 
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
-      const all = orders.filter(o => o.closed || o.workStatus === 'FINISHED');
+      const all = deduplicateOrdersList(orders).filter(o => o.closed || o.workStatus === 'FINISHED');
       const parseCompletedSortTs = (item) => {
         const directMs = Number(item.completedAtMs) || Number(item.lastActionAtMs) || 0;
         if (directMs > 0) return directMs;
@@ -6199,8 +6243,13 @@
 
         const cached = safeReadLocalCache();
         if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+          if (Array.isArray(cached.deletedOrderIds)) {
+            cached.deletedOrderIds.forEach(dId => {
+              if (dId !== undefined && dId !== null) recentlyDeletedOrderIds.set(String(dId), Date.now());
+            });
+          }
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
-            orders = cached.orders.map(o => ensureOrderDates({ ...o }));
+            orders = deduplicateOrdersList(cached.orders);
           }
           if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
             ROLE_PROFILES.forEach(r => {
@@ -6440,10 +6489,11 @@
         roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
       });
       return sanitizeForCloud({
-        orders,
+        orders: deduplicateOrdersList(orders),
         notes: notes.slice(0, 150),
         auditLogs: auditLogs.slice(0, 200),
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
+        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()).slice(-200),
         roleEmailAssignments,
         registeredGmailAccounts,
         pendingGmailAssignments,
@@ -6465,6 +6515,7 @@
         registeredGmailAccounts,
         pendingGmailAssignments,
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
+        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()).slice(-200),
         addedOrderTimestamps,
         updatedAt: ts
       });
@@ -6491,6 +6542,11 @@
         }
         if (Array.isArray(data.deletedOrdersTrash)) {
           deletedOrdersTrash = data.deletedOrdersTrash;
+        }
+        if (Array.isArray(data.deletedOrderIds)) {
+          data.deletedOrderIds.forEach(dId => {
+            if (dId !== undefined && dId !== null) recentlyDeletedOrderIds.set(String(dId), Date.now());
+          });
         }
         if (currentAccountEmail) {
           hasCompletedInitialGmailRegistration = true;
@@ -6549,7 +6605,7 @@
         if (remoteServerMs > 0) lastAppliedCloudServerMs = Math.max(lastAppliedCloudServerMs, remoteServerMs);
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          const filteredRemoteOrders = data.orders.filter(o => o && !isOrderIdRecentlyDeleted(o.id));
+          const filteredRemoteOrders = deduplicateOrdersList(data.orders);
           orders = preserveLocalManualOrderAcrossOrders(filteredRemoteOrders, orders);
           normalizeOrderNumbers();
           lastSyncedOrderHashes.clear();
@@ -6578,6 +6634,11 @@
           auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
         }
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
+        if (Array.isArray(data.deletedOrderIds)) {
+          data.deletedOrderIds.forEach(dId => {
+            if (dId !== undefined && dId !== null) recentlyDeletedOrderIds.set(String(dId), Date.now());
+          });
+        }
         pruneExpiredAuditLogs(Date.now());
 
         if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
@@ -6707,7 +6768,7 @@
           ];
 
           const currentIds = new Set();
-          const snapshotOrders = orders.map(o => ensureOrderDates({ ...o }));
+          const snapshotOrders = deduplicateOrdersList(orders);
           const snapshotDirtyMap = new Map(pendingOrderMutations);
 
           snapshotOrders.forEach(ord => {
@@ -6957,7 +7018,8 @@
           : null;
         const hasOrdersCollection = Boolean(ordersSnap && typeof ordersSnap.forEach === 'function' && ordersSnap.size > 0);
         const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
-        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+        const localCached = safeReadLocalCache();
+        const localCachedUpdatedAt = Number(localCached?.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
@@ -6973,10 +7035,14 @@
               remoteOrdersList.push(clean);
             }
           });
-          if (remoteOrdersList.length > 0) {
+          const dedupedRemoteOrders = deduplicateOrdersList(remoteOrdersList);
+          if (dedupedRemoteOrders.length > 0) {
             isApplyingRemoteCloudSnapshot = true;
             try {
-              orders = remoteOrdersList;
+              const hasLocalOrders = Array.isArray(localCached?.orders) && localCached.orders.length > 0;
+              orders = (hasLocalOrders && localCachedUpdatedAt >= remoteUpdatedAt)
+                ? preserveLocalManualOrderAcrossOrders(orders, dedupedRemoteOrders)
+                : preserveLocalManualOrderAcrossOrders(dedupedRemoteOrders, orders);
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
               orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
@@ -6985,11 +7051,11 @@
             }
           }
           if (remoteData) applyCloudMetadataPayload(remoteData);
-          if (localCachedUpdatedAt > remoteUpdatedAt) {
+          if (localCachedUpdatedAt >= remoteUpdatedAt) {
             await pushAllStateToCloud();
           }
         } else if (hasLegacyUnifiedOrders) {
-          if (localCachedUpdatedAt > remoteUpdatedAt) {
+          if (localCachedUpdatedAt >= remoteUpdatedAt) {
             await pushAllStateToCloud();
           } else {
             applySyncSnapshotPayload(remoteData, false);
