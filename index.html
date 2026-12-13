@@ -1829,6 +1829,7 @@
     let pendingOrderMutations = new Map();
     let cloudSyncQueuePromise = Promise.resolve();
     let broadcastChannelSync = null;
+    let recentlyAddedOrderIds = new Map();
     let localSessionCache = {};
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
@@ -1843,6 +1844,260 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
+
+    function initBrowserTabRealtimeSync() {
+      try {
+        if (typeof BroadcastChannel !== 'undefined' && !broadcastChannelSync) {
+          broadcastChannelSync = new BroadcastChannel('extruder_live_sync_channel');
+          broadcastChannelSync.onmessage = (event) => {
+            try {
+              const msg = event && event.data;
+              if (!msg || msg.type !== 'STATE_SYNC' || !msg.payload) return;
+              applySyncSnapshotPayload(msg.payload, false);
+            } catch (e) {}
+          };
+        }
+      } catch (e) {}
+
+      try {
+        window.addEventListener('storage', (event) => {
+          try {
+            if (!event || !event.newValue) return;
+            if (event.key === STORAGE_KEY) {
+              const parsed = JSON.parse(event.newValue);
+              if (parsed && typeof parsed === 'object') {
+                applySyncSnapshotPayload(parsed, false);
+              }
+            } else if (event.key === GMAIL_SESSION_STORAGE_KEY) {
+              const sessionParsed = JSON.parse(event.newValue);
+              if (sessionParsed && typeof sessionParsed.savedAccountEmail === 'string' && sessionParsed.savedAccountEmail.trim()) {
+                currentAccountEmail = sessionParsed.savedAccountEmail.trim().toLowerCase();
+                hasCompletedInitialGmailRegistration = true;
+                updateHeaderRoleUI();
+              }
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+
+    function resolveFirebaseConfig() {
+      try {
+        if (typeof window.__firebase_config === 'string' && window.__firebase_config.trim()) {
+          const parsed = JSON.parse(window.__firebase_config);
+          if (parsed && typeof parsed === 'object' && parsed.projectId) return parsed;
+        }
+        if (typeof window.__firebase_config === 'object' && window.__firebase_config && window.__firebase_config.projectId) {
+          return window.__firebase_config;
+        }
+      } catch (e) {}
+      return FALLBACK_FIREBASE_CONFIG;
+    }
+
+    function resolveSharedAppId() {
+      try {
+        if (typeof window.__app_id === 'string' && window.__app_id.trim()) {
+          return window.__app_id.trim();
+        }
+      } catch (e) {}
+      return FIXED_SHARED_APP_ID;
+    }
+
+    function resolveServerTimestampMs(rawTs, fallbackMs = 0) {
+      if (typeof rawTs === 'number' && Number.isFinite(rawTs) && rawTs > 0) return rawTs;
+      if (rawTs && typeof rawTs.toMillis === 'function') {
+        const ms = rawTs.toMillis();
+        if (Number.isFinite(ms) && ms > 0) return ms;
+      }
+      if (rawTs && typeof rawTs.seconds === 'number') {
+        return (rawTs.seconds * 1000) + Math.floor((Number(rawTs.nanoseconds) || 0) / 1e6);
+      }
+      return Number(fallbackMs) || 0;
+    }
+
+    function sanitizeForCloud(obj) {
+      try {
+        return JSON.parse(JSON.stringify(obj ?? null));
+      } catch (e) {
+        return obj ?? null;
+      }
+    }
+
+    function computeOrderSyncHash(ord) {
+      if (!ord || typeof ord !== 'object') return '';
+      return JSON.stringify({
+        id: ord.id,
+        orderNo: ord.orderNo,
+        priority: Boolean(ord.priority),
+        period: ord.period || '',
+        createdDate: ord.createdDate || '',
+        completedDate: ord.completedDate || null,
+        lastActionDateTime: ord.lastActionDateTime || '',
+        activeOperator: ord.activeOperator || null,
+        shiftActive: Boolean(ord.shiftActive),
+        shiftSession: ord.shiftSession || null,
+        code: ord.code || '',
+        article: ord.article || '',
+        artive: ord.artive || '',
+        ton: Number(ord.ton) || 0,
+        targetLotKg: ord.targetLotKg ?? null,
+        targetLotDeltaKg: ord.targetLotDeltaKg ?? null,
+        isa: Number(ord.isa) || 0,
+        muhiddin: Number(ord.muhiddin) || 0,
+        kaddur: Number(ord.kaddur) || 0,
+        muhammed: Number(ord.muhammed) || 0,
+        operatorKgExpressions: ord.operatorKgExpressions || {},
+        closed: Boolean(ord.closed),
+        cancelled: Boolean(ord.cancelled),
+        workStatus: ord.workStatus || 'IDLE',
+        orderStartTime: ord.orderStartTime || null,
+        orderEndTime: ord.orderEndTime || null,
+        orderSortUpdatedAt: Number(ord.orderSortUpdatedAt) || 0
+      });
+    }
+
+    function buildSyncSnapshotPayload() {
+      const roleEmailAssignments = {};
+      ROLE_PROFILES.forEach(r => {
+        roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
+      });
+      return {
+        orders: deduplicateOrdersList(orders).map(o => sanitizeForCloud(o)),
+        notes: Array.isArray(notes) ? notes.map(n => sanitizeForCloud(n)) : [],
+        auditLogs: Array.isArray(auditLogs) ? auditLogs.map(a => sanitizeForCloud(a)) : [],
+        deletedOrdersTrash: Array.isArray(deletedOrdersTrash) ? deletedOrdersTrash.map(d => sanitizeForCloud(d)) : [],
+        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()),
+        addedOrderTimestamps: Array.isArray(addedOrderTimestamps) ? [...addedOrderTimestamps] : [],
+        roleEmailAssignments,
+        registeredGmailAccounts: Array.isArray(registeredGmailAccounts) ? [...registeredGmailAccounts] : [],
+        pendingGmailAssignments: Array.isArray(pendingGmailAssignments) ? pendingGmailAssignments.map(p => sanitizeForCloud(p)) : [],
+        savedAccountEmail: currentAccountEmail || '',
+        currentRoleKey: currentRoleKey || 'YONETIM',
+        hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
+        currentLang: currentLang || 'tr',
+        updatedAt: Math.max(Date.now(), Number(lastLocalMutationAt) || 0)
+      };
+    }
+
+    function buildCloudMetadataPayload(pushTimestamp) {
+      const roleEmailAssignments = {};
+      ROLE_PROFILES.forEach(r => {
+        roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
+      });
+      return {
+        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()),
+        addedOrderTimestamps: Array.isArray(addedOrderTimestamps) ? [...addedOrderTimestamps] : [],
+        roleEmailAssignments,
+        registeredGmailAccounts: Array.isArray(registeredGmailAccounts) ? [...registeredGmailAccounts] : [],
+        pendingGmailAssignments: Array.isArray(pendingGmailAssignments) ? pendingGmailAssignments.map(p => sanitizeForCloud(p)) : [],
+        deletedOrdersTrash: Array.isArray(deletedOrdersTrash) ? deletedOrdersTrash.slice(0, 100).map(d => sanitizeForCloud(d)) : [],
+        updatedAt: pushTimestamp
+      };
+    }
+
+    function applyCloudMetadataPayload(snapData) {
+      if (!snapData || typeof snapData !== 'object') return;
+      if (snapData.roleEmailAssignments && typeof snapData.roleEmailAssignments === 'object') {
+        ROLE_PROFILES.forEach(r => {
+          if (Array.isArray(snapData.roleEmailAssignments[r.key])) {
+            r.emails = [...snapData.roleEmailAssignments[r.key]];
+          }
+        });
+      }
+      if (Array.isArray(snapData.registeredGmailAccounts)) {
+        registeredGmailAccounts = snapData.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
+      }
+      if (Array.isArray(snapData.pendingGmailAssignments)) {
+        pendingGmailAssignments = snapData.pendingGmailAssignments.filter(item => item && item.email);
+      }
+      if (Array.isArray(snapData.addedOrderTimestamps)) {
+        addedOrderTimestamps = snapData.addedOrderTimestamps.map(Number).filter(Number.isFinite);
+        pruneExpiredAddedOrders();
+      }
+      if (Array.isArray(snapData.deletedOrdersTrash)) {
+        deletedOrdersTrash = snapData.deletedOrdersTrash;
+      }
+      if (Array.isArray(snapData.deletedOrderIds)) {
+        snapData.deletedOrderIds.forEach(dId => {
+          if (dId !== undefined && dId !== null) {
+            const idStr = String(dId);
+            if (!recentlyAddedOrderIds.has(idStr)) {
+              recentlyDeletedOrderIds.set(idStr, Date.now());
+            }
+          }
+        });
+      }
+      if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
+        const assignedProf = getActiveRoleProfile();
+        currentRoleKey = assignedProf.key;
+        draftRoleKey = assignedProf.key;
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+      }
+      updateHeaderRoleUI();
+      updateAuditTrashBadges();
+    }
+
+    function syncActiveEditModalWithRemoteOrder(remoteOrder) {
+      if (!remoteOrder || editingOrderId !== remoteOrder.id) return;
+      draftOperatorKgValues = {
+        isa: Number(remoteOrder.isa) || 0,
+        muhiddin: Number(remoteOrder.muhiddin) || 0,
+        kaddur: Number(remoteOrder.kaddur) || 0,
+        muhammed: Number(remoteOrder.muhammed) || 0
+      };
+      draftOperatorKgExpressions = {
+        isa: getOrderOperatorExpression(remoteOrder, 'isa'),
+        muhiddin: getOrderOperatorExpression(remoteOrder, 'muhiddin'),
+        kaddur: getOrderOperatorExpression(remoteOrder, 'kaddur'),
+        muhammed: getOrderOperatorExpression(remoteOrder, 'muhammed')
+      };
+      syncTargetLotBadgeUI(remoteOrder);
+      syncModalOperatorRowsUI();
+      updateModalCalculatedTotals();
+      updateModalShiftBanner();
+    }
+
+    function updateLiveSyncStatusUI(stateCode = 'LIVE', customLabel = '') {
+      liveSyncStateCode = String(stateCode || 'LIVE').toUpperCase();
+      liveSyncCustomLabel = String(customLabel || '').trim();
+      const dotEl = document.getElementById('liveSyncDot');
+      const textEl = document.getElementById('liveSyncText');
+      if (!dotEl || !textEl) return;
+
+      dotEl.className = 'w-1.5 h-1.5 rounded-full';
+      if (liveSyncCustomLabel) {
+        textEl.removeAttribute('data-i18n-dynamic');
+        textEl.textContent = liveSyncCustomLabel;
+      }
+
+      if (liveSyncStateCode === 'SYNCING') {
+        dotEl.classList.add('bg-sky-500', 'animate-pulse');
+        if (!liveSyncCustomLabel) {
+          textEl.setAttribute('data-i18n-dynamic', 'sync_syncing');
+          textEl.textContent = t('sync_syncing');
+        }
+      } else if (liveSyncStateCode === 'CONNECTING') {
+        dotEl.classList.add('bg-amber-400', 'animate-pulse');
+        if (!liveSyncCustomLabel) {
+          textEl.setAttribute('data-i18n-dynamic', 'sync_connecting');
+          textEl.textContent = t('sync_connecting');
+        }
+      } else if (liveSyncStateCode === 'OFFLINE') {
+        dotEl.classList.add('bg-rose-500');
+        if (!liveSyncCustomLabel) {
+          textEl.setAttribute('data-i18n-dynamic', 'sync_offline');
+          textEl.textContent = t('sync_offline');
+        }
+      } else {
+        dotEl.classList.add('bg-emerald-500');
+        if (!liveSyncCustomLabel) {
+          textEl.setAttribute('data-i18n-dynamic', 'sync_live');
+          textEl.textContent = t('sync_live');
+        }
+      }
+      applyLiveLockStateToUI();
+    }
 
     function isPreviewEnvironment() {
       try {
@@ -1974,14 +2229,16 @@
           });
         }
       }
-
+      if (patchData && patchData.isNewOrder) {
+        recentlyAddedOrderIds.set(idKey, nowTs);
+      }
       const prev = pendingOrderMutations.get(idKey) || {};
       const nextMap = prev.operatorUpdates instanceof Map ? new Map(prev.operatorUpdates) : new Map();
       if (patchData && typeof patchData === 'object' && patchData.operatorField) {
-        nextMap.set(String(patchData.operatorField), {
-          operatorField: String(patchData.operatorField),
-          operatorValue: Number(patchData.operatorValue) || 0,
-          operatorExpr: String(patchData.operatorExpr || '')
+        nextMap.set(patchData.operatorField, {
+          operatorField: patchData.operatorField,
+          operatorValue: patchData.operatorValue,
+          operatorExpr: patchData.operatorExpr
         });
       }
       pendingOrderMutations.set(idKey, {
@@ -2042,6 +2299,17 @@
         }
         return item;
       });
+
+      const mergedIds = new Set(merged.map(m => String(m.id)));
+      dedupedFallback.forEach(fbItem => {
+        const fbKey = String(fbItem.id);
+        const addedAt = Number(recentlyAddedOrderIds.get(fbKey)) || 0;
+        if (!mergedIds.has(fbKey) && addedAt > 0 && (Date.now() - addedAt) < 120000) {
+          merged.push(fbItem);
+          mergedIds.add(fbKey);
+        }
+      });
+
       return merged;
     }
 
@@ -2072,6 +2340,13 @@
     function isOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
       if (!key) return false;
+      if (recentlyAddedOrderIds.has(key)) {
+        const addedAt = Number(recentlyAddedOrderIds.get(key)) || 0;
+        if ((Date.now() - addedAt) < 120000) {
+          return false;
+        }
+        recentlyAddedOrderIds.delete(key);
+      }
       if (recentlyDeletedOrderIds.has(key)) {
         return true;
       }
@@ -3329,40 +3604,40 @@
     }
 
     function ensureOrderDates(order) {
-  if (!order || typeof order !== 'object') return order;
-  const todayStr = formatTodayDate();
-  if (!order.createdDate) order.createdDate = order.period || todayStr;
-  if (!order.period) order.period = order.createdDate || todayStr;
-  if (!order.lastActionDateTime) {
-    order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
-  }
-  const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
-  const pickerOp = getShiftPickerOperator(order);
-  if (isClosed) {
-    order.closed = true;
-    order.workStatus = 'FINISHED';
-    if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
-    order.shiftActive = false;
-    order.activeOperator = null;
-  } else {
-    order.closed = false;
-    order.cancelled = false;
-    order.completedDate = null;
-    if (typeof order.shiftActive !== 'boolean') {
-      order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
+      if (!order || typeof order !== 'object') return order;
+      const todayStr = formatTodayDate();
+      if (!order.createdDate) order.createdDate = order.period || todayStr;
+      if (!order.period) order.period = order.createdDate || todayStr;
+      if (!order.lastActionDateTime) {
+        order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
+      }
+      const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
+      const pickerOp = getShiftPickerOperator(order);
+      if (isClosed) {
+        order.closed = true;
+        order.workStatus = 'FINISHED';
+        if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
+        order.shiftActive = false;
+        order.activeOperator = null;
+      } else {
+        order.closed = false;
+        order.cancelled = false;
+        order.completedDate = null;
+        if (typeof order.shiftActive !== 'boolean') {
+          order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
+        }
+        order.activeOperator = order.shiftActive ? pickerOp : null;
+      }
+      if (!order.shiftSession || typeof order.shiftSession !== 'object') {
+        order.shiftSession = {
+          operator: order.activeOperator || pickerOp,
+          status: order.shiftActive ? 'ACTIVE' : 'IDLE',
+          startedAt: order.shiftActive ? formatClockTime() : null,
+          endedAt: null
+        };
+      }
+      return order;
     }
-    order.activeOperator = order.shiftActive ? pickerOp : null;
-  }
-  if (!order.shiftSession || typeof order.shiftSession !== 'object') {
-    order.shiftSession = {
-      operator: order.activeOperator || pickerOp,
-      status: order.shiftActive ? 'ACTIVE' : 'IDLE',
-      startedAt: order.shiftActive ? formatClockTime() : null,
-      endedAt: null
-    };
-  }
-  return order;
-}
 
     function getWorkStatus(o) {
       if (!o) return 'IDLE';
@@ -4018,7 +4293,8 @@
           closed: false
         });
         orders.push(newOrder);
-        markOrderDirtyForCloud(newOrder.id);
+        markOrderDirtyForCloud(newOrder.id, { isNewOrder: true });
+        addedOrderTimestamps.push(createdAtMs);
         recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
         createdCount += 1;
       });
@@ -4034,6 +4310,7 @@
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
       flushPendingCloudSyncImmediately();
+      renderOrders();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
     }
 
@@ -4081,7 +4358,8 @@
         closed: false
       });
       orders.push(newOrder);
-      markOrderDirtyForCloud(newOrder.id);
+      markOrderDirtyForCloud(newOrder.id, { isNewOrder: true });
+      addedOrderTimestamps.push(createdAtMs);
       const searchEl = document.getElementById('searchInput');
       if (searchEl && searchEl.value.trim()) {
         searchEl.value = '';
@@ -4095,6 +4373,7 @@
       recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       saveStateToStorage();
       flushPendingCloudSyncImmediately();
+      renderOrders();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
     }
 
@@ -5547,6 +5826,9 @@
           const aRed = isLowRemainingRedOrder(a) ? 1 : 0;
           const bRed = isLowRemainingRedOrder(b) ? 1 : 0;
           if (aRed !== bRed) return aRed - bRed;
+          const aIsRecentNew = recentlyAddedOrderIds.has(String(a.id)) ? 1 : 0;
+          const bIsRecentNew = recentlyAddedOrderIds.has(String(b.id)) ? 1 : 0;
+          if (aIsRecentNew !== bIsRecentNew) return bIsRecentNew - aIsRecentNew;
           return (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id;
         });
       const remainingCardsHtml = remainingList.map(renderOrderCard).join('');
@@ -6242,17 +6524,17 @@
 
         const cached = safeReadLocalCache();
         if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
-          if (Array.isArray(cached.deletedOrderIds)) {
-            cached.deletedOrderIds.forEach(dId => {
-              if (dId !== undefined && dId !== null) recentlyDeletedOrderIds.set(String(dId), Date.now());
-            });
-          }
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
             orders = deduplicateOrdersList(cached.orders);
           }
-          if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
-            ROLE_PROFILES.forEach(r => {
-              if (Array.isArray(cached.roleEmailAssignments[r.key])) r.emails = [...cached.roleEmailAssignments[r.key]];
+          if (Array.isArray(cached.deletedOrderIds)) {
+            cached.deletedOrderIds.forEach(dId => {
+              if (dId !== undefined && dId !== null) {
+                const idStr = String(dId);
+                if (!recentlyAddedOrderIds.has(idStr)) {
+                  recentlyDeletedOrderIds.set(idStr, Date.now());
+                }
+              }
             });
           }
           if (Array.isArray(cached.registeredGmailAccounts)) {
@@ -6265,310 +6547,23 @@
             addedOrderTimestamps = cached.addedOrderTimestamps.map(Number).filter(Number.isFinite);
             pruneExpiredAddedOrders();
           }
-          if (Array.isArray(cached.notes)) notes = cached.notes;
-          if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
-          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
-          auditLogs.forEach(entry => {
-            if (entry && entry.mergedFromStartId) {
-              suppressedAuditIds.add(String(entry.mergedFromStartId));
-            }
-          });
-          auditLogs = auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
-          pruneExpiredAuditLogs(Date.now());
-
+          if (Array.isArray(cached.deletedOrdersTrash)) {
+            deletedOrdersTrash = cached.deletedOrdersTrash;
+          }
           if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
             currentAccountEmail = cached.savedAccountEmail.trim().toLowerCase();
             hasCompletedInitialGmailRegistration = true;
           }
-          if (typeof cached.savedRoleKey === 'string' && ROLE_PROFILES.some(r => r.key === cached.savedRoleKey)) {
-            currentRoleKey = cached.savedRoleKey;
-            draftRoleKey = cached.savedRoleKey;
+          if (typeof cached.currentRoleKey === 'string' && cached.currentRoleKey.trim()) {
+            currentRoleKey = cached.currentRoleKey.trim();
+            draftRoleKey = currentRoleKey;
           }
-          if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
-            const assignedProf = getActiveRoleProfile();
-            currentRoleKey = assignedProf.key;
-            draftRoleKey = assignedProf.key;
+          if (typeof cached.currentLang === 'string' && (cached.currentLang === 'tr' || cached.currentLang === 'ar')) {
+            currentLang = cached.currentLang;
           }
         }
         normalizeOrderNumbers();
-      } catch (e) {
-        orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
-        normalizeOrderNumbers();
-      }
-    }
-
-    function initBrowserTabRealtimeSync() {
-      try {
-        if (typeof BroadcastChannel !== 'undefined') {
-          if (broadcastChannelSync) {
-            try { broadcastChannelSync.close(); } catch (e) {}
-          }
-          broadcastChannelSync = new BroadcastChannel(`extruder_sync_${cloudAppId || FIXED_SHARED_APP_ID}`);
-          broadcastChannelSync.onmessage = (event) => {
-            const msg = event && event.data;
-            if (msg && msg.type === 'STATE_SYNC' && msg.payload) applySyncSnapshotPayload(msg.payload, false);
-          };
-        }
       } catch (e) {}
-
-      try {
-        window.addEventListener('storage', (event) => {
-          if (!event || event.key !== STORAGE_KEY || !event.newValue) return;
-          try {
-            const parsed = JSON.parse(event.newValue);
-            if (parsed && typeof parsed === 'object') applySyncSnapshotPayload(parsed, false);
-          } catch (err) {}
-        });
-      } catch (e) {}
-    }
-
-    function scheduleRenderOrders() {
-      if (ordersSearchDebounceTimer) clearTimeout(ordersSearchDebounceTimer);
-      ordersSearchDebounceTimer = setTimeout(() => {
-        ordersSearchDebounceTimer = null;
-        window.requestAnimationFrame(() => renderOrders());
-      }, 90);
-    }
-
-    function scheduleRenderCompletedOrders() {
-      if (completedSearchDebounceTimer) clearTimeout(completedSearchDebounceTimer);
-      completedSearchDebounceTimer = setTimeout(() => {
-        completedSearchDebounceTimer = null;
-        window.requestAnimationFrame(() => renderCompletedOrders());
-      }, 90);
-    }
-
-    function resolveFirebaseConfig() {
-      try {
-        if (typeof window !== 'undefined' && window.__EXTRUDER_FIREBASE_CONFIG__ && typeof window.__EXTRUDER_FIREBASE_CONFIG__ === 'object') {
-          return window.__EXTRUDER_FIREBASE_CONFIG__;
-        }
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-        }
-      } catch (e) {}
-      if (FALLBACK_FIREBASE_CONFIG && FALLBACK_FIREBASE_CONFIG.apiKey && !String(FALLBACK_FIREBASE_CONFIG.apiKey).startsWith('BURAYA_')) {
-        return FALLBACK_FIREBASE_CONFIG;
-      }
-      return null;
-    }
-
-    function resolveSharedAppId() {
-      try {
-        const fbCfg = resolveFirebaseConfig();
-        if (fbCfg && fbCfg.projectId) return String(fbCfg.projectId).trim();
-        if (typeof window !== 'undefined' && window.__EXTRUDER_SHARED_APP_ID__) {
-          return String(window.__EXTRUDER_SHARED_APP_ID__).trim() || FIXED_SHARED_APP_ID;
-        }
-      } catch (e) {}
-      return FIXED_SHARED_APP_ID;
-    }
-
-    function updateLiveSyncStatusUI(state, customLabel = '') {
-      liveSyncStateCode = state || 'CONNECTING';
-      liveSyncCustomLabel = customLabel || '';
-      const badgeEl = document.getElementById('liveSyncBadge');
-      const dotEl = document.getElementById('liveSyncDot');
-      const textEl = document.getElementById('liveSyncText');
-      if (!badgeEl || !dotEl || !textEl) return;
-
-      if (syncBadgeFallbackTimer) {
-        clearTimeout(syncBadgeFallbackTimer);
-        syncBadgeFallbackTimer = null;
-      }
-
-      if (state === 'LIVE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition cursor-pointer';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_live');
-        textEl.textContent = customLabel || t('sync_live');
-      } else if (state === 'SYNCING') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs active:scale-95 transition cursor-pointer';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
-        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
-        textEl.textContent = customLabel || t('sync_syncing');
-        syncBadgeFallbackTimer = setTimeout(() => {
-          syncBadgeFallbackTimer = null;
-          if (!isCloudPushInFlight) updateLiveSyncStatusUI('LIVE');
-        }, 15000);
-      } else if (state === 'OFFLINE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs active:scale-95 transition cursor-pointer';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
-        textEl.textContent = customLabel || t('sync_offline');
-      } else {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs active:scale-95 transition cursor-pointer';
-        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-        textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
-        textEl.textContent = customLabel || t('sync_connecting');
-      }
-      applyLiveLockStateToUI();
-    }
-
-    function sanitizeForCloud(obj) {
-      return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
-    }
-
-    function resolveServerTimestampMs(tsField, fallbackMs = 0) {
-      if (!tsField) return Number(fallbackMs) || 0;
-      if (typeof tsField === 'number' && Number.isFinite(tsField)) return tsField;
-      if (typeof tsField.toMillis === 'function') {
-        try { return Number(tsField.toMillis()) || 0; } catch (e) {}
-      }
-      if (typeof tsField.seconds === 'number') {
-        return (tsField.seconds * 1000) + Math.floor((Number(tsField.nanoseconds) || 0) / 1e6);
-      }
-      return Number(fallbackMs) || 0;
-    }
-
-    function computeOrderSyncHash(orderObj) {
-      if (!orderObj || typeof orderObj !== 'object') return '';
-      const cloned = sanitizeForCloud(orderObj);
-      delete cloned.updatedAt;
-      delete cloned.lastLocalUpdatedAt;
-      delete cloned.serverUpdatedAt;
-      return JSON.stringify(cloned);
-    }
-
-    function syncActiveEditModalWithRemoteOrder(remoteOrder) {
-      if (!remoteOrder || editingOrderId !== remoteOrder.id) return;
-      const activeEl = document.activeElement;
-      const activeId = activeEl ? activeEl.id : '';
-      const isUserTypingInModal = ['activeOperatorKgInput', 'manualTonInput', 'manualProdInput', 'opBreakdownEditInput'].includes(activeId);
-
-      if (!isUserTypingInModal) {
-        draftOperatorKgValues = {
-          isa: Number(remoteOrder.isa) || 0,
-          muhiddin: Number(remoteOrder.muhiddin) || 0,
-          kaddur: Number(remoteOrder.kaddur) || 0,
-          muhammed: Number(remoteOrder.muhammed) || 0
-        };
-        draftOperatorKgExpressions = {
-          isa: getOrderOperatorExpression(remoteOrder, 'isa'),
-          muhiddin: getOrderOperatorExpression(remoteOrder, 'muhiddin'),
-          kaddur: getOrderOperatorExpression(remoteOrder, 'kaddur'),
-          muhammed: getOrderOperatorExpression(remoteOrder, 'muhammed')
-        };
-
-        const isRunningNow = getWorkStatus(remoteOrder) === 'RUNNING' && Boolean(remoteOrder.shiftActive);
-        const activeOp = isRunningNow ? getActiveOperatorName(remoteOrder) : null;
-        if (pendingModalShift) {
-          if (activeOp) {
-            pendingModalShift.operator = activeOp;
-            pendingModalShift.status = 'ACTIVE';
-            pendingModalShift.startedAt = (remoteOrder.shiftSession && remoteOrder.shiftSession.startedAt) || pendingModalShift.startedAt;
-          } else if (remoteOrder.shiftSession && remoteOrder.shiftSession.status === 'ENDED') {
-            pendingModalShift.status = 'ENDED';
-            pendingModalShift.endedAt = remoteOrder.shiftSession.endedAt || pendingModalShift.endedAt;
-          }
-        }
-        syncModalOperatorRowsUI();
-        updateModalCalculatedTotals();
-        updateModalShiftBanner();
-      } else {
-        const editingOp = pendingModalShift ? pendingModalShift.operator : '';
-        const editingCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === editingOp);
-        OPERATOR_INPUT_CONFIG.forEach(cfg => {
-          if (!editingCfg || cfg.field !== editingCfg.field) {
-            draftOperatorKgValues[cfg.field] = Number(remoteOrder[cfg.field]) || 0;
-            draftOperatorKgExpressions[cfg.field] = getOrderOperatorExpression(remoteOrder, cfg.field);
-            const valEl = document.getElementById(cfg.statValId);
-            if (valEl) valEl.textContent = fmt(draftOperatorKgValues[cfg.field]);
-          }
-        });
-        updateModalCalculatedTotals();
-        updateModalShiftBanner();
-      }
-    }
-
-    function buildSyncSnapshotPayload() {
-      const roleEmailAssignments = {};
-      ROLE_PROFILES.forEach(r => {
-        roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
-      });
-      return sanitizeForCloud({
-        orders: deduplicateOrdersList(orders),
-        notes: notes.slice(0, 150),
-        auditLogs: auditLogs.slice(0, 200),
-        deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
-        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()).slice(-200),
-        roleEmailAssignments,
-        registeredGmailAccounts,
-        pendingGmailAssignments,
-        addedOrderTimestamps,
-        savedAccountEmail: currentAccountEmail || '',
-        savedRoleKey: currentRoleKey || 'IZLEYICI',
-        hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
-        updatedAt: Date.now()
-      });
-    }
-
-    function buildCloudMetadataPayload(ts) {
-      const roleEmailAssignments = {};
-      ROLE_PROFILES.forEach(r => {
-        roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
-      });
-      return sanitizeForCloud({
-        roleEmailAssignments,
-        registeredGmailAccounts,
-        pendingGmailAssignments,
-        deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
-        deletedOrderIds: Array.from(recentlyDeletedOrderIds.keys()).slice(-200),
-        addedOrderTimestamps,
-        updatedAt: ts
-      });
-    }
-
-    function applyCloudMetadataPayload(data) {
-      if (!data || typeof data !== 'object') return;
-      isApplyingRemoteCloudSnapshot = true;
-      try {
-        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
-          ROLE_PROFILES.forEach(r => {
-            if (Array.isArray(data.roleEmailAssignments[r.key])) r.emails = [...data.roleEmailAssignments[r.key]];
-          });
-        }
-        if (Array.isArray(data.registeredGmailAccounts)) {
-          registeredGmailAccounts = data.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
-        }
-        if (Array.isArray(data.pendingGmailAssignments)) {
-          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
-        }
-        if (Array.isArray(data.addedOrderTimestamps)) {
-          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
-          pruneExpiredAddedOrders();
-        }
-        if (Array.isArray(data.deletedOrdersTrash)) {
-          deletedOrdersTrash = data.deletedOrdersTrash;
-        }
-        if (Array.isArray(data.deletedOrderIds)) {
-          data.deletedOrderIds.forEach(dId => {
-            if (dId !== undefined && dId !== null) recentlyDeletedOrderIds.set(String(dId), Date.now());
-          });
-        }
-        if (currentAccountEmail) {
-          hasCompletedInitialGmailRegistration = true;
-          if (isGmailAssignedToAnyRole(currentAccountEmail)) {
-            const assignedProf = getActiveRoleProfile();
-            currentRoleKey = assignedProf.key;
-            draftRoleKey = assignedProf.key;
-            pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
-            document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
-          }
-        }
-        const accountModalEl = document.getElementById('accountModal');
-        if (accountModalEl && !accountModalEl.classList.contains('hidden')) {
-          const activeInput = document.activeElement;
-          const isTypingInAccountModal = activeInput && accountModalEl.contains(activeInput) && activeInput.tagName === 'INPUT';
-          if (!isTypingInAccountModal) openAccountModal();
-        }
-        safeWriteLocalCache(buildSyncSnapshotPayload());
-        refreshAllVisibleViewsFromCloud();
-        updateLiveSyncStatusUI('LIVE');
-      } finally {
-        isApplyingRemoteCloudSnapshot = false;
-      }
     }
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
@@ -6846,12 +6841,11 @@
           });
 
           if (typeof deleteDoc === 'function') {
-            Array.from(lastSyncedOrderHashes.keys()).forEach(existingId => {
-              if (!currentIds.has(existingId)) {
-                lastSyncedOrderHashes.delete(existingId);
-                pendingOrderMutations.delete(existingId);
-                const staleRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', existingId);
-                syncTasks.push(deleteDoc(staleRef).catch(() => {}));
+            recentlyDeletedOrderIds.forEach((delTs, dId) => {
+              const idStr = String(dId);
+              if (idStr && !currentIds.has(idStr)) {
+                const delOrderRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', idStr);
+                syncTasks.push(deleteDoc(delOrderRef).catch(() => {}));
               }
             });
           }
@@ -6868,7 +6862,6 @@
               syncTasks.push(
                 setDoc(noteDocRef, {
                   ...sanitizeForCloud(noteItem),
-                  createdAtMs: Number(noteItem.createdAtMs) || (pushTimestamp - idx),
                   serverUpdatedAt: serverTsToken
                 }, { merge: true }).catch(() => {
                   lastSyncedNoteIds.delete(nId);
@@ -6876,18 +6869,9 @@
               );
             }
           });
-          if (typeof deleteDoc === 'function') {
-            Array.from(lastSyncedNoteIds).forEach(existingNoteId => {
-              if (!currentNoteIds.has(existingNoteId)) {
-                lastSyncedNoteIds.delete(existingNoteId);
-                const staleNoteRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_notes', existingNoteId);
-                syncTasks.push(deleteDoc(staleNoteRef).catch(() => {}));
-              }
-            });
-          }
 
           const currentAuditIds = new Set();
-          auditLogs.slice(0, 200).forEach(logItem => {
+          auditLogs.slice(0, 200).forEach((logItem) => {
             if (!logItem || !logItem.id) return;
             const aId = String(logItem.id);
             if (suppressedAuditIds.has(aId)) return;
@@ -6905,6 +6889,7 @@
               );
             }
           });
+
           if (typeof deleteDoc === 'function') {
             Array.from(lastSyncedAuditIds).forEach(existingAuditId => {
               if (!currentAuditIds.has(existingAuditId)) {
@@ -7097,7 +7082,8 @@
               const normalizedRemote = ensureOrderDates({ ...rawDoc });
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
-              const isDirtyLocally = pendingOrderMutations.has(idKey) || (!existingLocal && (Date.now() - (Number(lastLocalMutationAt) || 0)) < 15000);
+              const isRecentlyAddedLocal = recentlyAddedOrderIds.has(idKey) && ((Date.now() - (Number(recentlyAddedOrderIds.get(idKey)) || 0)) < 120000);
+              const isDirtyLocally = isRecentlyAddedLocal || pendingOrderMutations.has(idKey) || (!existingLocal && (Date.now() - (Number(lastLocalMutationAt) || 0)) < 15000);
               if (isDirtyLocally) {
                 return;
               }
@@ -7143,6 +7129,7 @@
               normalizeOrderNumbers();
               safeWriteLocalCache(buildSyncSnapshotPayload());
               refreshAllVisibleViewsFromCloud();
+              renderOrders();
             }
           } finally {
             isApplyingRemoteCloudSnapshot = false;
