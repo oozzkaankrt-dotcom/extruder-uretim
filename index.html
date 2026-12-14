@@ -1840,6 +1840,7 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
+    let memoryFallbackCache = null;
 
     function isPreviewEnvironment() {
       try {
@@ -6073,6 +6074,9 @@
 
     function safeReadLocalCache() {
       const merged = {};
+      if (memoryFallbackCache && typeof memoryFallbackCache === 'object') {
+        Object.assign(merged, memoryFallbackCache);
+      }
       try {
         const rawMain = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
         if (rawMain) {
@@ -6088,8 +6092,28 @@
           }
         }
       } catch (e) {}
+      try {
+        if (typeof window.name === 'string' && window.name.startsWith('EXTRUDER_STATE_V1:')) {
+          const parsedName = JSON.parse(window.name.slice('EXTRUDER_STATE_V1:'.length));
+          if (parsedName && typeof parsedName === 'object') {
+            if (!merged.orders && Array.isArray(parsedName.orders)) merged.orders = parsedName.orders;
+            if (!merged.updatedAt && parsedName.updatedAt) merged.updatedAt = parsedName.updatedAt;
+            if (!merged.savedAccountEmail && parsedName.savedAccountEmail) merged.savedAccountEmail = parsedName.savedAccountEmail;
+            if (!merged.savedRoleKey && parsedName.savedRoleKey) merged.savedRoleKey = parsedName.savedRoleKey;
+            if (!merged.notes && Array.isArray(parsedName.notes)) merged.notes = parsedName.notes;
+            if (!merged.auditLogs && Array.isArray(parsedName.auditLogs)) merged.auditLogs = parsedName.auditLogs;
+            if (!merged.deletedOrdersTrash && Array.isArray(parsedName.deletedOrdersTrash)) merged.deletedOrdersTrash = parsedName.deletedOrdersTrash;
+            if (!merged.roleEmailAssignments && parsedName.roleEmailAssignments) merged.roleEmailAssignments = parsedName.roleEmailAssignments;
+            if (!merged.registeredGmailAccounts && Array.isArray(parsedName.registeredGmailAccounts)) merged.registeredGmailAccounts = parsedName.registeredGmailAccounts;
+            if (!merged.pendingGmailAssignments && Array.isArray(parsedName.pendingGmailAssignments)) merged.pendingGmailAssignments = parsedName.pendingGmailAssignments;
+            if (!merged.addedOrderTimestamps && Array.isArray(parsedName.addedOrderTimestamps)) merged.addedOrderTimestamps = parsedName.addedOrderTimestamps;
+            if (parsedName.hasCompletedInitialGmailRegistration) merged.hasCompletedInitialGmailRegistration = true;
+          }
+        }
+      } catch (e) {}
       if (Object.keys(merged).length > 0) {
         localSessionCache = { ...localSessionCache, ...merged };
+        memoryFallbackCache = { ...localSessionCache };
         return localSessionCache;
       }
       return localSessionCache && typeof localSessionCache === 'object' ? localSessionCache : {};
@@ -6098,6 +6122,7 @@
     function safeWriteLocalCache(payload) {
       if (!payload || typeof payload !== 'object') return;
       localSessionCache = { ...localSessionCache, ...payload };
+      memoryFallbackCache = { ...localSessionCache };
       try {
         if (window.localStorage) {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
@@ -6108,6 +6133,25 @@
               hasCompletedInitialGmailRegistration: true
             }));
           }
+        }
+      } catch (e) {}
+      try {
+        const compactPayload = JSON.stringify({
+          orders: localSessionCache.orders,
+          notes: (localSessionCache.notes || []).slice(0, 50),
+          auditLogs: (localSessionCache.auditLogs || []).slice(0, 60),
+          deletedOrdersTrash: (localSessionCache.deletedOrdersTrash || []).slice(0, 30),
+          roleEmailAssignments: localSessionCache.roleEmailAssignments,
+          registeredGmailAccounts: localSessionCache.registeredGmailAccounts,
+          pendingGmailAssignments: localSessionCache.pendingGmailAssignments,
+          addedOrderTimestamps: localSessionCache.addedOrderTimestamps,
+          savedAccountEmail: localSessionCache.savedAccountEmail,
+          savedRoleKey: localSessionCache.savedRoleKey,
+          hasCompletedInitialGmailRegistration: localSessionCache.hasCompletedInitialGmailRegistration,
+          updatedAt: localSessionCache.updatedAt || Date.now()
+        });
+        if (compactPayload.length < 1800000) {
+          window.name = `EXTRUDER_STATE_V1:${compactPayload}`;
         }
       } catch (e) {}
     }
@@ -6127,7 +6171,8 @@
         hasCompletedInitialGmailRegistration = false;
 
         const cached = safeReadLocalCache();
-        if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+        const hasExplicitLocalCache = Boolean(cached && typeof cached === 'object' && Object.keys(cached).length > 0 && Array.isArray(cached.orders));
+        if (hasExplicitLocalCache) {
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
             orders = cached.orders.map(o => ensureOrderDates({ ...o }));
           }
@@ -6169,6 +6214,9 @@
             const assignedProf = getActiveRoleProfile();
             currentRoleKey = assignedProf.key;
             draftRoleKey = assignedProf.key;
+          }
+          if (Number(cached.updatedAt) > 0) {
+            lastLocalMutationAt = Math.max(Number(lastLocalMutationAt) || 0, Number(cached.updatedAt));
           }
         }
         normalizeOrderNumbers();
@@ -6886,43 +6934,50 @@
           : null;
         const hasOrdersCollection = Boolean(ordersSnap && typeof ordersSnap.forEach === 'function' && ordersSnap.size > 0);
         const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
-        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+        const localCacheObj = safeReadLocalCache();
+        const localCachedUpdatedAt = Number(localCacheObj?.updatedAt) || 0;
+        const hasLocalOrders = Boolean(Array.isArray(localCacheObj?.orders) && localCacheObj.orders.length > 0);
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
         } else if (hasOrdersCollection) {
-          const remoteOrdersList = [];
-          ordersSnap.forEach(d => {
-            const item = d.data();
-            if (item && item.id !== undefined && item.id !== null && !isOrderIdRecentlyDeleted(item.id)) {
-              const clean = ensureOrderDates({ ...item });
-              delete clean.serverUpdatedAt;
-              remoteOrdersList.push(clean);
-            }
-          });
-          if (remoteOrdersList.length > 0) {
-            isApplyingRemoteCloudSnapshot = true;
-            try {
-              orders = remoteOrdersList;
-              normalizeOrderNumbers();
-              lastSyncedOrderHashes.clear();
-              orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
-            } finally {
-              isApplyingRemoteCloudSnapshot = false;
-            }
-          }
-          if (remoteData) applyCloudMetadataPayload(remoteData);
-          if (localCachedUpdatedAt > remoteUpdatedAt) {
+          const shouldPreferLocal = hasLocalOrders && (localCachedUpdatedAt >= remoteUpdatedAt || (Date.now() - localCachedUpdatedAt) < 300000);
+          if (shouldPreferLocal) {
+            if (remoteData) applyCloudMetadataPayload(remoteData);
             await pushAllStateToCloud();
+          } else {
+            const remoteOrdersList = [];
+            ordersSnap.forEach(d => {
+              const item = d.data();
+              if (item && item.id !== undefined && item.id !== null && !isOrderIdRecentlyDeleted(item.id)) {
+                const clean = ensureOrderDates({ ...item });
+                delete clean.serverUpdatedAt;
+                remoteOrdersList.push(clean);
+              }
+            });
+            if (remoteOrdersList.length > 0) {
+              isApplyingRemoteCloudSnapshot = true;
+              try {
+                orders = remoteOrdersList;
+                normalizeOrderNumbers();
+                lastSyncedOrderHashes.clear();
+                orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
+              } finally {
+                isApplyingRemoteCloudSnapshot = false;
+              }
+            }
+            if (remoteData) applyCloudMetadataPayload(remoteData);
+            safeWriteLocalCache(buildSyncSnapshotPayload());
           }
         } else if (hasLegacyUnifiedOrders) {
-          if (localCachedUpdatedAt > remoteUpdatedAt) {
+          const shouldPreferLocal = hasLocalOrders && (localCachedUpdatedAt >= remoteUpdatedAt || (Date.now() - localCachedUpdatedAt) < 300000);
+          if (shouldPreferLocal) {
             await pushAllStateToCloud();
           } else {
             applySyncSnapshotPayload(remoteData, false);
-            await pushAllStateToCloud();
+            safeWriteLocalCache(buildSyncSnapshotPayload());
           }
         }
 
@@ -6942,6 +6997,8 @@
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
           if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
+          const currentLocalCacheTs = Number(safeReadLocalCache()?.updatedAt) || 0;
+          if (currentLocalCacheTs > 0 && (Date.now() - currentLocalCacheTs) < 120000) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -7108,6 +7165,9 @@
       });
 
       window.addEventListener('pagehide', () => {
+        flushPendingCloudSyncImmediately();
+      });
+      window.addEventListener('beforeunload', () => {
         flushPendingCloudSyncImmediately();
       });
       window.addEventListener('online', () => {
