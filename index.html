@@ -7089,8 +7089,6 @@
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
           if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
-          const currentLocalCacheTs = Number(safeReadLocalCache()?.updatedAt) || 0;
-          if (currentLocalCacheTs > 0 && (Date.now() - currentLocalCacheTs) < 120000) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
