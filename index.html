@@ -1708,6 +1708,7 @@
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+    const ONE_HOUR_MS = 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
 
     const FALLBACK_FIREBASE_CONFIG = {
@@ -2640,12 +2641,76 @@
       return !assignedProf || assignedProf.key === 'IZLEYICI';
     }
 
+    function checkAutoCompleteRedOrders() {
+      const nowMs = Date.now();
+      const nowClock = formatClockTime();
+      const todayStr = formatTodayDate();
+      let movedAny = false;
+
+      orders.forEach(o => {
+        if (!o || o.closed || o.cancelled) return;
+        const isRed = isLowRemainingRedOrder(o);
+        if (isRed) {
+          if (!o.redMarkedAtMs) {
+            o.redMarkedAtMs = Number(o.lastActionAtMs) > 0 ? Number(o.lastActionAtMs) : nowMs;
+            markOrderDirtyForCloud(o.id);
+          } else if ((nowMs - Number(o.redMarkedAtMs)) >= ONE_HOUR_MS) {
+            const op = getActiveOperatorName(o) || (o.shiftSession && o.shiftSession.operator) || null;
+            o.closed = true;
+            o.completedDate = todayStr;
+            o.completedAtMs = nowMs;
+            o.restartedFromCompleted = false;
+            o.workStatus = 'FINISHED';
+            o.shiftActive = false;
+            o.activeOperator = null;
+            o.orderEndTime = nowClock;
+            o.lastActionDateTime = formatDateTimeNow();
+            o.lastActionAtMs = nowMs;
+            o.redMarkedAtMs = null;
+            markOrderDirtyForCloud(o.id);
+            recordAuditLog('MOVED_TO_COMPLETED', 'İş emri 1 saat dolduğu için otomatik bitirildi', `Bitiş saati: ${nowClock}`, o, 0, op || '');
+            movedAny = true;
+          }
+        } else if (o.redMarkedAtMs) {
+          o.redMarkedAtMs = null;
+          markOrderDirtyForCloud(o.id);
+        }
+      });
+
+      if (movedAny) {
+        normalizeOrderNumbers();
+        refreshAllVisibleViewsFromCloud();
+        saveStateToStorage();
+        showToast('Süresi (1 saat) dolan kırmızı iş emri Bitenler listesine aktarıldı');
+      }
+    }
+
     function openGmailOnboardingModal(isWaiting = false) {
+      const modalEl = document.getElementById('gmailOnboardingModal');
+      const noticeEl = document.getElementById('gmailWaitingApprovalNotice');
+      const browseBtnEl = document.getElementById('browseWhileWaitingBtn');
       const inputEl = document.getElementById('onboardingGmailInput');
       if (inputEl && currentAccountEmail) inputEl.value = currentAccountEmail;
-      document.getElementById('gmailWaitingApprovalNotice')?.classList.toggle('hidden', !isWaiting);
-      document.getElementById('browseWhileWaitingBtn')?.classList.toggle('hidden', !isWaiting);
-      document.getElementById('gmailOnboardingModal')?.classList.remove('hidden');
+      if (noticeEl) noticeEl.classList.toggle('hidden', !isWaiting);
+      if (browseBtnEl) browseBtnEl.classList.toggle('hidden', !isWaiting);
+      if (modalEl) modalEl.classList.remove('hidden');
+    }
+
+    function runPeriodicAuditExpirationCheck() {
+      const prevLen = auditLogs.length;
+      pruneExpiredAuditLogs(Date.now());
+      checkAutoCompleteRedOrders();
+      if (auditLogs.length !== prevLen) {
+        updateAuditTrashBadges();
+        if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+          renderAuditAndTrashView();
+        }
+      }
+    }
+
+    function startPeriodicAuditExpirationCheck() {
+      if (expiredAuditCleanupTimer) clearInterval(expiredAuditCleanupTimer);
+      expiredAuditCleanupTimer = setInterval(runPeriodicAuditExpirationCheck, 30000);
     }
 
     function continueBrowsingWhileWaiting() {
@@ -3907,6 +3972,7 @@
           createdDate: today,
           createdAtMs,
           completedDate: null,
+          redMarkedAtMs: null,
           lastActionDateTime: formatDateTimeNow(),
           activeOperator: null,
           shiftActive: false,
@@ -3962,6 +4028,7 @@
         createdDate: today,
         createdAtMs,
         completedDate: null,
+        redMarkedAtMs: null,
         lastActionDateTime: formatDateTimeNow(),
         activeOperator: null,
         shiftActive: false,
@@ -4387,6 +4454,11 @@
           order.operatorKgExpressions[activeCfg.field] = mergedExpr;
           order.lastActionDateTime = formatDateTimeNow();
           order.lastActionAtMs = Date.now();
+          if (isLowRemainingRedOrder(order)) {
+            if (!order.redMarkedAtMs) order.redMarkedAtMs = order.lastActionAtMs;
+          } else {
+            order.redMarkedAtMs = null;
+          }
           draftOperatorKgValues[activeCfg.field] = nextTotalKg;
           draftOperatorKgExpressions[activeCfg.field] = mergedExpr;
           inputEl.value = '';
@@ -4616,6 +4688,11 @@
         order.orderEndTime = nowClock;
         order.lastActionDateTime = formatDateTimeNow();
         order.lastActionAtMs = Date.now();
+        if (isLowRemainingRedOrder(order)) {
+          if (!order.redMarkedAtMs) order.redMarkedAtMs = order.lastActionAtMs;
+        } else {
+          order.redMarkedAtMs = null;
+        }
         expandedIdleOrderId = null;
         order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
@@ -5246,7 +5323,7 @@
     }
 
     function pruneExpiredAddedOrders() {
-      const cutoff = Date.now() - TWENTY_FOUR_HOURS_MS;
+      const cutoff = Date.now() - TWELVE_HOURS_MS;
       addedOrderTimestamps = addedOrderTimestamps.filter(ts => Number(ts) > cutoff);
       addedOrdersCount = addedOrderTimestamps.length;
     }
@@ -5509,6 +5586,7 @@
 
       orders[idx].closed = false;
       orders[idx].completedDate = null;
+      orders[idx].redMarkedAtMs = null;
       orders[idx].restartedFromCompleted = true;
       orders[idx].lastActionDateTime = formatDateTimeNow();
       orders[idx].workStatus = 'IDLE';
@@ -7143,6 +7221,7 @@
       updateLiveSyncStatusUI(isPreviewEnvironment() ? 'LIVE' : 'CONNECTING', isPreviewEnvironment() ? 'Ön İzleme' : '');
       applyTranslations();
       updateHeaderRoleUI();
+      checkAutoCompleteRedOrders();
       switchTab('emirler');
       startPeriodicAuditExpirationCheck();
       initRealtimeCloudSync();
