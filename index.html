@@ -4678,16 +4678,19 @@
         }
 
         const nowClock = formatClockTime();
+        const nowMs = Date.now();
         const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || order.orderStartTime || null;
 
         order.closed = false;
         order.completedDate = null;
-        order.workStatus = 'RUNNING';
+        order.workStatus = 'PAUSED';
         order.shiftActive = false;
         order.activeOperator = null;
         order.orderEndTime = nowClock;
         order.lastActionDateTime = formatDateTimeNow();
-        order.lastActionAtMs = Date.now();
+        order.lastActionAtMs = nowMs;
+        order.lastLocalUpdatedAt = nowMs;
+        lastLocalMutationAt = Math.max(lastLocalMutationAt || 0, nowMs);
         if (isLowRemainingRedOrder(order)) {
           if (!order.redMarkedAtMs) order.redMarkedAtMs = order.lastActionAtMs;
         } else {
@@ -4700,8 +4703,19 @@
         markOrderDirtyForCloud(order.id, targetCfg ? {
           operatorField: targetCfg.field,
           operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
-          operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
-        } : null);
+          operatorExpr: draftOperatorKgExpressions[targetCfg.field] || '',
+          workStatus: 'PAUSED',
+          shiftActive: false,
+          activeOperator: null,
+          shiftSession: order.shiftSession,
+          orderEndTime: nowClock
+        } : {
+          workStatus: 'PAUSED',
+          shiftActive: false,
+          activeOperator: null,
+          shiftSession: order.shiftSession,
+          orderEndTime: nowClock
+        });
 
         if (selectEl) selectEl.value = '';
         if (singleKgInput) singleKgInput.value = '';
@@ -7098,8 +7112,11 @@
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
               const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
-              const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
-              if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
+              const localMs = Math.max(
+                Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0,
+                Number(pendingOrderMutations.get(idKey) && pendingOrderMutations.get(idKey).dirtyAt) || 0
+              );
+              if (pendingOrderMutations.has(idKey) || (localMs > 0 && remoteMs > 0 && remoteMs <= localMs)) {
                 return;
               }
               const incomingHash = computeOrderSyncHash(normalizedRemote);
