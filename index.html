@@ -1967,7 +1967,7 @@
     }
 
     function hasPendingLocalCloudSync() {
-      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0);
+      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0 || recentlyDeletedOrderIds.size > 0);
     }
 
     function markOrderIdRecentlyDeleted(orderId) {
@@ -4666,7 +4666,7 @@
       showToast(`#${order.orderNo || order.id} iş emri tamamlandı`);
     }
 
-    function deleteEditingOrder() {
+    async function deleteEditingOrder() {
       if (!canEditOrDeleteOrderByGmail()) {
         showToast('SİL işlemi yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
@@ -4674,25 +4674,56 @@
       if (editingOrderId === null) return;
       const deletedId = editingOrderId;
       const targetOrder = orders.find(o => o.id === deletedId);
-      if (targetOrder) {
-        const prof = getActiveRoleProfile();
-        deletedOrdersTrash.unshift({
-          order: JSON.parse(JSON.stringify(targetOrder)),
-          deletedAt: formatDateTimeNow(),
-          deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
-        });
-        if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
-        recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
-      }
+      if (!targetOrder) return;
+
+      const prof = getActiveRoleProfile();
+      deletedOrdersTrash.unshift({
+        order: JSON.parse(JSON.stringify(targetOrder)),
+        deletedAt: formatDateTimeNow(),
+        deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
+      });
+      if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
+      recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
+
       markOrderIdRecentlyDeleted(deletedId);
-      markOrderDirtyForCloud(deletedId, { deleted: true });
+      pendingOrderMutations.delete(String(deletedId));
+      lastSyncedOrderHashes.delete(String(deletedId));
       orders = orders.filter(o => o.id !== deletedId);
       closeModal('editModal');
       normalizeOrderNumbers();
       renderOrders();
       renderCompletedOrders();
       renderAuditAndTrashView();
-      saveStateToStorage();
+
+      if (cloudPushDebounceTimer) {
+        clearTimeout(cloudPushDebounceTimer);
+        cloudPushDebounceTimer = null;
+      }
+      lastLocalMutationAt = Date.now();
+      const snapshotPayload = buildSyncSnapshotPayload();
+      snapshotPayload.updatedAt = lastLocalMutationAt;
+      safeWriteLocalCache(snapshotPayload);
+      try {
+        if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload: snapshotPayload });
+      } catch (e) {}
+
+      if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.deleteDoc === 'function') {
+        try {
+          const { doc, deleteDoc, setDoc, serverTimestamp } = window.__fsMod;
+          const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(deletedId));
+          const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+          await Promise.all([
+            deleteDoc(orderDocRef).catch(() => {}),
+            setDoc(unifiedDocRef, {
+              ...buildCloudMetadataPayload(lastLocalMutationAt),
+              orders: sanitizeForCloud(orders),
+              serverUpdatedAt: typeof serverTimestamp === 'function' ? serverTimestamp() : lastLocalMutationAt
+            }, { merge: true }).catch(() => {})
+          ]);
+        } catch (err) {}
+      }
+
+      await pushAllStateToCloud();
       showToast('İş emri çöp kutusuna taşındı');
     }
 
@@ -6116,8 +6147,18 @@
 
         const cached = safeReadLocalCache();
         if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
+          const trashedIdSet = new Set(
+            deletedOrdersTrash
+              .map(entry => entry && entry.order && entry.order.id !== undefined && entry.order.id !== null ? String(entry.order.id) : '')
+              .filter(Boolean)
+          );
+          trashedIdSet.forEach(delId => markOrderIdRecentlyDeleted(delId));
+
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
-            orders = cached.orders.map(o => ensureOrderDates({ ...o }));
+            orders = cached.orders
+              .filter(o => o && o.id !== undefined && o.id !== null && !trashedIdSet.has(String(o.id)))
+              .map(o => ensureOrderDates({ ...o }));
           }
           if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
             ROLE_PROFILES.forEach(r => {
@@ -6136,7 +6177,6 @@
           }
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
-          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
           auditLogs.forEach(entry => {
             if (entry && entry.mergedFromStartId) {
               suppressedAuditIds.add(String(entry.mergedFromStartId));
@@ -6404,6 +6444,12 @@
         }
         if (Array.isArray(data.deletedOrdersTrash)) {
           deletedOrdersTrash = data.deletedOrdersTrash;
+          deletedOrdersTrash.forEach(entry => {
+            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
+              markOrderIdRecentlyDeleted(entry.order.id);
+              orders = orders.filter(o => String(o.id) !== String(entry.order.id));
+            }
+          });
         }
         if (currentAccountEmail) {
           hasCompletedInitialGmailRegistration = true;
@@ -6464,6 +6510,14 @@
 
       isApplyingRemoteCloudSnapshot = true;
       try {
+        if (Array.isArray(data.deletedOrdersTrash)) {
+          deletedOrdersTrash = data.deletedOrdersTrash;
+          deletedOrdersTrash.forEach(entry => {
+            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
+              markOrderIdRecentlyDeleted(entry.order.id);
+            }
+          });
+        }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders
             .filter(o => o && o.id !== undefined && o.id !== null && !isOrderIdRecentlyDeleted(o.id))
@@ -6494,7 +6548,6 @@
           });
           auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
         }
-        if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
         if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
@@ -6711,6 +6764,12 @@
                 syncTasks.push(deleteDoc(staleRef).catch(() => {}));
               }
             });
+            recentlyDeletedOrderIds.forEach((_, deletedKey) => {
+              if (!currentIds.has(String(deletedKey))) {
+                const delRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(deletedKey));
+                syncTasks.push(deleteDoc(delRef).catch(() => {}));
+              }
+            });
           }
 
           const currentNoteIds = new Set();
@@ -6876,6 +6935,14 @@
         const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
         const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
+
+        if (remoteData && Array.isArray(remoteData.deletedOrdersTrash)) {
+          remoteData.deletedOrdersTrash.forEach(entry => {
+            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
+              markOrderIdRecentlyDeleted(entry.order.id);
+            }
+          });
+        }
 
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
