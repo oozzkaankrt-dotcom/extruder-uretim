@@ -642,42 +642,6 @@
       box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
-    .report-vertical-bar {
-      width: 100%;
-      max-width: 13px;
-      min-height: 3px;
-      border-radius: 9999px 9999px 2px 2px;
-      box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12);
-    }
-
-    .op-vertical-track {
-      position: relative;
-      height: 102px;
-      width: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 6px 0 0 0;
-      border-bottom: 1.5px solid #E2E8F0;
-      background: linear-gradient(180deg, rgba(248, 250, 252, 0.4) 0%, rgba(241, 245, 249, 0.6) 100%);
-      background-image: repeating-linear-gradient(
-        to top,
-        rgba(148, 163, 184, 0.13) 0px,
-        rgba(148, 163, 184, 0.13) 1px,
-        transparent 1px,
-        transparent 25.5px
-      );
-      border-radius: 5px 5px 0 0;
-    }
-
-    .op-vertical-bar {
-      width: 100%;
-      max-width: 5px;
-      min-height: 3px;
-      border-radius: 9999px 9999px 1px 1px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-    }
-
     @media (max-width: 380px) {
       .nav-btn span { font-size: 9px; }
       .nav-btn .nav-icon-wrap { padding: 4px; }
@@ -1497,29 +1461,19 @@
         shift_idle_info: (op) => `${op} — Vardiya başlatılmadı`,
         shift_no_operator_info: 'Vardiya başlatmak için bir operatör kutucuğu seçin',
         audit_titles: {
-          SHIFT_START: 'بدء أمر الإنتاج',
-          SHIFT_END: 'إنهاء أمر الإنتاج',
-          KG_ENTRY: 'إدخال كمية الإنتاج (كغ)',
-          ADD_NOTE: 'إضافة ملاحظة وردية',
-          DELETE_NOTE: 'حذف ملاحظة وردية',
-          NEW_ORDER: 'إضافة أمر إنتاج جديد',
-          CREATE_ORDER: 'إنشاء أمر إنتاج',
-          DELETE_ORDER: 'نقل أمر الإنتاج إلى سلة المهملات',
-          RESTORE_ORDER: 'استعادة أمر الإنتاج من سلة المهملات',
-          RESTART_ORDER: 'إعادة تشغيل أمر الإنتاج',
-          MOVED_TO_COMPLETED: 'نقل أمر الإنتاج إلى المكتملة',
-          REORDER_ORDER: 'تغيير ترتيب أمر الإنتاج',
-          UPDATE_ORDER_TON: 'تحديث كمية الطلبية'
-        },
-        audit_prefixes: {
-          start_time: 'وقت البدء',
-          end_time: 'وقت الانتهاء',
-          target: 'الهدف',
-          total: 'الإجمالي',
-          new_order_pos: 'الترتيب الجديد',
-          hour: 'الساعة',
-          production: 'الإنتاج',
-          order: 'الطلبية'
+          SHIFT_START: 'İş emri başlangıcı',
+          SHIFT_END: 'İş emri bitişi',
+          KG_ENTRY: 'İş emri KG girişi',
+          ADD_NOTE: 'Vardiya notu eklendi',
+          DELETE_NOTE: 'Vardiya notu silindi',
+          NEW_ORDER: 'Yeni iş emri eklendi',
+          CREATE_ORDER: 'Toplu yapıştır ile iş emri eklendi',
+          DELETE_ORDER: 'İş emri çöp kutusuna taşındı',
+          RESTORE_ORDER: 'İş emri çöp kutusundan geri alındı',
+          RESTART_ORDER: 'İş emri yeniden başlatıldı',
+          MOVED_TO_COMPLETED: 'İş emri bitenler listesine gitti',
+          REORDER_ORDER: 'İş emri sırası değiştirildi',
+          UPDATE_ORDER_TON: 'Sipariş KG güncellendi'
         }
       },
       ar: {
@@ -1672,16 +1626,6 @@
           MOVED_TO_COMPLETED: 'نقل أمر الإنتاج إلى المكتملة',
           REORDER_ORDER: 'تغيير ترتيب أمر الإنتاج',
           UPDATE_ORDER_TON: 'تحديث كمية الطلبية'
-        },
-        audit_prefixes: {
-          start_time: 'وقت البدء',
-          end_time: 'وقت الانتهاء',
-          target: 'الهدف',
-          total: 'الإجمالي',
-          new_order_pos: 'الترتيب الجديد',
-          hour: 'الساعة',
-          production: 'الإنتاج',
-          order: 'الطلبية'
         }
       }
     };
@@ -1695,6 +1639,7 @@
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+    const SHIFT_END_GRACE_MS = 60 * 1000;
 
     const FALLBACK_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDcDLbU8rJPjTyDtLYuX40uVqOK7IYDMeI",
@@ -1790,6 +1735,7 @@
     let longPressAuditTimer = null;
     let longPressDeleteLogId = null;
     let expiredAuditCleanupTimer = null;
+    let shiftGraceWatcherTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
 
@@ -1827,6 +1773,16 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
+
+    function normalizeOperatorCode(rawOp) {
+      const cleaned = String(rawOp || '').trim().toLocaleUpperCase('tr-TR');
+      if (!cleaned) return '';
+      if (cleaned === 'ISA' || cleaned === 'İSA') return 'İSA';
+      if (cleaned === 'MUHIDDIN' || cleaned === 'MUHİDDİN' || cleaned === 'MUHIDDİN' || cleaned === 'MUHİDDIN') return 'MUHİDDİN';
+      if (cleaned === 'KADDUR') return 'KADDUR';
+      if (cleaned === 'MUHAMMED') return 'MUHAMMED';
+      return OPERATORS.includes(cleaned) ? cleaned : '';
+    }
 
     function isPreviewEnvironment() {
       try {
@@ -2213,7 +2169,7 @@
       try {
         const nowMs = Date.now();
         const prof = getActiveRoleProfile();
-        const actorName = String(explicitActor || prof.label || 'YÖNETİM').trim().toLocaleUpperCase('tr-TR');
+        const actorName = normalizeOperatorCode(explicitActor) || String(explicitActor || prof.label || 'YÖNETİM').trim().toLocaleUpperCase('tr-TR');
         const isOp = OPERATORS.includes(actorName);
         const orderIdVal = order && order.id !== undefined && order.id !== null ? String(order.id) : '';
         const orderLabel = order
@@ -2225,7 +2181,7 @@
             entry &&
             entry.actionType === 'SHIFT_START' &&
             String(entry.orderId || '') === orderIdVal &&
-            (!actorName || String(entry.actor || '').trim().toLocaleUpperCase('tr-TR') === actorName) &&
+            (!actorName || normalizeOperatorCode(entry.actor) === actorName || String(entry.actor || '').trim().toLocaleUpperCase('tr-TR') === actorName) &&
             !entry.shiftCompleted
           );
           if (openStartIdx !== -1) {
@@ -2422,7 +2378,7 @@
             const cleanDetail = currentLang === 'ar'
               ? (item.detailAr || translateAuditTextToArabic(rawDetail, item.actionType))
               : rawDetail;
-            const actorUpper = String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
+            const actorUpper = normalizeOperatorCode(item.actor) || String(item.actor || '').trim().toLocaleUpperCase('tr-TR');
             const operatorBadgeColorMap = {
               'İSA': 'bg-blue-600 text-white border border-blue-700',
               'MUHİDDİN': 'bg-[#146C53] text-white border border-[#0B4635]',
@@ -2452,7 +2408,7 @@
                 class="${auditCardToneClass} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="px-2 py-0.5 rounded-full ${actorBadgeClass} text-[9.5px] font-extrabold shrink-0">${escapeHtml(item.actor)}</span>
+                    <span class="px-2 py-0.5 rounded-full ${actorBadgeClass} text-[9.5px] font-extrabold shrink-0">${escapeHtml(actorUpper)}</span>
                     <span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(rawTitle)}</span>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
@@ -2771,10 +2727,67 @@
         r.kind === 'OPERATOR' && r.operatorCode && Array.isArray(r.emails) &&
         r.emails.some(em => String(em || '').trim().toLowerCase() === normalizedCurrent)
       );
-      return matched ? matched.operatorCode : null;
+      return matched ? normalizeOperatorCode(matched.operatorCode) : null;
+    }
+
+    function getRecentEndedShiftHoldInfo() {
+      const nowMs = Date.now();
+      let activeHold = null;
+      for (const o of (Array.isArray(orders) ? orders : [])) {
+        if (!o || o.closed || o.cancelled) continue;
+        const sess = o.shiftSession && typeof o.shiftSession === 'object' ? o.shiftSession : null;
+        if (!sess || sess.status !== 'ENDED' || o.shiftActive) continue;
+        const endedAtMs = Number(o.shiftEndedAtMs) || Number(sess.endedAtMs) || 0;
+        const opName = normalizeOperatorCode(sess.operator || o.lastEndedOperator || o.activeOperator);
+        if (!endedAtMs || !opName) continue;
+        const remainingMs = SHIFT_END_GRACE_MS - (nowMs - endedAtMs);
+        if (remainingMs > 0) {
+          if (!activeHold || remainingMs > activeHold.remainingMs) {
+            activeHold = { order: o, operator: opName, endedAtMs, remainingMs };
+          }
+        }
+      }
+      return activeHold;
+    }
+
+    function clearExpiredShiftEndHolds() {
+      let clearedAny = false;
+      const nowMs = Date.now();
+      for (const o of (Array.isArray(orders) ? orders : [])) {
+        if (!o || o.closed || o.cancelled) continue;
+        const sess = o.shiftSession && typeof o.shiftSession === 'object' ? o.shiftSession : null;
+        const endedAtMs = Number(o.shiftEndedAtMs) || (sess && Number(sess.endedAtMs)) || 0;
+        if (endedAtMs > 0 && (nowMs - endedAtMs) >= SHIFT_END_GRACE_MS) {
+          o.shiftEndedAtMs = null;
+          if (sess && sess.status === 'ENDED') {
+            sess.endedAtMs = null;
+          }
+          clearedAny = true;
+        }
+      }
+      return clearedAny;
+    }
+
+    function startShiftGraceWatcher() {
+      if (shiftGraceWatcherTimer) clearInterval(shiftGraceWatcherTimer);
+      shiftGraceWatcherTimer = setInterval(() => {
+        const hadHold = Boolean(getRecentEndedShiftHoldInfo());
+        const expiredNow = clearExpiredShiftEndHolds();
+        if (hadHold || expiredNow) {
+          updateHeaderRoleUI();
+          if (!document.getElementById('editModal')?.classList.contains('hidden') && editingOrderId !== null) {
+            updateModalShiftBanner();
+            syncModalOperatorRowsUI();
+          }
+          if (!document.getElementById('tab-emirler')?.classList.contains('hidden')) {
+            renderOrders();
+          }
+        }
+      }, 1000);
     }
 
     function getUserPermissions() {
+      clearExpiredShiftEndHolds();
       const prof = getActiveRoleProfile();
       const isManagement = prof.kind === 'MANAGEMENT';
       const isPlanning = prof.kind === 'PLANNING';
@@ -2782,12 +2795,14 @@
       const isOperator = prof.kind === 'OPERATOR';
       const isViewer = prof.kind === 'VIEWER';
       const gmailMatchedOp = getGmailMatchedOperator();
-      const effectiveOp = isOperator ? (gmailMatchedOp || prof.operatorCode || null) : null;
+      const effectiveOp = isOperator ? (gmailMatchedOp || normalizeOperatorCode(prof.operatorCode) || null) : null;
 
       const runningOrder = getCurrentlyRunningOrder();
       const runningOpName = runningOrder ? getActiveOperatorName(runningOrder) : '';
+      const recentHold = !runningOrder ? getRecentEndedShiftHoldInfo() : null;
+      const blockingOpName = runningOpName || (recentHold ? recentHold.operator : '');
       const isBlockedByAnotherActiveOperator = Boolean(
-        isOperator && runningOrder && runningOpName && (!effectiveOp || runningOpName !== effectiveOp)
+        isOperator && blockingOpName && (!effectiveOp || runningOpName ? (runningOpName && effectiveOp !== runningOpName) : (recentHold && effectiveOp !== recentHold.operator))
       );
       const canOperateNow = isManagement || isTechnician || (isOperator && Boolean(effectiveOp) && !isBlockedByAnotherActiveOperator);
 
@@ -2800,7 +2815,8 @@
         isOperator,
         isViewer: isViewer || isBlockedByAnotherActiveOperator,
         isBlockedByAnotherActiveOperator,
-        activeRunningOperator: runningOpName,
+        activeRunningOperator: blockingOpName,
+        shiftEndGraceRemainingSec: recentHold ? Math.ceil(recentHold.remainingMs / 1000) : 0,
         gmailMatchedOperator: gmailMatchedOp,
         mappedOperator: effectiveOp,
         canStartStopOrder: canOperateNow,
@@ -2832,29 +2848,13 @@
       return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
     }
 
-    function canEditOrDeleteOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return p.isManagement || p.isTechnician;
-    }
-
-    function canRestartOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return !p.isBlockedByAnotherActiveOperator && (p.isManagement || p.isTechnician || p.isOperator);
-    }
-
-    function canDragReorderOrders() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return Boolean(p.isManagement || p.isTechnician);
-    }
-
     function canStartShiftForOperator(opName) {
+      const normalizedOp = normalizeOperatorCode(opName);
+      if (!normalizedOp) return false;
       const p = getUserPermissions();
       if (p.isBlockedByAnotherActiveOperator) return false;
       if (p.isManagement || p.isTechnician) return true;
-      return Boolean(p.isOperator && p.mappedOperator && p.mappedOperator === opName);
+      return Boolean(p.isOperator && p.mappedOperator && normalizeOperatorCode(p.mappedOperator) === normalizedOp);
     }
 
     function guardAction(actionType = '') {
@@ -3124,15 +3124,20 @@
       currentAccountEmail = cleaned;
       hasCompletedInitialGmailRegistration = true;
       if (!registeredGmailAccounts.includes(cleaned)) registeredGmailAccounts.push(cleaned);
-      const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
-        perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
-        (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
+      const matchedProfile = ROLE_PROFILES.find(r =>
+        Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === cleaned)
       );
-      if (matchedProfile) {
+      if (cleaned === GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        currentRoleKey = 'YONETIM';
+        draftRoleKey = 'YONETIM';
+        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== cleaned);
+      } else if (matchedProfile) {
         currentRoleKey = matchedProfile.key;
         draftRoleKey = matchedProfile.key;
-        pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== cleaned);
-      } else if (cleaned !== GMAIL_ADMIN_EMAIL.toLowerCase()) {
+        if (matchedProfile.key !== 'IZLEYICI') {
+          pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== cleaned);
+        }
+      } else {
         currentRoleKey = 'IZLEYICI';
         draftRoleKey = 'IZLEYICI';
         if (!pendingGmailAssignments.some(item => item.email === cleaned)) {
@@ -3140,11 +3145,12 @@
         }
       }
       updateHeaderRoleUI();
+      renderOrders();
       saveStateToStorage();
       openAccountModal();
       if (canManageGmailAssignments()) {
         showToast(`Gmail atama yetkisi aktif: ${GMAIL_ADMIN_EMAIL}`);
-      } else if (matchedProfile) {
+      } else if (matchedProfile && matchedProfile.key !== 'IZLEYICI') {
         showToast(`Aktif atama: ${matchedProfile.label}`);
       } else {
         showToast(`Gmail atamaları yalnızca ${GMAIL_ADMIN_EMAIL} içindir`);
@@ -3231,12 +3237,15 @@
 
     function getActiveOperatorName(order) {
       if (!order || order.shiftActive === false) return '';
-      return OPERATORS.includes(order.activeOperator) ? order.activeOperator : '';
+      const normalized = normalizeOperatorCode(order.activeOperator);
+      return normalized || '';
     }
 
     function getShiftPickerOperator(order) {
-      if (order && OPERATORS.includes(order.activeOperator)) return order.activeOperator;
-      if (order && order.shiftSession && OPERATORS.includes(order.shiftSession.operator)) return order.shiftSession.operator;
+      const normalizedActive = normalizeOperatorCode(order && order.activeOperator);
+      if (normalizedActive) return normalizedActive;
+      const normalizedSessionOp = normalizeOperatorCode(order && order.shiftSession && order.shiftSession.operator);
+      if (normalizedSessionOp) return normalizedSessionOp;
       const idx = Math.max(0, ((Number(order && order.orderNo) || 1) - 1)) % OPERATORS.length;
       return OPERATORS[idx];
     }
@@ -3264,11 +3273,12 @@
         order.activeOperator = null;
       } else {
         order.completedDate = null;
+        const normalizedOp = normalizeOperatorCode(order.activeOperator);
         if (typeof order.shiftActive !== 'boolean') {
-          order.shiftActive = !!(OPERATORS.includes(order.activeOperator) || order.workStatus === 'RUNNING');
+          order.shiftActive = !!(normalizedOp || order.workStatus === 'RUNNING');
         }
         const pickerOp = getShiftPickerOperator(order);
-        order.activeOperator = order.shiftActive ? pickerOp : null;
+        order.activeOperator = order.shiftActive ? (normalizedOp || pickerOp) : null;
       }
       if (!order.shiftSession || typeof order.shiftSession !== 'object') {
         const pickerOp = getShiftPickerOperator(order);
@@ -3278,6 +3288,9 @@
           startedAt: order.shiftActive ? '08:00' : null,
           endedAt: null
         };
+      } else {
+        const sessOp = normalizeOperatorCode(order.shiftSession.operator);
+        if (sessOp) order.shiftSession.operator = sessOp;
       }
       return order;
     }
@@ -3352,7 +3365,7 @@
 
     function openBreakdownPopoverEditor() {
       cancelBreakdownPopoverLongPress();
-      const opName = activeBreakdownPopoverOperator;
+      const opName = normalizeOperatorCode(activeBreakdownPopoverOperator);
       const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
       const order = orders.find(o => o.id === editingOrderId);
       if (!cfg || !order) return;
@@ -3417,7 +3430,7 @@
     function applyBreakdownPopoverKgEdit() {
       cancelBreakdownPopoverLongPress();
       if (!guardLiveConnection()) return;
-      const opName = activeBreakdownPopoverOperator;
+      const opName = normalizeOperatorCode(activeBreakdownPopoverOperator);
       const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
       const order = orders.find(o => o.id === editingOrderId);
       const editInputEl = document.getElementById('opBreakdownEditInput');
@@ -3473,7 +3486,8 @@
     }
 
     function getOperatorBreakdownParts(opName) {
-      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === opName);
+      const normalizedOp = normalizeOperatorCode(opName);
+      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === normalizedOp);
       if (!cfg) return { cfg: null, parts: [], rawExpr: '', totalKg: 0 };
       const order = orders.find(o => o.id === editingOrderId);
       const savedExpr = order ? sanitizeKgExpression(getOrderOperatorExpression(order, cfg.field) || '').replace(/\++$/, '') : '';
@@ -3628,9 +3642,8 @@
           if (order) {
             const nowClock = formatClockTime();
             const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
-            const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-              ? pendingModalShift.operator
-              : getActiveOperatorName(order);
+            const selectedOp = (pendingModalShift && normalizeOperatorCode(pendingModalShift.operator))
+              || getActiveOperatorName(order);
             order.closed = true;
             order.completedDate = formatTodayDate();
             order.completedAtMs = Date.now();
@@ -3800,9 +3813,8 @@
         const inputEl = document.getElementById('manualProdInput');
         if (inputEl && inputEl.value !== '') {
           const roundedProd = Math.round(Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0) * 1000) / 1000;
-          const activeOpName = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-            ? pendingModalShift.operator
-            : (getActiveOperatorName(order) || 'İSA');
+          const activeOpName = normalizeOperatorCode(pendingModalShift && pendingModalShift.operator)
+            || getActiveOperatorName(order) || 'İSA';
           const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOpName) || OPERATOR_INPUT_CONFIG[0];
           const otherOpsTotal = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => (cfg.field === targetCfg.field ? sum : sum + (Number(order[cfg.field]) || 0)), 0);
           const adjustedOpKg = Math.max(0, Math.round((roundedProd - otherOpsTotal) * 1000) / 1000);
@@ -4012,13 +4024,13 @@
       const perms = getUserPermissions();
       if (perms.isBlockedByAnotherActiveOperator || perms.isViewer) return false;
 
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const targetOp = String(opName || (pendingModalShift && pendingModalShift.operator) || shiftOwnerOp || (perms.isOperator ? perms.mappedOperator : '') || '').trim();
-      if (!targetOp || !OPERATORS.includes(targetOp)) return false;
-      if (shiftOwnerOp && targetOp !== shiftOwnerOp) return false;
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const candidateOp = normalizeOperatorCode(opName || (pendingModalShift && pendingModalShift.operator) || shiftOwnerOp || (perms.isOperator ? perms.mappedOperator : ''));
+      if (!candidateOp || !OPERATORS.includes(candidateOp)) return false;
+      if (shiftOwnerOp && candidateOp !== shiftOwnerOp) return false;
 
       if (perms.isManagement || perms.isTechnician) return true;
-      return Boolean(perms.isOperator && perms.mappedOperator && perms.mappedOperator === targetOp);
+      return Boolean(perms.isOperator && perms.mappedOperator && normalizeOperatorCode(perms.mappedOperator) === candidateOp);
     }
 
     function openEditModal(id) {
@@ -4036,7 +4048,7 @@
       const isOrderRunning = (getWorkStatus(order) === 'RUNNING' || Boolean(order.shiftActive) || hasActiveShiftSession) &&
         !(order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive);
       const activeOp = isOrderRunning
-        ? (getActiveOperatorName(order) || (order.shiftSession && OPERATORS.includes(order.shiftSession.operator) ? order.shiftSession.operator : null) || getShiftPickerOperator(order))
+        ? (getActiveOperatorName(order) || normalizeOperatorCode(order.shiftSession && order.shiftSession.operator) || getShiftPickerOperator(order))
         : null;
 
       if (isOrderRunning && activeOp && !order.shiftActive) {
@@ -4160,8 +4172,8 @@
     function syncModalOperatorRowsUI() {
       const order = orders.find(o => o.id === editingOrderId);
       const orderStarted = isOrderStartedForKgInput(order);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : '');
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       if (shiftOwnerOp && pendingModalShift && pendingModalShift.operator !== shiftOwnerOp) {
         pendingModalShift.operator = shiftOwnerOp;
       }
@@ -4232,42 +4244,44 @@
     }
 
     function onOperatorDropdownChange(opName) {
+      const normalizedOp = normalizeOperatorCode(opName);
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      if (order && isOrderStartedForKgInput(order) && shiftOwnerOp && opName !== shiftOwnerOp) {
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      if (order && isOrderStartedForKgInput(order) && shiftOwnerOp && normalizedOp !== shiftOwnerOp) {
         showToast(`Çalışan iş emrinde yalnızca ${shiftOwnerOp} veri girişi yapabilir · Bitişe kadar İzleyici modundasınız`);
         if (pendingModalShift) pendingModalShift.operator = shiftOwnerOp;
         syncModalOperatorRowsUI();
         updateModalShiftBanner();
         return;
       }
-      if (!opName || !OPERATORS.includes(opName)) {
+      if (!normalizedOp || !OPERATORS.includes(normalizedOp)) {
         if (pendingModalShift) pendingModalShift.operator = null;
         syncModalOperatorRowsUI();
         updateModalShiftBanner();
         return;
       }
-      selectOperatorRowByName(opName, true);
+      selectOperatorRowByName(normalizedOp, true);
     }
 
     function selectOperatorRowByName(opName, forceSelect = false) {
-      if (!OPERATORS.includes(opName)) return;
+      const normalizedOp = normalizeOperatorCode(opName);
+      if (!normalizedOp || !OPERATORS.includes(normalizedOp)) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      if (order && isOrderStartedForKgInput(order) && shiftOwnerOp && opName !== shiftOwnerOp) {
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      if (order && isOrderStartedForKgInput(order) && shiftOwnerOp && normalizedOp !== shiftOwnerOp) {
         showToast(`Çalışan iş emrinde yalnızca ${shiftOwnerOp} veri girişi yapabilir · Bitişe kadar İzleyici modundasınız`);
         if (pendingModalShift) pendingModalShift.operator = shiftOwnerOp;
         syncModalOperatorRowsUI();
         updateModalShiftBanner();
         return;
       }
-      const isAlreadySame = !forceSelect && pendingModalShift && pendingModalShift.operator === opName;
-      if (isAlreadySame && !(order && order.shiftActive && getActiveOperatorName(order) === opName)) {
+      const isAlreadySame = !forceSelect && pendingModalShift && normalizeOperatorCode(pendingModalShift.operator) === normalizedOp;
+      if (isAlreadySame && !(order && order.shiftActive && getActiveOperatorName(order) === normalizedOp)) {
         pendingModalShift.operator = null;
       } else {
-        if (!pendingModalShift) pendingModalShift = { operator: opName, status: 'IDLE', startedAt: null, endedAt: null };
-        pendingModalShift.operator = opName;
-        if (order && order.shiftActive && getActiveOperatorName(order) === opName) {
+        if (!pendingModalShift) pendingModalShift = { operator: normalizedOp, status: 'IDLE', startedAt: null, endedAt: null };
+        pendingModalShift.operator = normalizedOp;
+        if (order && order.shiftActive && getActiveOperatorName(order) === normalizedOp) {
           pendingModalShift.status = 'ACTIVE';
           pendingModalShift.startedAt = (order.shiftSession && order.shiftSession.startedAt) || formatClockTime();
         } else {
@@ -4281,8 +4295,8 @@
     function prepareKeyboardFocusForOperatorInput(inputEl, event) {
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : '');
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       const canEdit = Boolean(selectedOp) && canOperatorEnterKgOnOrder(order, selectedOp);
       if (!canEdit) {
         if (event) event.preventDefault();
@@ -4307,8 +4321,8 @@
     function onSingleOperatorInputFocus(inputEl) {
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : '');
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       if (!(Boolean(selectedOp) && canOperatorEnterKgOnOrder(order, selectedOp))) {
         inputEl.readOnly = true;
         inputEl.disabled = true;
@@ -4325,8 +4339,8 @@
     function onSingleOperatorInputBlur(inputEl) {
       if (!inputEl || isEndingShiftInProgress) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
       if (activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
         const cleanedExpr = sanitizeKgExpression(inputEl.value).replace(/\++$/, '');
@@ -4352,8 +4366,8 @@
     function onSingleOperatorKgInput(inputEl) {
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
       if (!(Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name))) {
         inputEl.value = '';
@@ -4376,8 +4390,8 @@
       const inputEl = document.getElementById('activeOperatorKgInput');
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
 
       if (order && activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
@@ -4464,8 +4478,8 @@
       const order = orders.find(o => o.id === editingOrderId);
       const otherRunningOrder = getCurrentlyRunningOrder(order ? order.id : null);
       const hasOtherRunningOrder = Boolean(otherRunningOrder);
-      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
-      const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
+      const shiftOwnerOp = normalizeOperatorCode(getActiveShiftOwnerOperator(order));
+      const selectedOp = shiftOwnerOp || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
 
       if (startBtn) {
         const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
@@ -4477,7 +4491,7 @@
 
       if (endBtn) {
         const perms = getUserPermissions();
-        const activeOpOnOrder = getActiveOperatorName(order);
+        const activeOpOnOrder = normalizeOperatorCode(getActiveOperatorName(order));
         const hasActiveShiftOrSession = Boolean(
           order && !order.closed && (
             (getWorkStatus(order) === 'RUNNING' && order.shiftActive && activeOpOnOrder) ||
@@ -4485,9 +4499,9 @@
             (pendingModalShift && pendingModalShift.status === 'ACTIVE')
           )
         );
-        const canEndByRole = perms.isManagement || perms.isTechnician || (
+        const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
-          (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
+          (!activeOpOnOrder || activeOpOnOrder === normalizeOperatorCode(perms.mappedOperator))
         );
         const canEnd = liveReady && !hasOtherRunningOrder && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
@@ -4501,7 +4515,7 @@
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
 
-      const op = pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null;
+      const op = normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       if (!op) {
         showToast(t('select_operator_first_toast'));
         return;
@@ -4587,8 +4601,8 @@
       try {
         const selectEl = document.getElementById('operatorSelectDropdown');
         const singleKgInput = document.getElementById('activeOperatorKgInput');
-        const activeOpOnOrder = getActiveOperatorName(order);
-        const op = activeOpOnOrder || ((pendingModalShift && OPERATORS.includes(pendingModalShift.operator)) ? pendingModalShift.operator : null);
+        const activeOpOnOrder = normalizeOperatorCode(getActiveOperatorName(order));
+        const op = activeOpOnOrder || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
 
         let enteredShiftKg = 0;
         let targetCfg = null;
@@ -4622,6 +4636,7 @@
         }
 
         const nowClock = formatClockTime();
+        const nowMs = Date.now();
         const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || order.orderStartTime || null;
 
         order.closed = false;
@@ -4630,10 +4645,12 @@
         order.shiftActive = false;
         order.activeOperator = null;
         order.orderEndTime = nowClock;
+        order.shiftEndedAtMs = nowMs;
+        order.lastEndedOperator = op || null;
         order.lastActionDateTime = formatDateTimeNow();
-        order.lastActionAtMs = Date.now();
+        order.lastActionAtMs = nowMs;
         expandedIdleOrderId = null;
-        order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
+        order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock, endedAtMs: nowMs };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
 
         markOrderDirtyForCloud(order.id, targetCfg ? {
@@ -4675,7 +4692,7 @@
       const order = orders.find(o => o.id === targetId);
       if (!order) return;
       const nowClock = formatClockTime();
-      const op = getActiveOperatorName(order) || (pendingModalShift && pendingModalShift.operator) || null;
+      const op = getActiveOperatorName(order) || normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
       order.closed = true;
       order.completedDate = formatTodayDate();
       order.completedAtMs = Date.now();
@@ -6022,10 +6039,12 @@
 
       const prof = getActiveRoleProfile();
       notes.unshift({
+        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         author: String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR'),
         authorEmail: String(currentAccountEmail || '').trim().toLowerCase(),
         text,
-        time: formatDateTimeNow()
+        time: formatDateTimeNow(),
+        createdAtMs: Date.now()
       });
       if (inputEl) inputEl.value = '';
       renderNotes();
@@ -6401,7 +6420,7 @@
         updateModalCalculatedTotals();
         updateModalShiftBanner();
       } else {
-        const editingOp = pendingModalShift ? pendingModalShift.operator : '';
+        const editingOp = normalizeOperatorCode(pendingModalShift && pendingModalShift.operator);
         const editingCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === editingOp);
         OPERATOR_INPUT_CONFIG.forEach(cfg => {
           if (!editingCfg || cfg.field !== editingCfg.field) {
@@ -7172,6 +7191,7 @@
       updateHeaderRoleUI();
       switchTab('emirler');
       startPeriodicAuditExpirationCheck();
+      startShiftGraceWatcher();
       initRealtimeCloudSync();
 
       if (!String(currentAccountEmail || '').trim()) {
