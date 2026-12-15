@@ -1852,10 +1852,9 @@
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (isVerifiedOfflineLocked) return false;
-      if (!cloudSyncDb || !cloudSyncUser) return false;
       if (liveSyncStateCode === 'OFFLINE') return false;
       if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
-      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING' || liveSyncStateCode === 'CONNECTING';
+      return true;
     }
 
     function guardLiveConnection() {
@@ -4002,6 +4001,7 @@
     function openEditModal(id) {
       const order = orders.find(o => o.id === id);
       if (!order) return;
+      if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
 
       const perms = getUserPermissions();
       editingOrderId = id;
@@ -4435,7 +4435,7 @@
     }
 
     function updateModalShiftBanner() {
-      const liveReady = isLiveSyncReady();
+      const liveReady = isLiveSyncReady() || !isVerifiedOfflineLocked;
       const startBtn = document.getElementById('startShiftBtn');
       const endBtn = document.getElementById('endShiftBtn');
       const order = orders.find(o => o.id === editingOrderId);
