@@ -1792,6 +1792,11 @@
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
     let memoryFallbackStorage = {};
+    const OPERATION_SYNC_LOCK = Object.freeze({
+      locked: true,
+      scope: 'commitOperationChange_and_instant_cloud_sync',
+      note: 'Kullanici istegiyle kilit altina alindi; degistirilmesi gerektiginde once onay istenir.'
+    });
 
     function readStorageItem(key) {
       try {
