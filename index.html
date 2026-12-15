@@ -4439,12 +4439,14 @@
       const startBtn = document.getElementById('startShiftBtn');
       const endBtn = document.getElementById('endShiftBtn');
       const order = orders.find(o => o.id === editingOrderId);
+      const otherRunningOrder = getCurrentlyRunningOrder(order ? order.id : null);
+      const hasOtherRunningOrder = Boolean(otherRunningOrder);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
       const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
 
       if (startBtn) {
         const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
-        const canStart = liveReady && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const canStart = liveReady && !hasOtherRunningOrder && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
         startBtn.classList.toggle('opacity-40', !canStart);
         startBtn.classList.toggle('cursor-not-allowed', !canStart);
@@ -4464,7 +4466,7 @@
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = liveReady && hasActiveShiftOrSession && canEndByRole;
+        const canEnd = liveReady && !hasOtherRunningOrder && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('cursor-not-allowed', !canEnd);
