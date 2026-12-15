@@ -3290,10 +3290,23 @@
         order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
       }
       const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
+      const isShiftEnded = Boolean(
+        !isClosed &&
+        order.shiftSession &&
+        order.shiftSession.status === 'ENDED' &&
+        order.shiftActive === false
+      );
       if (isClosed) {
         if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
         order.shiftActive = false;
         order.activeOperator = null;
+      } else if (isShiftEnded) {
+        order.completedDate = null;
+        order.shiftActive = false;
+        order.activeOperator = null;
+        if (!order.workStatus || order.workStatus === 'IDLE' || order.workStatus === 'RESET') {
+          order.workStatus = 'RUNNING';
+        }
       } else {
         order.completedDate = null;
         if (typeof order.shiftActive !== 'boolean') {
@@ -4722,6 +4735,8 @@
         expandedIdleOrderId = null;
         order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
+        lastSyncedOrderHashes.delete(String(order.id));
+        lastAppliedCloudServerMs = 0;
 
         if (selectEl) selectEl.value = '';
         if (singleKgInput) singleKgInput.value = '';
@@ -7155,20 +7170,15 @@
         }
 
         onSnapshot(unifiedDocRef, (docSnap) => {
-          if (!docSnap.exists() || hasPendingLocalCloudSync()) return;
+          if (!docSnap.exists() || isCloudPushInFlight) return;
           const snapData = docSnap.data() || {};
-          const remoteServerMs = resolveServerTimestampMs(snapData.serverUpdatedAt, 0);
-          if (remoteServerMs > 0) {
-            if (remoteServerMs <= lastAppliedCloudServerMs) return;
-            lastAppliedCloudServerMs = remoteServerMs;
-          }
           applyCloudMetadataPayload(snapData);
         }, () => {
           scheduleRealtimeReconnect(2500);
         });
 
         onSnapshot(ordersColRef, (querySnap) => {
-          if (!querySnap || hasPendingLocalCloudSync()) return;
+          if (!querySnap || isCloudPushInFlight) return;
           if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
@@ -7192,13 +7202,14 @@
               const existingLocal = orders.find(o => o.id === docId);
               const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
               const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
-              if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
+              if (localMs > 0 && remoteMs > 0 && (remoteMs + 1000) < localMs) {
                 return;
               }
               const incomingHash = computeOrderSyncHash(normalizedRemote);
-              if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
+              if (lastSyncedOrderHashes.get(idKey) === incomingHash && existingLocal) return;
 
               lastSyncedOrderHashes.set(idKey, incomingHash);
+              pendingOrderMutations.delete(idKey);
               const existingIdx = orders.findIndex(o => o.id === docId);
               if (existingIdx !== -1) {
                 orders[existingIdx] = normalizedRemote;
