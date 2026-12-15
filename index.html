@@ -4749,8 +4749,6 @@
         expandedIdleOrderId = null;
         order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
-        lastSyncedOrderHashes.delete(String(order.id));
-        lastAppliedCloudServerMs = 0;
 
         if (selectEl) selectEl.value = '';
         if (singleKgInput) singleKgInput.value = '';
@@ -4765,30 +4763,77 @@
         updateModalShiftBanner();
         syncModalOperatorRowsUI();
         updateModalCalculatedTotals();
-        commitOperationChange({
-          orderId: order.id,
-          patchData: targetCfg ? {
-            operatorField: targetCfg.field,
-            operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
-            operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
-          } : null,
-          resequence: true,
-          immediateCloud: true,
-          audit: (enteredShiftKg > 0 && targetCfg && op) ? {
-            actionType: 'SHIFT_END',
-            title: 'İş emri bitişi & KG girişi',
-            detail: `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`,
-            order,
-            kgAmount: enteredShiftKg,
-            explicitActor: op
-          } : {
-            actionType: 'SHIFT_END',
-            title: 'İş emri bitişi',
-            detail: `Bitiş saati: ${nowClock}`,
-            order,
-            explicitActor: op || ''
+
+        const auditPayload = (enteredShiftKg > 0 && targetCfg && op)
+          ? {
+              actionType: 'SHIFT_END',
+              title: 'İş emri bitişi & KG girişi',
+              detail: `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`,
+              order,
+              kgAmount: enteredShiftKg,
+              explicitActor: op
+            }
+          : {
+              actionType: 'SHIFT_END',
+              title: 'İş emri bitişi',
+              detail: `Bitiş saati: ${nowClock}`,
+              order,
+              explicitActor: op || ''
+            };
+
+        // BİTİŞ yapıldığında önce yerel/oturum önbelleğini ve tetikleyiciyi anında yaz
+        const immediateTs = Date.now();
+        lastLocalMutationAt = immediateTs;
+        order.lastLocalUpdatedAt = immediateTs;
+        markOrderDirtyForCloud(order.id, targetCfg ? {
+          operatorField: targetCfg.field,
+          operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
+          operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
+        } : null);
+        normalizeOrderNumbers();
+        refreshAllVisibleViewsFromCloud();
+        recordAuditLog(
+          auditPayload.actionType,
+          auditPayload.title,
+          auditPayload.detail,
+          auditPayload.order,
+          auditPayload.kgAmount || 0,
+          auditPayload.explicitActor || ''
+        );
+        const snapNow = buildSyncSnapshotPayload();
+        snapNow.updatedAt = immediateTs;
+        safeWriteLocalCache(snapNow);
+
+        // Firestore'a senkron yazım bitmeden uygulamanın kapanması veya eski verinin geri gelmesi ihtimaline karşı
+        // hem senkronize pushAllStateToCloud çağır hem de doğrudan setDoc ile bitiş kaydını mühürle
+        (async () => {
+          try {
+            if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.setDoc === 'function') {
+              const { doc, setDoc, serverTimestamp } = window.__fsMod;
+              const serverTs = typeof serverTimestamp === 'function' ? serverTimestamp() : immediateTs;
+              const orderRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(order.id));
+              const sharedRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+              const cleanOrder = sanitizeForCloud(order);
+              await Promise.all([
+                setDoc(orderRef, { ...cleanOrder, updatedAt: immediateTs, serverUpdatedAt: serverTs }, { merge: true }),
+                setDoc(sharedRef, {
+                  ...buildCloudMetadataPayload(immediateTs),
+                  orders: sanitizeForCloud(orders),
+                  updatedAt: immediateTs,
+                  serverUpdatedAt: serverTs
+                }, { merge: true })
+              ]);
+              lastSyncedOrderHashes.set(String(order.id), computeOrderSyncHash(order));
+              pendingOrderMutations.delete(String(order.id));
+              updateLiveSyncStatusUI('LIVE');
+            } else {
+              await pushAllStateToCloud();
+            }
+          } catch (e) {
+            await pushAllStateToCloud();
           }
-        });
+        })();
+
         showToast(t('shift_ended_toast', op || 'OPERATÖR', nowClock));
       } finally {
         isEndingShiftInProgress = false;
@@ -7125,7 +7170,8 @@
           : null;
         const hasOrdersCollection = Boolean(ordersSnap && typeof ordersSnap.forEach === 'function' && ordersSnap.size > 0);
         const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
-        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+        const localCached = safeReadLocalCache() || {};
+        const localCachedUpdatedAt = Number(localCached.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (remoteData && Array.isArray(remoteData.deletedOrdersTrash)) {
@@ -7162,12 +7208,23 @@
             isApplyingRemoteCloudSnapshot = true;
             try {
               const mergedMap = new Map();
-              remoteOrdersList.forEach(ro => mergedMap.set(String(ro.id), ro));
+              remoteOrdersList.forEach(ro => {
+                const localMatch = orders.find(lo => String(lo && lo.id) === String(ro.id));
+                const localEndedShift = localMatch && localMatch.shiftSession && localMatch.shiftSession.status === 'ENDED' && localMatch.shiftActive === false;
+                const localMs = Math.max(Number(localMatch?.lastLocalUpdatedAt) || 0, localCachedUpdatedAt);
+                const remoteMs = resolveServerTimestampMs(ro.serverUpdatedAt, Number(ro.updatedAt) || 0);
+                // Eğer yerel cihazda vardiya BİTİŞİ yapılmışsa ve bulut henüz bitişi yansıtmadıysa yerel bitişi koru
+                if (localEndedShift && localMs > remoteMs) {
+                  mergedMap.set(String(ro.id), ensureOrderDates({ ...localMatch }));
+                } else {
+                  mergedMap.set(String(ro.id), ro);
+                }
+              });
               localOnlyRecentOrders.forEach(lo => mergedMap.set(String(lo.id), ensureOrderDates({ ...lo })));
               orders = Array.from(mergedMap.values());
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
-              remoteOrdersList.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
+              Array.from(mergedMap.values()).forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
               localOnlyRecentOrders.forEach(o => markOrderDirtyForCloud(o.id));
             } finally {
               isApplyingRemoteCloudSnapshot = false;
