@@ -1717,7 +1717,7 @@
     ];
 
     const INITIAL_ORDERS = [
-      { id: 1, orderNo: 1, priority: true, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: 'İSA', shiftActive: true, shiftSession: { operator: 'İSA', status: 'ACTIVE', startedAt: '08:00', endedAt: null }, code: 'G1', article: 'ALVEOLE PLASTIQUE PET ŒUF - 15 COMPARTIMENTS - TRANSPARENT 39 GR', artive: 'BOBINE SF-PET 340 760 TRANSPARENT F2', ton: 6131, isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, closed: false, workStatus: 'RUNNING' },
+      { id: 1, orderNo: 1, priority: true, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: null, shiftActive: false, shiftSession: { operator: 'İSA', status: 'IDLE', startedAt: null, endedAt: null }, code: 'G1', article: 'ALVEOLE PLASTIQUE PET ŒUF - 15 COMPARTIMENTS - TRANSPARENT 39 GR', artive: 'BOBINE SF-PET 340 760 TRANSPARENT F2', ton: 6131, isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, closed: false, workStatus: 'IDLE' },
       { id: 2, orderNo: 2, priority: true, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: null, shiftActive: false, shiftSession: { operator: 'MUHİDDİN', status: 'IDLE', startedAt: null, endedAt: null }, code: '36', article: 'BARQUETTE PLASTIQUE PET BISCUITS HAPPY 12 8,5 GR TRANSPARENT 03 GRC1', artive: 'BOBINE SF-PET 350 755 TRANSPARENT F2', ton: 18488, isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, closed: false },
       { id: 4, orderNo: 4, priority: false, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: 'MUHAMMED', code: '36', article: 'BARQUETTE PLASTIQUE PET PACK FAMILY 45 BIG NOIR OPAQUE 12 GR', artive: 'BOBINE SF-PET 240 800 NOIR OPAQUE F3', ton: 74880, isa: 1818, muhiddin: 5816, kaddur: 5330, muhammed: 6224, closed: false },
       { id: 5, orderNo: 5, priority: false, period: '01.11.2026', createdDate: '01.11.2026', completedDate: null, activeOperator: 'İSA', code: '36', article: 'BARQUETTE PLASTIQUE PET PACK FAMILY 45 BIG BLANC OPAQUE 12 GRC1', artive: 'BOBINE SF-PET 240 800 BLANC OPAQUE F3', ton: 17072, isa: 3666, muhiddin: 5432, kaddur: 5876, muhammed: 0, closed: false },
@@ -4439,12 +4439,14 @@
       const startBtn = document.getElementById('startShiftBtn');
       const endBtn = document.getElementById('endShiftBtn');
       const order = orders.find(o => o.id === editingOrderId);
+      const otherRunningOrder = order ? getCurrentlyRunningOrder(order.id) : null;
+      const isBlockedByOtherRunningOrder = Boolean(otherRunningOrder);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
       const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
 
       if (startBtn) {
         const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
-        const canStart = liveReady && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const canStart = liveReady && !isBlockedByOtherRunningOrder && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
         startBtn.classList.toggle('opacity-40', !canStart);
         startBtn.classList.toggle('cursor-not-allowed', !canStart);
@@ -4464,7 +4466,7 @@
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = liveReady && hasActiveShiftOrSession && canEndByRole;
+        const canEnd = liveReady && !isBlockedByOtherRunningOrder && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('cursor-not-allowed', !canEnd);
@@ -4840,7 +4842,45 @@
 
     function normalizeOrderNumbers(movedId = null, desiredNo = null) {
       const active = orders.filter(o => !o.closed && !o.cancelled).sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
-      const runningOrder = active.find(o => getWorkStatus(o) === 'RUNNING');
+      const runningCandidates = active.filter(o => getWorkStatus(o) === 'RUNNING');
+      let runningOrder = null;
+
+      if (runningCandidates.length > 0) {
+        const parseRunningStartStamp = (item) => {
+          const directMs = Number(item.lastActionAtMs) || Number(item.lastLocalUpdatedAt) || 0;
+          if (directMs > 0) return directMs;
+          const timeStr = String(item.orderStartTime || (item.shiftSession && item.shiftSession.startedAt) || '').trim();
+          const tm = timeStr.match(/^(\d{1,2}):(\d{2})$/);
+          if (tm) {
+            return (parseInt(tm[1], 10) * 60) + parseInt(tm[2], 10);
+          }
+          return 0;
+        };
+
+        runningCandidates.sort((a, b) => {
+          const aHasOp = getActiveOperatorName(a) ? 1 : 0;
+          const bHasOp = getActiveOperatorName(b) ? 1 : 0;
+          if (bHasOp !== aHasOp) return bHasOp - aHasOp;
+          const diff = parseRunningStartStamp(b) - parseRunningStartStamp(a);
+          if (diff !== 0) return diff;
+          return (Number(b.id) || 0) - (Number(a.id) || 0);
+        });
+
+        runningOrder = runningCandidates[0];
+        runningCandidates.slice(1).forEach(extra => {
+          extra.workStatus = 'PAUSED';
+          extra.shiftActive = false;
+          extra.activeOperator = null;
+          if (extra.shiftSession && extra.shiftSession.status === 'ACTIVE') {
+            extra.shiftSession = {
+              ...extra.shiftSession,
+              status: 'ENDED',
+              endedAt: formatClockTime()
+            };
+          }
+          markOrderDirtyForCloud(extra.id);
+        });
+      }
 
       if (movedId !== null && desiredNo !== null) {
         manualSequenceLockActive = true;
