@@ -1792,6 +1792,11 @@
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
     let memoryFallbackStorage = {};
+    const OPERATION_SYNC_LOCK = Object.freeze({
+      locked: true,
+      scope: 'commitOperationChange_and_instant_cloud_sync',
+      note: 'Kullanici istegiyle kilit altina alindi; degistirilmesi gerektiginde once onay istenir.'
+    });
 
     function readStorageItem(key) {
       try {
@@ -1972,29 +1977,46 @@
       return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0 || recentlyDeletedOrderIds.size > 0);
     }
 
-    function hasPendingSyncForOrder(orderId) {
-      const idKey = String(orderId ?? '').trim();
-      if (!idKey) return false;
-      if (isOrderIdRecentlyDeleted(idKey)) return true;
-      const dirtyMeta = pendingOrderMutations.get(idKey);
-      if (!dirtyMeta) return false;
-      // Eğer bulut yazımı takılı kalırsa 8 saniye sonra kilidi açıp sunucu verisinin akmasını sağla
-      if ((Date.now() - (Number(dirtyMeta.dirtyAt) || 0)) > 8000) {
-        pendingOrderMutations.delete(idKey);
-        return false;
-      }
-      return true;
-    }
-
     function markOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
       if (!key) return;
       recentlyDeletedOrderIds.set(key, Date.now());
+      const cached = safeReadLocalCache();
+      const prevDeletedIds = Array.isArray(cached && cached.permanentlyDeletedOrderIds) ? cached.permanentlyDeletedOrderIds.map(String) : [];
+      if (!prevDeletedIds.includes(key)) {
+        const nextDeletedIds = [...prevDeletedIds, key].slice(-300);
+        safeWriteLocalCache({
+          ...(cached && typeof cached === 'object' ? cached : {}),
+          permanentlyDeletedOrderIds: nextDeletedIds
+        });
+      }
+    }
+
+    function clearOrderIdRecentlyDeleted(orderId) {
+      const key = String(orderId ?? '').trim();
+      if (!key) return;
+      recentlyDeletedOrderIds.delete(key);
+      const cached = safeReadLocalCache();
+      if (cached && Array.isArray(cached.permanentlyDeletedOrderIds)) {
+        safeWriteLocalCache({
+          ...cached,
+          permanentlyDeletedOrderIds: cached.permanentlyDeletedOrderIds.map(String).filter(id => id !== key)
+        });
+      }
     }
 
     function isOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
-      if (!key || !recentlyDeletedOrderIds.has(key)) return false;
+      if (!key) return false;
+      const inTrashNow = Array.isArray(deletedOrdersTrash) && deletedOrdersTrash.some(
+        entry => entry && entry.order && String(entry.order.id) === key
+      );
+      if (inTrashNow) return true;
+      const cached = safeReadLocalCache();
+      if (cached && Array.isArray(cached.permanentlyDeletedOrderIds) && cached.permanentlyDeletedOrderIds.map(String).includes(key)) {
+        return true;
+      }
+      if (!recentlyDeletedOrderIds.has(key)) return false;
       const deletedAt = Number(recentlyDeletedOrderIds.get(key)) || 0;
       if ((Date.now() - deletedAt) > 120000) {
         recentlyDeletedOrderIds.delete(key);
@@ -2577,7 +2599,7 @@
       if (!entry || !entry.order) return;
       const target = entry.order;
       deletedOrdersTrash.splice(trashIndex, 1);
-      recentlyDeletedOrderIds.delete(String(target.id));
+      clearOrderIdRecentlyDeleted(target.id);
       const restored = ensureOrderDates({
         ...target,
         cancelled: false,
@@ -3304,23 +3326,10 @@
         order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
       }
       const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
-      const isShiftEnded = Boolean(
-        !isClosed &&
-        order.shiftSession &&
-        order.shiftSession.status === 'ENDED' &&
-        order.shiftActive === false
-      );
       if (isClosed) {
         if (!order.completedDate) order.completedDate = order.createdDate || todayStr;
         order.shiftActive = false;
         order.activeOperator = null;
-      } else if (isShiftEnded) {
-        order.completedDate = null;
-        order.shiftActive = false;
-        order.activeOperator = null;
-        if (!order.workStatus || order.workStatus === 'IDLE' || order.workStatus === 'RESET') {
-          order.workStatus = 'RUNNING';
-        }
       } else {
         order.completedDate = null;
         if (typeof order.shiftActive !== 'boolean') {
@@ -3999,6 +4008,7 @@
       parsedItems.forEach((item, idx) => {
         const createdAtMs = baseTime + idx;
         const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
+        clearOrderIdRecentlyDeleted(uniqueOrderId);
         const newOrder = ensureOrderDates({
           id: uniqueOrderId,
           orderNo: orders.filter(o => !o.closed).length + 1,
@@ -4055,6 +4065,7 @@
       const today = formatTodayDate();
       const createdAtMs = Date.now();
       const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
+      clearOrderIdRecentlyDeleted(uniqueOrderId);
       const newOrder = ensureOrderDates({
         id: uniqueOrderId,
         orderNo: orders.filter(o => !o.closed).length + 1,
@@ -4763,77 +4774,30 @@
         updateModalShiftBanner();
         syncModalOperatorRowsUI();
         updateModalCalculatedTotals();
-
-        const auditPayload = (enteredShiftKg > 0 && targetCfg && op)
-          ? {
-              actionType: 'SHIFT_END',
-              title: 'İş emri bitişi & KG girişi',
-              detail: `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`,
-              order,
-              kgAmount: enteredShiftKg,
-              explicitActor: op
-            }
-          : {
-              actionType: 'SHIFT_END',
-              title: 'İş emri bitişi',
-              detail: `Bitiş saati: ${nowClock}`,
-              order,
-              explicitActor: op || ''
-            };
-
-        // BİTİŞ yapıldığında önce yerel/oturum önbelleğini ve tetikleyiciyi anında yaz
-        const immediateTs = Date.now();
-        lastLocalMutationAt = immediateTs;
-        order.lastLocalUpdatedAt = immediateTs;
-        markOrderDirtyForCloud(order.id, targetCfg ? {
-          operatorField: targetCfg.field,
-          operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
-          operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
-        } : null);
-        normalizeOrderNumbers();
-        refreshAllVisibleViewsFromCloud();
-        recordAuditLog(
-          auditPayload.actionType,
-          auditPayload.title,
-          auditPayload.detail,
-          auditPayload.order,
-          auditPayload.kgAmount || 0,
-          auditPayload.explicitActor || ''
-        );
-        const snapNow = buildSyncSnapshotPayload();
-        snapNow.updatedAt = immediateTs;
-        safeWriteLocalCache(snapNow);
-
-        // Firestore'a senkron yazım bitmeden uygulamanın kapanması veya eski verinin geri gelmesi ihtimaline karşı
-        // hem senkronize pushAllStateToCloud çağır hem de doğrudan setDoc ile bitiş kaydını mühürle
-        (async () => {
-          try {
-            if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.setDoc === 'function') {
-              const { doc, setDoc, serverTimestamp } = window.__fsMod;
-              const serverTs = typeof serverTimestamp === 'function' ? serverTimestamp() : immediateTs;
-              const orderRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(order.id));
-              const sharedRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-              const cleanOrder = sanitizeForCloud(order);
-              await Promise.all([
-                setDoc(orderRef, { ...cleanOrder, updatedAt: immediateTs, serverUpdatedAt: serverTs }, { merge: true }),
-                setDoc(sharedRef, {
-                  ...buildCloudMetadataPayload(immediateTs),
-                  orders: sanitizeForCloud(orders),
-                  updatedAt: immediateTs,
-                  serverUpdatedAt: serverTs
-                }, { merge: true })
-              ]);
-              lastSyncedOrderHashes.set(String(order.id), computeOrderSyncHash(order));
-              pendingOrderMutations.delete(String(order.id));
-              updateLiveSyncStatusUI('LIVE');
-            } else {
-              await pushAllStateToCloud();
-            }
-          } catch (e) {
-            await pushAllStateToCloud();
+        commitOperationChange({
+          orderId: order.id,
+          patchData: targetCfg ? {
+            operatorField: targetCfg.field,
+            operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
+            operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
+          } : null,
+          resequence: true,
+          immediateCloud: true,
+          audit: (enteredShiftKg > 0 && targetCfg && op) ? {
+            actionType: 'SHIFT_END',
+            title: 'İş emri bitişi & KG girişi',
+            detail: `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`,
+            order,
+            kgAmount: enteredShiftKg,
+            explicitActor: op
+          } : {
+            actionType: 'SHIFT_END',
+            title: 'İş emri bitişi',
+            detail: `Bitiş saati: ${nowClock}`,
+            order,
+            explicitActor: op || ''
           }
-        })();
-
+        });
         showToast(t('shift_ended_toast', op || 'OPERATÖR', nowClock));
       } finally {
         isEndingShiftInProgress = false;
@@ -5506,7 +5470,7 @@
       const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
 
       let filtered = orders.filter(o => {
-        if (o.closed || o.cancelled) return false;
+        if (o.closed || o.cancelled || isOrderIdRecentlyDeleted(o.id)) return false;
         return !q ||
           String(o.article || '').toLowerCase().includes(q) ||
           String(o.artive || '').toLowerCase().includes(q) ||
@@ -5782,7 +5746,7 @@
 
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
-      const all = orders.filter(o => o.closed);
+      const all = orders.filter(o => o.closed && !isOrderIdRecentlyDeleted(o.id));
       const parseCompletedSortTs = (item) => {
         const directMs = Number(item.completedAtMs) || Number(item.lastActionAtMs) || 0;
         if (directMs > 0) return directMs;
@@ -6377,11 +6341,22 @@
               .map(entry => entry && entry.order && entry.order.id !== undefined && entry.order.id !== null ? String(entry.order.id) : '')
               .filter(Boolean)
           );
-          trashedIdSet.forEach(delId => markOrderIdRecentlyDeleted(delId));
+          if (Array.isArray(cached.permanentlyDeletedOrderIds)) {
+            cached.permanentlyDeletedOrderIds.forEach(delId => {
+              if (delId !== undefined && delId !== null && String(delId).trim()) {
+                recentlyDeletedOrderIds.set(String(delId).trim(), Date.now());
+              }
+            });
+          }
+          trashedIdSet.forEach(delId => {
+            if (!recentlyDeletedOrderIds.has(delId)) {
+              recentlyDeletedOrderIds.set(delId, Date.now());
+            }
+          });
 
-          if (Array.isArray(cached.orders) && cached.orders.length > 0) {
+          if (Array.isArray(cached.orders)) {
             orders = cached.orders
-              .filter(o => o && o.id !== undefined && o.id !== null && !trashedIdSet.has(String(o.id)))
+              .filter(o => o && o.id !== undefined && o.id !== null && !trashedIdSet.has(String(o.id)) && !isOrderIdRecentlyDeleted(o.id))
               .map(o => ensureOrderDates({ ...o }));
           }
           if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
@@ -6616,11 +6591,19 @@
       ROLE_PROFILES.forEach(r => {
         roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
       });
+      const cached = safeReadLocalCache();
+      const permanentlyDeletedOrderIds = Array.from(new Set([
+        ...(Array.isArray(cached && cached.permanentlyDeletedOrderIds) ? cached.permanentlyDeletedOrderIds.map(String) : []),
+        ...Array.from(recentlyDeletedOrderIds.keys()).map(String),
+        ...deletedOrdersTrash.map(e => e && e.order && e.order.id !== undefined ? String(e.order.id) : '').filter(Boolean)
+      ])).slice(-300);
+
       return sanitizeForCloud({
         orders,
         notes: notes.slice(0, 150),
         auditLogs: auditLogs.slice(0, 200),
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
+        permanentlyDeletedOrderIds,
         roleEmailAssignments,
         registeredGmailAccounts,
         pendingGmailAssignments,
@@ -6649,14 +6632,85 @@
 
     function applyCloudMetadataPayload(data) {
       if (!data || typeof data !== 'object') return;
-      const remoteMetaUpdatedAt = Number(data.updatedAt) || 0;
+      isApplyingRemoteCloudSnapshot = true;
+      try {
+        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
+          ROLE_PROFILES.forEach(r => {
+            if (Array.isArray(data.roleEmailAssignments[r.key])) r.emails = [...data.roleEmailAssignments[r.key]];
+          });
+        }
+        if (Array.isArray(data.registeredGmailAccounts)) {
+          registeredGmailAccounts = data.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
+        }
+        if (Array.isArray(data.pendingGmailAssignments)) {
+          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
+        }
+        if (Array.isArray(data.addedOrderTimestamps)) {
+          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
+          pruneExpiredAddedOrders();
+        }
+        if (Array.isArray(data.deletedOrdersTrash)) {
+          deletedOrdersTrash = data.deletedOrdersTrash;
+          deletedOrdersTrash.forEach(entry => {
+            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
+              markOrderIdRecentlyDeleted(entry.order.id);
+              orders = orders.filter(o => String(o.id) !== String(entry.order.id));
+            }
+          });
+        }
+        if (currentAccountEmail) {
+          hasCompletedInitialGmailRegistration = true;
+          if (isGmailAssignedToAnyRole(currentAccountEmail)) {
+            const assignedProf = getActiveRoleProfile();
+            currentRoleKey = assignedProf.key;
+            draftRoleKey = assignedProf.key;
+            pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
+            document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+          }
+        }
+        const accountModalEl = document.getElementById('accountModal');
+        if (accountModalEl && !accountModalEl.classList.contains('hidden')) {
+          const activeInput = document.activeElement;
+          const isTypingInAccountModal = activeInput && accountModalEl.contains(activeInput) && activeInput.tagName === 'INPUT';
+          if (!isTypingInAccountModal) openAccountModal();
+        }
+        safeWriteLocalCache(buildSyncSnapshotPayload());
+        refreshAllVisibleViewsFromCloud();
+        updateLiveSyncStatusUI('LIVE');
+      } finally {
+        isApplyingRemoteCloudSnapshot = false;
+      }
+    }
+
+    function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
+      if (!data || typeof data !== 'object') return;
+      if (!includeSessionIdentity && hasPendingLocalCloudSync()) {
+        queuedRemoteSnapshotPayload = data;
+        return;
+      }
+
+      const remoteServerMs = resolveServerTimestampMs(data.serverUpdatedAt, 0);
+      const remoteUpdatedAt = Number(data.updatedAt) || 0;
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
-      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt || 0);
-      const hasLocalEndedShift = orders.some(o =>
-        o && o.shiftSession && o.shiftSession.status === 'ENDED' && o.shiftActive === false &&
-        (Number(o.lastLocalUpdatedAt) > 0 || effectiveLocalUpdatedAt > 0)
-      );
-      if (effectiveLocalUpdatedAt > 0 && (remoteMetaUpdatedAt === 0 || remoteMetaUpdatedAt < effectiveLocalUpdatedAt) && (hasLocalEndedShift || hasPendingLocalCloudSync())) {
+      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
+
+      if (remoteServerMs > 0) {
+        if (remoteServerMs <= lastAppliedCloudServerMs && !includeSessionIdentity) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+      } else {
+        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt <= effectiveLocalUpdatedAt && !includeSessionIdentity) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+        if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+      }
+
+      if (!includeSessionIdentity && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6668,31 +6722,46 @@
           deletedOrdersTrash.forEach(entry => {
             if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
               markOrderIdRecentlyDeleted(entry.order.id);
-              orders = orders.filter(o => String(o.id) !== String(entry.order.id));
             }
           });
         }
-        if (Array.isArray(data.orders) && data.orders.length > 0 && !(effectiveLocalUpdatedAt > 0 && (remoteMetaUpdatedAt === 0 || remoteMetaUpdatedAt < effectiveLocalUpdatedAt) && hasLocalEndedShift)) {
-          const remoteById = new Map();
-          data.orders.forEach(ro => {
-            if (ro && ro.id !== undefined && ro.id !== null && !isOrderIdRecentlyDeleted(ro.id)) {
-              remoteById.set(String(ro.id), ro);
-            }
-          });
-          orders = orders.map(localOrd => {
-            if (!localOrd || localOrd.id === undefined) return localOrd;
-            const remMatch = remoteById.get(String(localOrd.id));
-            if (!remMatch) return localOrd;
-            const localEndedShift = localOrd.shiftSession && localOrd.shiftSession.status === 'ENDED' && localOrd.shiftActive === false;
-            const localMs = Math.max(Number(localOrd.lastLocalUpdatedAt) || 0, localEndedShift ? effectiveLocalUpdatedAt : 0);
-            const remoteMs = resolveServerTimestampMs(remMatch.serverUpdatedAt, Number(remMatch.updatedAt) || remoteMetaUpdatedAt || 0);
-            if (localEndedShift && (remoteMs === 0 || localMs >= remoteMs)) {
-              return ensureOrderDates({ ...localOrd });
-            }
-            return ensureOrderDates({ ...remMatch });
-          });
+        if (Array.isArray(data.orders) && data.orders.length > 0) {
+          orders = data.orders
+            .filter(o => o && o.id !== undefined && o.id !== null && !isOrderIdRecentlyDeleted(o.id))
+            .map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
+          lastSyncedOrderHashes.clear();
+          orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
         }
+        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
+          ROLE_PROFILES.forEach(r => {
+            if (Array.isArray(data.roleEmailAssignments[r.key])) r.emails = [...data.roleEmailAssignments[r.key]];
+          });
+        }
+        if (Array.isArray(data.registeredGmailAccounts)) {
+          registeredGmailAccounts = data.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
+        }
+        if (Array.isArray(data.pendingGmailAssignments)) {
+          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
+        }
+        if (Array.isArray(data.addedOrderTimestamps)) {
+          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
+          pruneExpiredAddedOrders();
+        }
+        if (Array.isArray(data.notes)) notes = data.notes;
+        if (Array.isArray(data.auditLogs)) {
+          data.auditLogs.forEach(entry => {
+            if (entry && entry.mergedFromStartId) suppressedAuditIds.add(String(entry.mergedFromStartId));
+          });
+          auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
+        }
+        pruneExpiredAuditLogs(Date.now());
+
+        if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
+          currentAccountEmail = data.savedAccountEmail.trim().toLowerCase();
+          hasCompletedInitialGmailRegistration = true;
+        }
+
         if (currentAccountEmail) {
           hasCompletedInitialGmailRegistration = true;
           if (isGmailAssignedToAnyRole(currentAccountEmail)) {
@@ -7081,8 +7150,7 @@
           : null;
         const hasOrdersCollection = Boolean(ordersSnap && typeof ordersSnap.forEach === 'function' && ordersSnap.size > 0);
         const hasLegacyUnifiedOrders = Boolean(remoteData && Array.isArray(remoteData.orders) && remoteData.orders.length > 0);
-        const localCached = safeReadLocalCache() || {};
-        const localCachedUpdatedAt = Number(localCached.updatedAt) || 0;
+        const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
         if (remoteData && Array.isArray(remoteData.deletedOrdersTrash)) {
@@ -7120,23 +7188,19 @@
             try {
               const mergedMap = new Map();
               remoteOrdersList.forEach(ro => {
-                const localMatch = orders.find(lo => String(lo && lo.id) === String(ro.id));
-                const localEndedShift = localMatch && localMatch.shiftSession && localMatch.shiftSession.status === 'ENDED' && localMatch.shiftActive === false;
-                const localActiveShift = localMatch && localMatch.shiftActive === true && getWorkStatus(localMatch) === 'RUNNING';
-                const localMs = Math.max(Number(localMatch?.lastLocalUpdatedAt) || 0, localCachedUpdatedAt);
-                const remoteMs = resolveServerTimestampMs(ro.serverUpdatedAt, Number(ro.updatedAt) || 0);
-                // Yerel cihazda daha yeni bir BAŞLAT veya BİTİŞ kaydı varsa sunucudaki gecikmeli paketin bunu ezmesini önle
-                if ((localEndedShift || localActiveShift) && (localMs > remoteMs || (Number(localMatch?.lastLocalUpdatedAt) || 0) > 0)) {
-                  mergedMap.set(String(ro.id), ensureOrderDates({ ...localMatch }));
-                } else {
-                  mergedMap.set(String(ro.id), ro);
-                }
+                if (!isOrderIdRecentlyDeleted(ro.id)) mergedMap.set(String(ro.id), ro);
               });
-              localOnlyRecentOrders.forEach(lo => mergedMap.set(String(lo.id), ensureOrderDates({ ...lo })));
+              localOnlyRecentOrders.forEach(lo => {
+                if (!isOrderIdRecentlyDeleted(lo.id)) mergedMap.set(String(lo.id), ensureOrderDates({ ...lo }));
+              });
               orders = Array.from(mergedMap.values());
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
-              Array.from(mergedMap.values()).forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
+              remoteOrdersList.forEach(o => {
+                if (!isOrderIdRecentlyDeleted(o.id)) {
+                  lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o));
+                }
+              });
               localOnlyRecentOrders.forEach(o => markOrderDirtyForCloud(o.id));
             } finally {
               isApplyingRemoteCloudSnapshot = false;
@@ -7156,15 +7220,21 @@
         }
 
         onSnapshot(unifiedDocRef, (docSnap) => {
-          if (!docSnap.exists()) return;
+          if (!docSnap.exists() || hasPendingLocalCloudSync()) return;
           const snapData = docSnap.data() || {};
+          const remoteServerMs = resolveServerTimestampMs(snapData.serverUpdatedAt, 0);
+          if (remoteServerMs > 0) {
+            if (remoteServerMs <= lastAppliedCloudServerMs) return;
+            lastAppliedCloudServerMs = remoteServerMs;
+          }
           applyCloudMetadataPayload(snapData);
         }, () => {
           scheduleRealtimeReconnect(2500);
         });
 
         onSnapshot(ordersColRef, (querySnap) => {
-          if (!querySnap) return;
+          if (!querySnap || hasPendingLocalCloudSync()) return;
+          if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -7185,35 +7255,15 @@
               const normalizedRemote = ensureOrderDates({ ...rawDoc });
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
-
-              const remoteMsCheck = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
-              const localEndedShift = Boolean(existingLocal && existingLocal.shiftSession && existingLocal.shiftSession.status === 'ENDED' && existingLocal.shiftActive === false);
-              const localActiveShift = Boolean(existingLocal && existingLocal.shiftActive === true && getWorkStatus(existingLocal) === 'RUNNING');
-              const localMsCheck = Math.max(
-                Number(existingLocal?.lastLocalUpdatedAt) || 0,
-                Number(pendingOrderMutations.get(idKey)?.dirtyAt) || 0,
-                (localEndedShift || localActiveShift) ? Math.max(lastLocalMutationAt || 0, Number(safeReadLocalCache()?.updatedAt) || 0) : 0
-              );
-              if (existingLocal && localMsCheck > 0 && (remoteMsCheck === 0 || remoteMsCheck <= localMsCheck + 1500)) {
+              const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
+              const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
+              if (localMs > 0 && remoteMs > 0 && remoteMs < localMs) {
                 return;
               }
-
-              // Bu spesifik emir için kendi cihazımızda henüz buluta çıkmamış aktif bir mutasyon varsa onu koru;
-              // diğer tüm emirlerden gelen (örneğin başka cihazda yapılan BİTİŞ / BAŞLAT / KG) güncellemeleri anında uygula
-              if (hasPendingSyncForOrder(docId) && existingLocal) {
-                if (remoteMsCheck <= localMsCheck + 500) {
-                  return;
-                }
-                pendingOrderMutations.delete(idKey);
-              }
-
               const incomingHash = computeOrderSyncHash(normalizedRemote);
-              if (lastSyncedOrderHashes.get(idKey) === incomingHash && existingLocal) return;
+              if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
 
               lastSyncedOrderHashes.set(idKey, incomingHash);
-              if (existingLocal) {
-                existingLocal.lastLocalUpdatedAt = 0;
-              }
               const existingIdx = orders.findIndex(o => o.id === docId);
               if (existingIdx !== -1) {
                 orders[existingIdx] = normalizedRemote;
@@ -7240,7 +7290,7 @@
         });
 
         onSnapshot(notesColRef, (querySnap) => {
-          if (!querySnap) return;
+          if (!querySnap || hasPendingLocalCloudSync()) return;
           const nextNotes = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -7269,7 +7319,7 @@
         });
 
         onSnapshot(auditColRef, (querySnap) => {
-          if (!querySnap) return;
+          if (!querySnap || hasPendingLocalCloudSync()) return;
           const nextLogs = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
