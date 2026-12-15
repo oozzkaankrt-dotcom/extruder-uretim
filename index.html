@@ -3682,13 +3682,18 @@
       const order = orders.find(o => o.id === editingOrderId);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
       const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
+      const anotherRunningOrder = getCurrentlyRunningOrder(order ? order.id : null);
+      const isThisOrderRunning = Boolean(
+        order && !order.closed && !order.cancelled &&
+        getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive) && Boolean(getActiveOperatorName(order))
+      );
 
       if (startBtn) {
-        const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
-        const canStart = !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const canStart = !anotherRunningOrder && !isThisOrderRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
         startBtn.classList.toggle('opacity-40', !canStart);
         startBtn.classList.toggle('cursor-not-allowed', !canStart);
+        startBtn.setAttribute('aria-disabled', String(!canStart));
       }
 
       if (endBtn) {
@@ -3705,10 +3710,11 @@
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = hasActiveShiftOrSession && canEndByRole;
+        const canEnd = !anotherRunningOrder && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('cursor-not-allowed', !canEnd);
+        endBtn.setAttribute('aria-disabled', String(!canEnd));
       }
     }
 
@@ -3716,6 +3722,13 @@
       if (!guardAction('START_STOP_ORDER')) return;
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
+
+      const activeRunningOrder = getCurrentlyRunningOrder(order.id);
+      if (activeRunningOrder) {
+        updateModalShiftBanner();
+        showToast(t('active_order_running_warning', activeRunningOrder.orderNo || activeRunningOrder.id));
+        return;
+      }
 
       const op = pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null;
       if (!op) {
@@ -3728,12 +3741,6 @@
         showToast(gmailOp
           ? `Gmail eşleşmeniz (${gmailOp}) yalnızca kendi vardiyanızı başlatmanıza izin verir`
           : 'Bu Gmail hesabı için operatör vardiya yetkisi bulunmuyor');
-        return;
-      }
-
-      const activeRunningOrder = getCurrentlyRunningOrder(order.id);
-      if (activeRunningOrder) {
-        showToast(t('active_order_running_warning', activeRunningOrder.orderNo || activeRunningOrder.id));
         return;
       }
 
@@ -3770,6 +3777,13 @@
       if (!guardAction('START_STOP_ORDER')) return;
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
+
+      const anotherRunningOrder = getCurrentlyRunningOrder(order.id);
+      if (anotherRunningOrder) {
+        updateModalShiftBanner();
+        showToast(t('active_order_running_warning', anotherRunningOrder.orderNo || anotherRunningOrder.id));
+        return;
+      }
 
       isEndingShiftInProgress = true;
       try {
