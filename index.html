@@ -1791,6 +1791,43 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
+    let memoryFallbackStorage = {};
+
+    function readStorageItem(key) {
+      try {
+        if (window.localStorage) {
+          const val = window.localStorage.getItem(key);
+          if (val !== null && val !== undefined) return val;
+        }
+      } catch (e) {}
+      try {
+        if (window.sessionStorage) {
+          const sval = window.sessionStorage.getItem(key);
+          if (sval !== null && sval !== undefined) return sval;
+        }
+      } catch (e) {}
+      return Object.prototype.hasOwnProperty.call(memoryFallbackStorage, key) ? memoryFallbackStorage[key] : null;
+    }
+
+    function writeStorageItem(key, val) {
+      memoryFallbackStorage[key] = val;
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, val);
+      } catch (e) {}
+      try {
+        if (window.sessionStorage) window.sessionStorage.setItem(key, val);
+      } catch (e) {}
+    }
+
+    function removeStorageItem(key) {
+      delete memoryFallbackStorage[key];
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (e) {}
+      try {
+        if (window.sessionStorage) window.sessionStorage.removeItem(key);
+      } catch (e) {}
+    }
 
     function isPreviewEnvironment() {
       try {
@@ -3101,9 +3138,7 @@
       currentRoleKey = 'IZLEYICI';
       draftRoleKey = 'IZLEYICI';
       hasCompletedInitialGmailRegistration = false;
-      try {
-        if (window.localStorage) window.localStorage.removeItem(GMAIL_SESSION_STORAGE_KEY);
-      } catch (e) {}
+      removeStorageItem(GMAIL_SESSION_STORAGE_KEY);
       const onboardingInput = document.getElementById('onboardingGmailInput');
       if (onboardingInput) onboardingInput.value = '';
       closeModal('accountModal');
@@ -6068,12 +6103,12 @@
     function safeReadLocalCache() {
       const merged = {};
       try {
-        const rawMain = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
+        const rawMain = readStorageItem(STORAGE_KEY);
         if (rawMain) {
           const parsedMain = JSON.parse(rawMain);
           if (parsedMain && typeof parsedMain === 'object') Object.assign(merged, parsedMain);
         }
-        const rawSession = window.localStorage ? window.localStorage.getItem(GMAIL_SESSION_STORAGE_KEY) : null;
+        const rawSession = readStorageItem(GMAIL_SESSION_STORAGE_KEY);
         if (rawSession) {
           const parsedSession = JSON.parse(rawSession);
           if (parsedSession && typeof parsedSession.savedAccountEmail === 'string' && parsedSession.savedAccountEmail.trim()) {
@@ -6093,15 +6128,13 @@
       if (!payload || typeof payload !== 'object') return;
       localSessionCache = { ...localSessionCache, ...payload };
       try {
-        if (window.localStorage) {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
-          const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
-          if (activeMail) {
-            window.localStorage.setItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
-              savedAccountEmail: activeMail,
-              hasCompletedInitialGmailRegistration: true
-            }));
-          }
+        writeStorageItem(STORAGE_KEY, JSON.stringify(localSessionCache));
+        const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
+        if (activeMail) {
+          writeStorageItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
+            savedAccountEmail: activeMail,
+            hasCompletedInitialGmailRegistration: true
+          }));
         }
       } catch (e) {}
     }
@@ -6941,12 +6974,15 @@
             localOrd.id !== undefined &&
             !remoteIdSet.has(String(localOrd.id)) &&
             !isOrderIdRecentlyDeleted(localOrd.id) &&
-            Number(localOrd.createdAtMs) > 0
+            (Number(localOrd.createdAtMs) > 0 || Number(localOrd.lastLocalUpdatedAt) > 0)
           );
-          if (remoteOrdersList.length > 0) {
+          if (remoteOrdersList.length > 0 || localOnlyRecentOrders.length > 0) {
             isApplyingRemoteCloudSnapshot = true;
             try {
-              orders = [...remoteOrdersList, ...localOnlyRecentOrders];
+              const mergedMap = new Map();
+              remoteOrdersList.forEach(ro => mergedMap.set(String(ro.id), ro));
+              localOnlyRecentOrders.forEach(lo => mergedMap.set(String(lo.id), ensureOrderDates({ ...lo })));
+              orders = Array.from(mergedMap.values());
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
               remoteOrdersList.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
