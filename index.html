@@ -7122,10 +7122,11 @@
               remoteOrdersList.forEach(ro => {
                 const localMatch = orders.find(lo => String(lo && lo.id) === String(ro.id));
                 const localEndedShift = localMatch && localMatch.shiftSession && localMatch.shiftSession.status === 'ENDED' && localMatch.shiftActive === false;
+                const localActiveShift = localMatch && localMatch.shiftActive === true && getWorkStatus(localMatch) === 'RUNNING';
                 const localMs = Math.max(Number(localMatch?.lastLocalUpdatedAt) || 0, localCachedUpdatedAt);
                 const remoteMs = resolveServerTimestampMs(ro.serverUpdatedAt, Number(ro.updatedAt) || 0);
-                // Eğer yerel cihazda vardiya BİTİŞİ yapılmışsa ve bulut henüz bitişi yansıtmadıysa yerel bitişi koru
-                if (localEndedShift && localMs > remoteMs) {
+                // Yerel cihazda daha yeni bir BAŞLAT veya BİTİŞ kaydı varsa sunucudaki gecikmeli paketin bunu ezmesini önle
+                if ((localEndedShift || localActiveShift) && (localMs > remoteMs || (Number(localMatch?.lastLocalUpdatedAt) || 0) > 0)) {
                   mergedMap.set(String(ro.id), ensureOrderDates({ ...localMatch }));
                 } else {
                   mergedMap.set(String(ro.id), ro);
@@ -7187,12 +7188,13 @@
 
               const remoteMsCheck = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
               const localEndedShift = Boolean(existingLocal && existingLocal.shiftSession && existingLocal.shiftSession.status === 'ENDED' && existingLocal.shiftActive === false);
+              const localActiveShift = Boolean(existingLocal && existingLocal.shiftActive === true && getWorkStatus(existingLocal) === 'RUNNING');
               const localMsCheck = Math.max(
                 Number(existingLocal?.lastLocalUpdatedAt) || 0,
                 Number(pendingOrderMutations.get(idKey)?.dirtyAt) || 0,
-                localEndedShift ? Math.max(lastLocalMutationAt || 0, Number(safeReadLocalCache()?.updatedAt) || 0) : 0
+                (localEndedShift || localActiveShift) ? Math.max(lastLocalMutationAt || 0, Number(safeReadLocalCache()?.updatedAt) || 0) : 0
               );
-              if (existingLocal && localMsCheck > 0 && (remoteMsCheck === 0 || remoteMsCheck <= localMsCheck + 500)) {
+              if (existingLocal && localMsCheck > 0 && (remoteMsCheck === 0 || remoteMsCheck <= localMsCheck + 1500)) {
                 return;
               }
 
