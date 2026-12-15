@@ -1972,6 +1972,20 @@
       return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0 || recentlyDeletedOrderIds.size > 0);
     }
 
+    function hasPendingSyncForOrder(orderId) {
+      const idKey = String(orderId ?? '').trim();
+      if (!idKey) return false;
+      if (isOrderIdRecentlyDeleted(idKey)) return true;
+      const dirtyMeta = pendingOrderMutations.get(idKey);
+      if (!dirtyMeta) return false;
+      // Eğer bulut yazımı takılı kalırsa 8 saniye sonra kilidi açıp sunucu verisinin akmasını sağla
+      if ((Date.now() - (Number(dirtyMeta.dirtyAt) || 0)) > 8000) {
+        pendingOrderMutations.delete(idKey);
+        return false;
+      }
+      return true;
+    }
+
     function markOrderIdRecentlyDeleted(orderId) {
       const key = String(orderId ?? '').trim();
       if (!key) return;
@@ -6642,9 +6656,14 @@
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
-      if (!includeSessionIdentity && hasPendingLocalCloudSync()) {
-        queuedRemoteSnapshotPayload = data;
-        return;
+      if (!includeSessionIdentity && hasPendingLocalCloudSync() && !isCloudPushInFlight) {
+        // Bekleyen yerel işlem varken buluttan gelen daha yeni bir paket varsa yine de güncelleyelim
+        const remoteUpdatedAtCheck = Number(data.updatedAt) || 0;
+        const localUpdatedAtCheck = Math.max(Number(safeReadLocalCache()?.updatedAt) || 0, lastLocalMutationAt);
+        if (remoteUpdatedAtCheck <= localUpdatedAtCheck) {
+          queuedRemoteSnapshotPayload = data;
+          return;
+        }
       }
 
       const remoteServerMs = resolveServerTimestampMs(data.serverUpdatedAt, 0);
@@ -6658,19 +6677,17 @@
           return;
         }
       } else {
-        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt <= effectiveLocalUpdatedAt && !includeSessionIdentity) {
-          updateLiveSyncStatusUI('LIVE');
-          return;
-        }
-        if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt && !includeSessionIdentity) {
           updateLiveSyncStatusUI('LIVE');
           return;
         }
       }
 
-      if (!includeSessionIdentity && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
+      if (remoteServerMs > lastAppliedCloudServerMs) {
+        lastAppliedCloudServerMs = remoteServerMs;
+      }
+      if (remoteUpdatedAt > lastAppliedCloudUpdatedAt) {
+        lastAppliedCloudUpdatedAt = remoteUpdatedAt;
       }
 
       isApplyingRemoteCloudSnapshot = true;
@@ -7170,7 +7187,7 @@
         }
 
         onSnapshot(unifiedDocRef, (docSnap) => {
-          if (!docSnap.exists() || isCloudPushInFlight) return;
+          if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
           applyCloudMetadataPayload(snapData);
         }, () => {
@@ -7178,8 +7195,7 @@
         });
 
         onSnapshot(ordersColRef, (querySnap) => {
-          if (!querySnap || isCloudPushInFlight) return;
-          if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
+          if (!querySnap) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -7200,16 +7216,25 @@
               const normalizedRemote = ensureOrderDates({ ...rawDoc });
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
-              const remoteMs = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
-              const localMs = Number(existingLocal && existingLocal.lastLocalUpdatedAt) || 0;
-              if (localMs > 0 && remoteMs > 0 && (remoteMs + 1000) < localMs) {
-                return;
+
+              // Bu spesifik emir için kendi cihazımızda henüz buluta çıkmamış aktif bir mutasyon varsa onu koru;
+              // diğer tüm emirlerden gelen (örneğin başka cihazda yapılan BİTİŞ / BAŞLAT / KG) güncellemeleri anında uygula
+              if (hasPendingSyncForOrder(docId) && existingLocal) {
+                const remoteMsCheck = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
+                const localDirtyAt = Number(pendingOrderMutations.get(idKey)?.dirtyAt) || 0;
+                if (remoteMsCheck <= localDirtyAt + 500) {
+                  return;
+                }
+                pendingOrderMutations.delete(idKey);
               }
+
               const incomingHash = computeOrderSyncHash(normalizedRemote);
               if (lastSyncedOrderHashes.get(idKey) === incomingHash && existingLocal) return;
 
               lastSyncedOrderHashes.set(idKey, incomingHash);
-              pendingOrderMutations.delete(idKey);
+              if (existingLocal) {
+                existingLocal.lastLocalUpdatedAt = 0;
+              }
               const existingIdx = orders.findIndex(o => o.id === docId);
               if (existingIdx !== -1) {
                 orders[existingIdx] = normalizedRemote;
@@ -7236,7 +7261,7 @@
         });
 
         onSnapshot(notesColRef, (querySnap) => {
-          if (!querySnap || hasPendingLocalCloudSync()) return;
+          if (!querySnap) return;
           const nextNotes = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
@@ -7265,7 +7290,7 @@
         });
 
         onSnapshot(auditColRef, (querySnap) => {
-          if (!querySnap || hasPendingLocalCloudSync()) return;
+          if (!querySnap) return;
           const nextLogs = [];
           isApplyingRemoteCloudSnapshot = true;
           try {
