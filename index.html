@@ -1708,6 +1708,7 @@
 
     const ROLE_PROFILES = [
       { key: 'YONETIM', label: 'YÖNETİM', arLabel: 'الإدارة', kind: 'MANAGEMENT', operatorCode: null, desc: 'Sınırsız yetki · Emir ekle/sil/sırala · KG & Vardiya', arDesc: 'صلاحيات كاملة · إضافة/حذف/ترتيب الأوامر · كغ والوردية', emails: ['oozzkaankrt@gmail.com'] },
+      { key: 'PLANLAMA', label: 'PLANLAMA', arLabel: 'التخطيط', kind: 'PLANNING', operatorCode: null, desc: 'Emir ekle/sil/düzenle/sırala', arDesc: 'إضافة/حذف/تعديل/ترتيب أوامر الإنتاج', emails: [] },
       { key: 'TEKNISYEN', label: 'TEKNİSYEN', arLabel: 'فني', kind: 'TECHNICIAN', operatorCode: null, desc: 'Emir başlat/bitir · Tüm KG girişleri · Vardiya notu', arDesc: 'بدء/إنهاء الأمر · جميع مدخلات الكغ · ملاحظات الوردية', emails: [] },
       { key: 'ISA', label: 'İSA', arLabel: 'İSA', kind: 'OPERATOR', operatorCode: 'İSA', desc: 'Başlat/Bitir · İsa KG girişi · Vardiya notu', arDesc: 'بدء/إنهاء · إدخال كغ İSA · ملاحظات الوردية', emails: [] },
       { key: 'MUHIDDIN', label: 'MUHİDDİN', arLabel: 'MUHİDDİN', kind: 'OPERATOR', operatorCode: 'MUHİDDİN', desc: 'Başlat/Bitir · Muhiddin KG girişi · Vardiya notu', arDesc: 'بدء/إنهاء · إدخال كغ MUHİDDİN · ملاحظات الوردية', emails: [] },
@@ -2776,6 +2777,7 @@
     function getUserPermissions() {
       const prof = getActiveRoleProfile();
       const isManagement = prof.kind === 'MANAGEMENT';
+      const isPlanning = prof.kind === 'PLANNING';
       const isTechnician = prof.kind === 'TECHNICIAN';
       const isOperator = prof.kind === 'OPERATOR';
       const isViewer = prof.kind === 'VIEWER';
@@ -2793,6 +2795,7 @@
         role: prof.label,
         kind: prof.kind,
         isManagement,
+        isPlanning,
         isTechnician,
         isOperator,
         isViewer: isViewer || isBlockedByAnotherActiveOperator,
@@ -2804,10 +2807,29 @@
         canEditKg: canOperateNow,
         canAddNote: canOperateNow,
         canDeleteNote: isManagement,
-        canCreateOrder: isManagement,
-        canDeleteOrder: isManagement,
-        canReorderOrders: isManagement || isTechnician
+        canCreateOrder: isManagement || isPlanning,
+        canDeleteOrder: isManagement || isPlanning,
+        canEditOrder: isManagement || isPlanning || isTechnician,
+        canReorderOrders: isManagement || isPlanning || isTechnician
       };
+    }
+
+    function canEditOrDeleteOrderByGmail() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
+    }
+
+    function canRestartOrderByGmail() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      return !p.isBlockedByAnotherActiveOperator && (p.isManagement || p.isTechnician || p.isOperator);
+    }
+
+    function canDragReorderOrders() {
+      if (isCurrentUserAwaitingGmailAssignment()) return false;
+      const p = getUserPermissions();
+      return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
     }
 
     function canEditOrDeleteOrderByGmail() {
@@ -2851,9 +2873,10 @@
         return false;
       }
       const checks = {
-        CREATE_ORDER: [p.canCreateOrder, 'Yeni iş emri oluşturma yalnızca Yönetim yetkisine açıktır'],
-        DELETE_ORDER: [p.canDeleteOrder, 'İş emri silme yalnızca Yönetim yetkisine açıktır'],
-        REORDER_ORDER: [p.canReorderOrders, 'İş emri sıralama yalnızca Yönetim ve Teknisyen yetkisine açıktır'],
+        CREATE_ORDER: [p.canCreateOrder, 'Yeni iş emri ekleme yetkiniz bulunmuyor'],
+        DELETE_ORDER: [p.canDeleteOrder, 'İş emri silme yetkiniz bulunmuyor'],
+        EDIT_ORDER: [p.canEditOrder, 'İş emri düzenleme yetkiniz bulunmuyor'],
+        REORDER_ORDER: [p.canReorderOrders, 'İş emri listesini sıralama yetkiniz bulunmuyor'],
         ADD_NOTE: [p.canAddNote, 'Vardiya notu ekleme yetkiniz bulunmuyor'],
         DELETE_NOTE: [p.canDeleteNote, 'Vardiya notu silme yalnızca Yönetim yetkisine açıktır'],
         START_STOP_ORDER: [p.canStartStopOrder, 'Vardiya başlatma/bitirme yetkiniz bulunmuyor']
@@ -2890,7 +2913,7 @@
           : 'inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition';
       }
       if (todayDateText) todayDateText.textContent = formatTodayDate();
-      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
+      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || !perms.canCreateOrder);
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
         noteOwnerEl.textContent = `${displayName}${mailText}`;
@@ -3101,9 +3124,9 @@
       currentAccountEmail = cleaned;
       hasCompletedInitialGmailRegistration = true;
       if (!registeredGmailAccounts.includes(cleaned)) registeredGmailAccounts.push(cleaned);
-
-      const matchedProfile = ROLE_PROFILES.find(r =>
-        Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === cleaned)
+      const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
+        perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
+        (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
       );
       if (matchedProfile) {
         currentRoleKey = matchedProfile.key;
