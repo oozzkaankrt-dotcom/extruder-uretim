@@ -6649,23 +6649,20 @@
 
     function applyCloudMetadataPayload(data) {
       if (!data || typeof data !== 'object') return;
+      const remoteMetaUpdatedAt = Number(data.updatedAt) || 0;
+      const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt || 0);
+      const hasLocalEndedShift = orders.some(o =>
+        o && o.shiftSession && o.shiftSession.status === 'ENDED' && o.shiftActive === false &&
+        (Number(o.lastLocalUpdatedAt) > 0 || effectiveLocalUpdatedAt > 0)
+      );
+      if (effectiveLocalUpdatedAt > 0 && (remoteMetaUpdatedAt === 0 || remoteMetaUpdatedAt < effectiveLocalUpdatedAt) && (hasLocalEndedShift || hasPendingLocalCloudSync())) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
       isApplyingRemoteCloudSnapshot = true;
       try {
-        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
-          ROLE_PROFILES.forEach(r => {
-            if (Array.isArray(data.roleEmailAssignments[r.key])) r.emails = [...data.roleEmailAssignments[r.key]];
-          });
-        }
-        if (Array.isArray(data.registeredGmailAccounts)) {
-          registeredGmailAccounts = data.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
-        }
-        if (Array.isArray(data.pendingGmailAssignments)) {
-          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
-        }
-        if (Array.isArray(data.addedOrderTimestamps)) {
-          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
-          pruneExpiredAddedOrders();
-        }
         if (Array.isArray(data.deletedOrdersTrash)) {
           deletedOrdersTrash = data.deletedOrdersTrash;
           deletedOrdersTrash.forEach(entry => {
@@ -6675,113 +6672,27 @@
             }
           });
         }
-        if (currentAccountEmail) {
-          hasCompletedInitialGmailRegistration = true;
-          if (isGmailAssignedToAnyRole(currentAccountEmail)) {
-            const assignedProf = getActiveRoleProfile();
-            currentRoleKey = assignedProf.key;
-            draftRoleKey = assignedProf.key;
-            pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
-            document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
-          }
-        }
-        const accountModalEl = document.getElementById('accountModal');
-        if (accountModalEl && !accountModalEl.classList.contains('hidden')) {
-          const activeInput = document.activeElement;
-          const isTypingInAccountModal = activeInput && accountModalEl.contains(activeInput) && activeInput.tagName === 'INPUT';
-          if (!isTypingInAccountModal) openAccountModal();
-        }
-        safeWriteLocalCache(buildSyncSnapshotPayload());
-        refreshAllVisibleViewsFromCloud();
-        updateLiveSyncStatusUI('LIVE');
-      } finally {
-        isApplyingRemoteCloudSnapshot = false;
-      }
-    }
-
-    function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
-      if (!data || typeof data !== 'object') return;
-      if (!includeSessionIdentity && hasPendingLocalCloudSync() && !isCloudPushInFlight) {
-        // Bekleyen yerel işlem varken buluttan gelen daha yeni bir paket varsa yine de güncelleyelim
-        const remoteUpdatedAtCheck = Number(data.updatedAt) || 0;
-        const localUpdatedAtCheck = Math.max(Number(safeReadLocalCache()?.updatedAt) || 0, lastLocalMutationAt);
-        if (remoteUpdatedAtCheck <= localUpdatedAtCheck) {
-          queuedRemoteSnapshotPayload = data;
-          return;
-        }
-      }
-
-      const remoteServerMs = resolveServerTimestampMs(data.serverUpdatedAt, 0);
-      const remoteUpdatedAt = Number(data.updatedAt) || 0;
-      const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
-      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
-
-      if (remoteServerMs > 0) {
-        if (remoteServerMs <= lastAppliedCloudServerMs && !includeSessionIdentity) {
-          updateLiveSyncStatusUI('LIVE');
-          return;
-        }
-      } else {
-        if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt && !includeSessionIdentity) {
-          updateLiveSyncStatusUI('LIVE');
-          return;
-        }
-      }
-
-      if (remoteServerMs > lastAppliedCloudServerMs) {
-        lastAppliedCloudServerMs = remoteServerMs;
-      }
-      if (remoteUpdatedAt > lastAppliedCloudUpdatedAt) {
-        lastAppliedCloudUpdatedAt = remoteUpdatedAt;
-      }
-
-      isApplyingRemoteCloudSnapshot = true;
-      try {
-        if (Array.isArray(data.deletedOrdersTrash)) {
-          deletedOrdersTrash = data.deletedOrdersTrash;
-          deletedOrdersTrash.forEach(entry => {
-            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
-              markOrderIdRecentlyDeleted(entry.order.id);
+        if (Array.isArray(data.orders) && data.orders.length > 0 && !(effectiveLocalUpdatedAt > 0 && (remoteMetaUpdatedAt === 0 || remoteMetaUpdatedAt < effectiveLocalUpdatedAt) && hasLocalEndedShift)) {
+          const remoteById = new Map();
+          data.orders.forEach(ro => {
+            if (ro && ro.id !== undefined && ro.id !== null && !isOrderIdRecentlyDeleted(ro.id)) {
+              remoteById.set(String(ro.id), ro);
             }
           });
-        }
-        if (Array.isArray(data.orders) && data.orders.length > 0) {
-          orders = data.orders
-            .filter(o => o && o.id !== undefined && o.id !== null && !isOrderIdRecentlyDeleted(o.id))
-            .map(o => ensureOrderDates({ ...o }));
+          orders = orders.map(localOrd => {
+            if (!localOrd || localOrd.id === undefined) return localOrd;
+            const remMatch = remoteById.get(String(localOrd.id));
+            if (!remMatch) return localOrd;
+            const localEndedShift = localOrd.shiftSession && localOrd.shiftSession.status === 'ENDED' && localOrd.shiftActive === false;
+            const localMs = Math.max(Number(localOrd.lastLocalUpdatedAt) || 0, localEndedShift ? effectiveLocalUpdatedAt : 0);
+            const remoteMs = resolveServerTimestampMs(remMatch.serverUpdatedAt, Number(remMatch.updatedAt) || remoteMetaUpdatedAt || 0);
+            if (localEndedShift && (remoteMs === 0 || localMs >= remoteMs)) {
+              return ensureOrderDates({ ...localOrd });
+            }
+            return ensureOrderDates({ ...remMatch });
+          });
           normalizeOrderNumbers();
-          lastSyncedOrderHashes.clear();
-          orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
         }
-        if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
-          ROLE_PROFILES.forEach(r => {
-            if (Array.isArray(data.roleEmailAssignments[r.key])) r.emails = [...data.roleEmailAssignments[r.key]];
-          });
-        }
-        if (Array.isArray(data.registeredGmailAccounts)) {
-          registeredGmailAccounts = data.registeredGmailAccounts.map(em => String(em || '').trim().toLowerCase()).filter(Boolean);
-        }
-        if (Array.isArray(data.pendingGmailAssignments)) {
-          pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
-        }
-        if (Array.isArray(data.addedOrderTimestamps)) {
-          addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
-          pruneExpiredAddedOrders();
-        }
-        if (Array.isArray(data.notes)) notes = data.notes;
-        if (Array.isArray(data.auditLogs)) {
-          data.auditLogs.forEach(entry => {
-            if (entry && entry.mergedFromStartId) suppressedAuditIds.add(String(entry.mergedFromStartId));
-          });
-          auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
-        }
-        pruneExpiredAuditLogs(Date.now());
-
-        if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
-          currentAccountEmail = data.savedAccountEmail.trim().toLowerCase();
-          hasCompletedInitialGmailRegistration = true;
-        }
-
         if (currentAccountEmail) {
           hasCompletedInitialGmailRegistration = true;
           if (isGmailAssignedToAnyRole(currentAccountEmail)) {
@@ -7274,12 +7185,21 @@
               delete normalizedRemote.serverUpdatedAt;
               const existingLocal = orders.find(o => o.id === docId);
 
+              const remoteMsCheck = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
+              const localEndedShift = Boolean(existingLocal && existingLocal.shiftSession && existingLocal.shiftSession.status === 'ENDED' && existingLocal.shiftActive === false);
+              const localMsCheck = Math.max(
+                Number(existingLocal?.lastLocalUpdatedAt) || 0,
+                Number(pendingOrderMutations.get(idKey)?.dirtyAt) || 0,
+                localEndedShift ? Math.max(lastLocalMutationAt || 0, Number(safeReadLocalCache()?.updatedAt) || 0) : 0
+              );
+              if (existingLocal && localMsCheck > 0 && (remoteMsCheck === 0 || remoteMsCheck <= localMsCheck + 500)) {
+                return;
+              }
+
               // Bu spesifik emir için kendi cihazımızda henüz buluta çıkmamış aktif bir mutasyon varsa onu koru;
               // diğer tüm emirlerden gelen (örneğin başka cihazda yapılan BİTİŞ / BAŞLAT / KG) güncellemeleri anında uygula
               if (hasPendingSyncForOrder(docId) && existingLocal) {
-                const remoteMsCheck = resolveServerTimestampMs(rawDoc.serverUpdatedAt, Number(rawDoc.updatedAt) || 0);
-                const localDirtyAt = Number(pendingOrderMutations.get(idKey)?.dirtyAt) || 0;
-                if (remoteMsCheck <= localDirtyAt + 500) {
+                if (remoteMsCheck <= localMsCheck + 500) {
                   return;
                 }
                 pendingOrderMutations.delete(idKey);
