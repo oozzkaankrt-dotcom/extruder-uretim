@@ -4523,6 +4523,7 @@
 
       const nowClock = formatClockTime();
       const nowMs = Date.now();
+      const displacedOrders = [];
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
           o.workStatus = 'PAUSED';
@@ -4531,6 +4532,7 @@
           o.lastActionDateTime = formatDateTimeNow();
           o.lastActionAtMs = nowMs;
           lastStoppedOrderId = o.id;
+          displacedOrders.push(o);
           markOrderDirtyForCloud(o.id);
         }
       });
@@ -4566,6 +4568,10 @@
       syncModalOperatorRowsUI();
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
+      const priorityDisplaced = displacedOrders.find(d => d && !d.closed && !d.cancelled && getRest(d) > 150);
+      if (priorityDisplaced) {
+        normalizeOrderNumbers(priorityDisplaced.id, 1);
+      }
       refreshAllVisibleViewsFromCloud();
       recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
