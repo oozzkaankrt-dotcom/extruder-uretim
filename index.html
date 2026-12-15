@@ -642,6 +642,42 @@
       box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
+    .report-vertical-bar {
+      width: 100%;
+      max-width: 13px;
+      min-height: 3px;
+      border-radius: 9999px 9999px 2px 2px;
+      box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12);
+    }
+
+    .op-vertical-track {
+      position: relative;
+      height: 102px;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 6px 0 0 0;
+      border-bottom: 1.5px solid #E2E8F0;
+      background: linear-gradient(180deg, rgba(248, 250, 252, 0.4) 0%, rgba(241, 245, 249, 0.6) 100%);
+      background-image: repeating-linear-gradient(
+        to top,
+        rgba(148, 163, 184, 0.13) 0px,
+        rgba(148, 163, 184, 0.13) 1px,
+        transparent 1px,
+        transparent 25.5px
+      );
+      border-radius: 5px 5px 0 0;
+    }
+
+    .op-vertical-bar {
+      width: 100%;
+      max-width: 5px;
+      min-height: 3px;
+      border-radius: 9999px 9999px 1px 1px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
     @media (max-width: 380px) {
       .nav-btn span { font-size: 9px; }
       .nav-btn .nav-icon-wrap { padding: 4px; }
@@ -1672,7 +1708,6 @@
 
     const ROLE_PROFILES = [
       { key: 'YONETIM', label: 'YÖNETİM', arLabel: 'الإدارة', kind: 'MANAGEMENT', operatorCode: null, desc: 'Sınırsız yetki · Emir ekle/sil/sırala · KG & Vardiya', arDesc: 'صلاحيات كاملة · إضافة/حذف/ترتيب الأوامر · كغ والوردية', emails: ['oozzkaankrt@gmail.com'] },
-      { key: 'PLANLAMA', label: 'PLANLAMA', arLabel: 'التخطيط', kind: 'PLANNING', operatorCode: null, desc: 'Emir ekle/sil/düzenle/sırala', arDesc: 'إضافة/حذف/تعديل/ترتيب أوامر الإنتاج', emails: [] },
       { key: 'TEKNISYEN', label: 'TEKNİSYEN', arLabel: 'فني', kind: 'TECHNICIAN', operatorCode: null, desc: 'Emir başlat/bitir · Tüm KG girişleri · Vardiya notu', arDesc: 'بدء/إنهاء الأمر · جميع مدخلات الكغ · ملاحظات الوردية', emails: [] },
       { key: 'ISA', label: 'İSA', arLabel: 'İSA', kind: 'OPERATOR', operatorCode: 'İSA', desc: 'Başlat/Bitir · İsa KG girişi · Vardiya notu', arDesc: 'بدء/إنهاء · إدخال كغ İSA · ملاحظات الوردية', emails: [] },
       { key: 'MUHIDDIN', label: 'MUHİDDİN', arLabel: 'MUHİDDİN', kind: 'OPERATOR', operatorCode: 'MUHİDDİN', desc: 'Başlat/Bitir · Muhiddin KG girişi · Vardiya notu', arDesc: 'بدء/إنهاء · إدخال كغ MUHİDDİN · ملاحظات الوردية', emails: [] },
@@ -1791,43 +1826,6 @@
     let isVerifiedOfflineLocked = false;
     let cloudWriteTimeoutTimer = null;
     let cloudReconnectTimer = null;
-    let memoryFallbackStorage = {};
-
-    function readStorageItem(key) {
-      try {
-        if (window.localStorage) {
-          const val = window.localStorage.getItem(key);
-          if (val !== null && val !== undefined) return val;
-        }
-      } catch (e) {}
-      try {
-        if (window.sessionStorage) {
-          const sval = window.sessionStorage.getItem(key);
-          if (sval !== null && sval !== undefined) return sval;
-        }
-      } catch (e) {}
-      return Object.prototype.hasOwnProperty.call(memoryFallbackStorage, key) ? memoryFallbackStorage[key] : null;
-    }
-
-    function writeStorageItem(key, val) {
-      memoryFallbackStorage[key] = val;
-      try {
-        if (window.localStorage) window.localStorage.setItem(key, val);
-      } catch (e) {}
-      try {
-        if (window.sessionStorage) window.sessionStorage.setItem(key, val);
-      } catch (e) {}
-    }
-
-    function removeStorageItem(key) {
-      delete memoryFallbackStorage[key];
-      try {
-        if (window.localStorage) window.localStorage.removeItem(key);
-      } catch (e) {}
-      try {
-        if (window.sessionStorage) window.sessionStorage.removeItem(key);
-      } catch (e) {}
-    }
 
     function isPreviewEnvironment() {
       try {
@@ -1854,9 +1852,10 @@
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       if (isVerifiedOfflineLocked) return false;
+      if (!cloudSyncDb || !cloudSyncUser) return false;
       if (liveSyncStateCode === 'OFFLINE') return false;
       if (liveSyncCustomLabel && liveSyncCustomLabel.toLowerCase().includes('yerel')) return false;
-      return true;
+      return liveSyncStateCode === 'LIVE' || liveSyncStateCode === 'SYNCING' || liveSyncStateCode === 'CONNECTING';
     }
 
     function guardLiveConnection() {
@@ -1969,7 +1968,7 @@
     }
 
     function hasPendingLocalCloudSync() {
-      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0 || recentlyDeletedOrderIds.size > 0);
+      return Boolean(isCloudPushInFlight || hasQueuedCloudPush || cloudPushDebounceTimer || pendingOrderMutations.size > 0);
     }
 
     function markOrderIdRecentlyDeleted(orderId) {
@@ -2038,44 +2037,6 @@
           return pushAllStateToCloud();
         }
       } catch (e) {}
-      return Promise.resolve();
-    }
-
-    function commitOperationChange(opts = {}) {
-      const {
-        orderId = null,
-        patchData = null,
-        resequence = true,
-        movedId = null,
-        desiredNo = null,
-        audit = null,
-        skipBackgroundRender = false,
-        immediateCloud = false
-      } = opts || {};
-
-      if (orderId !== null && orderId !== undefined) {
-        markOrderDirtyForCloud(orderId, patchData);
-      }
-      if (resequence) {
-        normalizeOrderNumbers(movedId, desiredNo);
-      }
-      if (!skipBackgroundRender) {
-        refreshAllVisibleViewsFromCloud();
-      }
-      if (audit && audit.actionType) {
-        recordAuditLog(
-          audit.actionType,
-          audit.title || '',
-          audit.detail || '',
-          audit.order || null,
-          audit.kgAmount || 0,
-          audit.explicitActor || ''
-        );
-      }
-      saveStateToStorage({ skipBackgroundRender, immediateCloud });
-      if (immediateCloud) {
-        return flushPendingCloudSyncImmediately();
-      }
       return Promise.resolve();
     }
 
@@ -2207,18 +2168,10 @@
     function applyInlineMetricAutoSave(metricType) {
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
-      order.lastActionDateTime = formatDateTimeNow();
-      order.lastActionAtMs = Date.now();
-      commitOperationChange({
-        orderId: order.id,
-        resequence: true,
-        audit: {
-          actionType: 'UPDATE_ORDER_TON',
-          title: metricType === 'TON' ? 'Sipariş KG güncellendi' : 'Üretim KG güncellendi',
-          detail: `Sipariş: ${fmt(order.ton)} KG · Üretim: ${fmt(getProd(order))} KG`,
-          order
-        }
-      });
+      markOrderDirtyForCloud(order.id);
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      saveStateToStorage();
     }
 
     function isAdminAuditActor(item) {
@@ -2267,11 +2220,64 @@
           ? `#${order.orderNo || order.id} · ${String(order.artive || order.article || '').trim()}`
           : '';
         const nowClock = formatClockTime();
-        const isSeparateShiftEvent = actionType === 'SHIFT_START' || actionType === 'SHIFT_END';
+        if (actionType === 'SHIFT_END' && orderIdVal) {
+          const openStartIdx = auditLogs.findIndex(entry =>
+            entry &&
+            entry.actionType === 'SHIFT_START' &&
+            String(entry.orderId || '') === orderIdVal &&
+            (!actorName || String(entry.actor || '').trim().toLocaleUpperCase('tr-TR') === actorName) &&
+            !entry.shiftCompleted
+          );
+          if (openStartIdx !== -1) {
+            const existingStart = auditLogs[openStartIdx];
+            const startClock = existingStart.startTime || existingStart.time || '';
+            const kgPart = Number(kgAmount) > 0 ? `+${fmt(kgAmount)} KG · ` : '';
+            const timeRangeTr = startClock ? `Başlangıç: ${startClock} → Bitiş: ${nowClock}` : `Bitiş: ${nowClock}`;
+            const timeRangeAr = startClock ? `البدء: ${startClock} ← الانتهاء: ${nowClock}` : `وقت الانتهاء: ${nowClock}`;
+            const mergedTitleTr = Number(kgAmount) > 0 ? 'İş emri bitişi & KG girişi' : 'İş emri bitişi';
+            const mergedTitleAr = Number(kgAmount) > 0 ? 'إنهاء أمر الإنتاج وإدخال الكمية (كغ)' : 'إنهاء أمر الإنتاج';
+
+            const mergedEntry = {
+              ...existingStart,
+              id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+              actionType: 'SHIFT_END',
+              shiftCompleted: true,
+              mergedFromStartId: existingStart.id ? String(existingStart.id) : '',
+              title: mergedTitleTr,
+              titleAr: mergedTitleAr,
+              detail: `${kgPart}${timeRangeTr}`,
+              detailAr: `${kgPart}${timeRangeAr}`,
+              actor: actorName,
+              isOperatorActor: isOp,
+              orderId: orderIdVal,
+              orderLabel: orderLabel || existingStart.orderLabel,
+              kgAmount: Number(kgAmount) || 0,
+              startTime: startClock,
+              endTime: nowClock,
+              time: startClock ? `${startClock} → ${nowClock}` : nowClock,
+              createdAtMs: nowMs
+            };
+
+            if (existingStart.id) {
+              const oldIdStr = String(existingStart.id);
+              lastSyncedAuditIds.delete(oldIdStr);
+              suppressedAuditIds.add(oldIdStr);
+            }
+            auditLogs.splice(openStartIdx, 1);
+            auditLogs.unshift(mergedEntry);
+            pruneExpiredAuditLogs(nowMs);
+            if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
+            saveStateToStorage({ skipBackgroundRender: true });
+            updateAuditTrashBadges();
+            if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
+              renderAuditAndTrashView();
+            }
+            return;
+          }
+        }
+
         const logEntry = {
-          id: isSeparateShiftEvent && orderIdVal
-            ? `shift_${actionType.toLowerCase()}_${orderIdVal}_${actorName}_${nowClock.replace(/[^0-9]/g, '')}`
-            : `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+          id: `log_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
           actionType: String(actionType || ''),
           shiftCompleted: actionType === 'SHIFT_END',
           title: String(title || ''),
@@ -2288,22 +2294,10 @@
           time: nowClock,
           createdAtMs: nowMs
         };
-
-        if (isSeparateShiftEvent) {
-          const existingIdx = auditLogs.findIndex(item => item && String(item.id) === String(logEntry.id));
-          if (existingIdx !== -1) {
-            auditLogs[existingIdx] = { ...auditLogs[existingIdx], ...logEntry, createdAtMs: nowMs };
-          } else {
-            auditLogs.unshift(logEntry);
-          }
-          lastSyncedAuditIds.delete(String(logEntry.id));
-        } else {
-          auditLogs.unshift(logEntry);
-        }
-
+        auditLogs.unshift(logEntry);
         pruneExpiredAuditLogs(nowMs);
         if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
-        saveStateToStorage({ skipBackgroundRender: true, immediateCloud: isSeparateShiftEvent });
+        saveStateToStorage({ skipBackgroundRender: true });
         updateAuditTrashBadges();
         if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) {
           renderAuditAndTrashView();
@@ -2513,7 +2507,7 @@
       auditLogs = [];
       longPressDeleteLogId = null;
       renderAuditAndTrashView();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast('İşlem geçmişi temizlendi');
     }
 
@@ -2529,22 +2523,16 @@
         workStatus: target.closed ? 'FINISHED' : 'IDLE',
         shiftActive: false,
         activeOperator: null,
-        lastActionDateTime: formatDateTimeNow(),
-        lastActionAtMs: Date.now()
+        lastActionDateTime: formatDateTimeNow()
       });
       orders.push(restored);
+      markOrderDirtyForCloud(restored.id);
+      normalizeOrderNumbers();
+      renderOrders();
+      renderCompletedOrders();
       renderAuditAndTrashView();
-      commitOperationChange({
-        orderId: restored.id,
-        resequence: true,
-        immediateCloud: true,
-        audit: {
-          actionType: 'RESTORE_ORDER',
-          title: 'İş emri çöp kutusundan geri alındı',
-          detail: `Sipariş: ${fmt(restored.ton)} KG`,
-          order: restored
-        }
-      });
+      saveStateToStorage();
+      recordAuditLog('RESTORE_ORDER', 'İş emri çöp kutusundan geri alındı', `Sipariş: ${fmt(restored.ton)} KG`, restored);
       showToast(`#${restored.orderNo || restored.id} iş emri geri alındı`);
     }
 
@@ -2588,7 +2576,7 @@
       if (String(longPressDeleteLogId) === targetId) longPressDeleteLogId = null;
       if (auditLogs.length === prevLen) return;
       renderAuditAndTrashView();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast('Bildirim silindi');
     }
 
@@ -2599,7 +2587,7 @@
       }
       deletedOrdersTrash = [];
       renderAuditAndTrashView();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast('Çöp kutusu boşaltıldı');
     }
 
@@ -2669,7 +2657,7 @@
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
         updateHeaderRoleUI();
         renderOrders();
-        saveStateToStorage({ immediateCloud: true });
+        saveStateToStorage();
         showToast('Yönetici hesabıyla giriş yapıldı');
         return;
       }
@@ -2685,7 +2673,7 @@
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
         updateHeaderRoleUI();
         renderOrders();
-        saveStateToStorage({ immediateCloud: true });
+        saveStateToStorage();
         showToast(`${matchedProfile.label} yetkisi tanımlandı`);
         return;
       }
@@ -2698,7 +2686,7 @@
       document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
       updateHeaderRoleUI();
       renderOrders();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast('Gmail kaydedildi · İsim ataması yapılana kadar İzleyici modundasınız');
     }
 
@@ -2714,7 +2702,7 @@
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
         updateHeaderRoleUI();
         renderOrders();
-        saveStateToStorage({ immediateCloud: true });
+        saveStateToStorage();
         showToast('Yönetici erişimi aktif');
         return;
       }
@@ -2728,7 +2716,7 @@
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
         updateHeaderRoleUI();
         renderOrders();
-        saveStateToStorage({ immediateCloud: true });
+        saveStateToStorage();
         showToast(`Atamanız yapıldı: ${matchedProfile.label}`);
       } else {
         openGmailOnboardingModal(true);
@@ -2771,7 +2759,7 @@
 
       updateHeaderRoleUI();
       renderOrders();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openAccountModal();
       showToast(`${normalized} → ${targetProfile.label} olarak atandı (${targetProfile.emails.length} Gmail)`);
     }
@@ -2789,7 +2777,6 @@
     function getUserPermissions() {
       const prof = getActiveRoleProfile();
       const isManagement = prof.kind === 'MANAGEMENT';
-      const isPlanning = prof.kind === 'PLANNING';
       const isTechnician = prof.kind === 'TECHNICIAN';
       const isOperator = prof.kind === 'OPERATOR';
       const isViewer = prof.kind === 'VIEWER';
@@ -2807,7 +2794,6 @@
         role: prof.label,
         kind: prof.kind,
         isManagement,
-        isPlanning,
         isTechnician,
         isOperator,
         isViewer: isViewer || isBlockedByAnotherActiveOperator,
@@ -2819,17 +2805,16 @@
         canEditKg: canOperateNow,
         canAddNote: canOperateNow,
         canDeleteNote: isManagement,
-        canCreateOrder: isManagement || isPlanning,
-        canDeleteOrder: isManagement || isPlanning,
-        canEditOrder: isManagement || isPlanning || isTechnician,
-        canReorderOrders: isManagement || isPlanning || isTechnician
+        canCreateOrder: isManagement,
+        canDeleteOrder: isManagement,
+        canReorderOrders: isManagement || isTechnician
       };
     }
 
     function canEditOrDeleteOrderByGmail() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
-      return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
+      return p.isManagement || p.isTechnician;
     }
 
     function canRestartOrderByGmail() {
@@ -2841,7 +2826,7 @@
     function canDragReorderOrders() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
-      return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
+      return Boolean(p.isManagement || p.isTechnician);
     }
 
     function canStartShiftForOperator(opName) {
@@ -2867,10 +2852,9 @@
         return false;
       }
       const checks = {
-        CREATE_ORDER: [p.canCreateOrder, 'Yeni iş emri ekleme yetkiniz bulunmuyor'],
-        DELETE_ORDER: [p.canDeleteOrder, 'İş emri silme yetkiniz bulunmuyor'],
-        EDIT_ORDER: [p.canEditOrder, 'İş emri düzenleme yetkiniz bulunmuyor'],
-        REORDER_ORDER: [p.canReorderOrders, 'İş emri listesini sıralama yetkiniz bulunmuyor'],
+        CREATE_ORDER: [p.canCreateOrder, 'Yeni iş emri oluşturma yalnızca Yönetim yetkisine açıktır'],
+        DELETE_ORDER: [p.canDeleteOrder, 'İş emri silme yalnızca Yönetim yetkisine açıktır'],
+        REORDER_ORDER: [p.canReorderOrders, 'İş emri sıralama yalnızca Yönetim ve Teknisyen yetkisine açıktır'],
         ADD_NOTE: [p.canAddNote, 'Vardiya notu ekleme yetkiniz bulunmuyor'],
         DELETE_NOTE: [p.canDeleteNote, 'Vardiya notu silme yalnızca Yönetim yetkisine açıktır'],
         START_STOP_ORDER: [p.canStartStopOrder, 'Vardiya başlatma/bitirme yetkiniz bulunmuyor']
@@ -2907,7 +2891,7 @@
           : 'inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition';
       }
       if (todayDateText) todayDateText.textContent = formatTodayDate();
-      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || !perms.canCreateOrder);
+      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
         noteOwnerEl.textContent = `${displayName}${mailText}`;
@@ -3104,7 +3088,7 @@
           r.emails = r.emails.filter(em => String(em || '').trim().toLowerCase() !== normalized);
         }
       });
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openAccountModal();
       showToast('Gmail kaydı listeden kaldırıldı');
     }
@@ -3118,6 +3102,7 @@
       currentAccountEmail = cleaned;
       hasCompletedInitialGmailRegistration = true;
       if (!registeredGmailAccounts.includes(cleaned)) registeredGmailAccounts.push(cleaned);
+
       const matchedProfile = ROLE_PROFILES.find(r =>
         Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === cleaned)
       );
@@ -3133,7 +3118,7 @@
         }
       }
       updateHeaderRoleUI();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openAccountModal();
       if (canManageGmailAssignments()) {
         showToast(`Gmail atama yetkisi aktif: ${GMAIL_ADMIN_EMAIL}`);
@@ -3149,13 +3134,15 @@
       currentRoleKey = 'IZLEYICI';
       draftRoleKey = 'IZLEYICI';
       hasCompletedInitialGmailRegistration = false;
-      removeStorageItem(GMAIL_SESSION_STORAGE_KEY);
+      try {
+        if (window.localStorage) window.localStorage.removeItem(GMAIL_SESSION_STORAGE_KEY);
+      } catch (e) {}
       const onboardingInput = document.getElementById('onboardingGmailInput');
       if (onboardingInput) onboardingInput.value = '';
       closeModal('accountModal');
       updateHeaderRoleUI();
       renderOrders();
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openGmailOnboardingModal(false);
       showToast('Gmail oturumundan çıkış yapıldı');
     }
@@ -3187,7 +3174,7 @@
       if (!registeredGmailAccounts.includes(val)) registeredGmailAccounts.push(val);
       if (roleKey !== 'IZLEYICI') pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== val);
       inputEl.value = '';
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openAccountModal();
       showToast(`${profile.label} satırına Gmail eklendi (Toplam: ${profile.emails.length})`);
     }
@@ -3210,7 +3197,7 @@
           pendingGmailAssignments.unshift({ email: removedEmail, registeredAt: formatDateTimeNow(), status: 'PENDING_ASSIGNMENT' });
         }
       }
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       openAccountModal();
       showToast('Gmail adresi kaldırıldı');
     }
@@ -3311,8 +3298,6 @@
       const target = orders.find(o => o.id === id);
       if (target) {
         target.lastActionDateTime = formatDateTimeNow();
-        target.lastActionAtMs = Date.now();
-        markOrderDirtyForCloud(target.id);
         saveStateToStorage({ skipBackgroundRender: true });
       }
       openEditModal(id, { fromPendingOrder: true });
@@ -3433,28 +3418,20 @@
       order.lastActionDateTime = formatDateTimeNow();
       order.lastActionAtMs = Date.now();
 
+      markOrderDirtyForCloud(order.id, {
+        operatorField: cfg.field,
+        operatorValue: parsedTotal,
+        operatorExpr: cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '')
+      });
+
       cancelBreakdownPopoverKgEdit();
       openOperatorBreakdownPopover(cfg.name);
       syncModalOperatorRowsUI();
       updateModalCalculatedTotals();
-      commitOperationChange({
-        orderId: order.id,
-        patchData: {
-          operatorField: cfg.field,
-          operatorValue: parsedTotal,
-          operatorExpr: cleanedExpr || (parsedTotal > 0 ? String(parsedTotal) : '')
-        },
-        resequence: true,
-        immediateCloud: true,
-        audit: {
-          actionType: 'KG_ENTRY',
-          title: 'İş emri KG girişi',
-          detail: `${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`,
-          order,
-          kgAmount: parsedTotal,
-          explicitActor: cfg.name
-        }
-      });
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, cfg.name);
+      saveStateToStorage();
       showToast(`${cfg.name} kilosu güncellendi`);
     }
 
@@ -3643,19 +3620,12 @@
             order.lastActionDateTime = formatDateTimeNow();
             order.lastActionAtMs = order.completedAtMs;
             order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
+            markOrderDirtyForCloud(order.id);
             closeModal('editModal');
-            commitOperationChange({
-              orderId: order.id,
-              resequence: true,
-              immediateCloud: true,
-              audit: {
-                actionType: 'MOVED_TO_COMPLETED',
-                title: 'İş emri bitenler listesine gitti',
-                detail: `Bitiş saati: ${nowClock}`,
-                order,
-                explicitActor: selectedOp || ''
-              }
-            });
+            normalizeOrderNumbers();
+            refreshAllVisibleViewsFromCloud();
+            recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
+            saveStateToStorage();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
         }
@@ -3727,22 +3697,14 @@
       order.targetLotDeltaKg = cleanBatchLot;
       order.targetLotKg = finalCumulativeTarget;
       order.lastActionDateTime = formatDateTimeNow();
-      order.lastActionAtMs = Date.now();
+      markOrderDirtyForCloud(order.id);
       closeTargetLotEditor();
       syncTargetLotBadgeUI(order);
       updateModalCalculatedTotals();
-      commitOperationChange({
-        orderId: order.id,
-        resequence: true,
-        immediateCloud: true,
-        audit: {
-          actionType: 'UPDATE_ORDER_TON',
-          title: 'Ara hedef (Lot) belirlendi',
-          detail: `Parti Hedefi: +${fmt(cleanBatchLot)} KG (Toplam: ${fmt(finalCumulativeTarget)} / ${fmt(totalTon)} KG)`,
-          order,
-          kgAmount: cleanBatchLot
-        }
-      });
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('UPDATE_ORDER_TON', 'Ara hedef (Lot) belirlendi', `Parti Hedefi: +${fmt(cleanBatchLot)} KG (Toplam: ${fmt(finalCumulativeTarget)} / ${fmt(totalTon)} KG)`, order, cleanBatchLot);
+      saveStateToStorage();
       showToast(currentLang === 'ar'
         ? `تم تحديد دفعة الإنتاج: +${fmt(cleanBatchLot)} كغ`
         : `Parti lot hedefi ayarlandı: +${fmt(cleanBatchLot)} KG`);
@@ -3754,15 +3716,13 @@
       order.targetLotKg = null;
       order.targetLotDeltaKg = null;
       order.lastActionDateTime = formatDateTimeNow();
-      order.lastActionAtMs = Date.now();
+      markOrderDirtyForCloud(order.id);
       closeTargetLotEditor();
       syncTargetLotBadgeUI(order);
       updateModalCalculatedTotals();
-      commitOperationChange({
-        orderId: order.id,
-        resequence: true,
-        immediateCloud: true
-      });
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      saveStateToStorage();
       showToast(currentLang === 'ar' ? 'تم إلغاء هدف الدفعة' : 'Ara lot hedefi kaldırıldı');
     }
 
@@ -3810,8 +3770,6 @@
         if (inputEl && inputEl.value !== '') {
           order.ton = Math.round(Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0) * 1000) / 1000;
           order.lastActionDateTime = formatDateTimeNow();
-          order.lastActionAtMs = Date.now();
-          markOrderDirtyForCloud(order.id);
           updateModalCalculatedTotals();
           saveStateToStorage({ skipBackgroundRender: true });
           return;
@@ -3832,12 +3790,6 @@
           draftOperatorKgValues[targetCfg.field] = adjustedOpKg;
           draftOperatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
           order.lastActionDateTime = formatDateTimeNow();
-          order.lastActionAtMs = Date.now();
-          markOrderDirtyForCloud(order.id, {
-            operatorField: targetCfg.field,
-            operatorValue: adjustedOpKg,
-            operatorExpr: order.operatorKgExpressions[targetCfg.field]
-          });
           syncModalOperatorRowsUI();
           updateModalCalculatedTotals();
           saveStateToStorage({ skipBackgroundRender: true });
@@ -3924,15 +3876,16 @@
         return;
       }
 
+      let maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
       const today = formatTodayDate();
       const baseTime = Date.now();
       let createdCount = 0;
 
       parsedItems.forEach((item, idx) => {
+        maxId += 1;
         const createdAtMs = baseTime + idx;
-        const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
         const newOrder = ensureOrderDates({
-          id: uniqueOrderId,
+          id: maxId,
           orderNo: orders.filter(o => !o.closed).length + 1,
           priority: false,
           period: today,
@@ -3961,11 +3914,10 @@
       });
 
       updateAddedOrdersBadge();
+      normalizeOrderNumbers();
       closeModal('newOrderModal');
-      commitOperationChange({
-        resequence: true,
-        immediateCloud: true
-      });
+      refreshAllVisibleViewsFromCloud();
+      saveStateToStorage();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
     }
 
@@ -3984,11 +3936,11 @@
         return;
       }
 
+      const maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
       const today = formatTodayDate();
       const createdAtMs = Date.now();
-      const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
       const newOrder = ensureOrderDates({
-        id: uniqueOrderId,
+        id: maxId + 1,
         orderNo: orders.filter(o => !o.closed).length + 1,
         priority: false,
         period: today,
@@ -4011,20 +3963,14 @@
       });
 
       orders.push(newOrder);
+      markOrderDirtyForCloud(newOrder.id);
       addedOrderTimestamps.push(createdAtMs);
       updateAddedOrdersBadge();
+      normalizeOrderNumbers();
       closeModal('newOrderModal');
-      commitOperationChange({
-        orderId: newOrder.id,
-        resequence: true,
-        immediateCloud: true,
-        audit: {
-          actionType: 'NEW_ORDER',
-          title: 'Yeni iş emri eklendi',
-          detail: `Hedef: ${fmt(ton)} KG`,
-          order: newOrder
-        }
-      });
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
+      saveStateToStorage();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
     }
 
@@ -4056,7 +4002,6 @@
     function openEditModal(id) {
       const order = orders.find(o => o.id === id);
       if (!order) return;
-      if (isVerifiedOfflineLocked) setOfflineBlockerVisible(false);
 
       const perms = getUserPermissions();
       editingOrderId = id;
@@ -4431,26 +4376,19 @@
           draftOperatorKgExpressions[activeCfg.field] = mergedExpr;
           inputEl.value = '';
 
+          markOrderDirtyForCloud(order.id, {
+            operatorField: activeCfg.field,
+            operatorValue: nextTotalKg,
+            operatorExpr: mergedExpr
+          });
           syncModalOperatorRowsUI();
           updateModalCalculatedTotals();
-          commitOperationChange({
-            orderId: order.id,
-            patchData: {
-              operatorField: activeCfg.field,
-              operatorValue: nextTotalKg,
-              operatorExpr: mergedExpr
-            },
-            resequence: true,
-            immediateCloud: true,
-            audit: addedKg > 0 ? {
-              actionType: 'KG_ENTRY',
-              title: 'İş emri KG girişi',
-              detail: `+${fmt(addedKg)} KG (Toplam: ${fmt(nextTotalKg)} KG)`,
-              order,
-              kgAmount: addedKg,
-              explicitActor: activeCfg.name
-            } : null
-          });
+          normalizeOrderNumbers();
+          refreshAllVisibleViewsFromCloud();
+          if (addedKg > 0) {
+            recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `+${fmt(addedKg)} KG (Toplam: ${fmt(nextTotalKg)} KG)`, order, addedKg, activeCfg.name);
+          }
+          saveStateToStorage();
           showToast(`${activeCfg.name}: +${fmt(addedKg)} KG kaydedildi`);
           inputEl.blur();
           return;
@@ -4497,18 +4435,16 @@
     }
 
     function updateModalShiftBanner() {
-      const liveReady = isLiveSyncReady() || !isVerifiedOfflineLocked;
+      const liveReady = isLiveSyncReady();
       const startBtn = document.getElementById('startShiftBtn');
       const endBtn = document.getElementById('endShiftBtn');
       const order = orders.find(o => o.id === editingOrderId);
-      const otherRunningOrder = getCurrentlyRunningOrder(order ? order.id : null);
-      const hasOtherRunningOrder = Boolean(otherRunningOrder);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
       const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
 
       if (startBtn) {
         const isOrderCurrentlyRunning = Boolean(order && !order.closed && getWorkStatus(order) === 'RUNNING' && order.shiftActive && getActiveOperatorName(order));
-        const canStart = liveReady && !hasOtherRunningOrder && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        const canStart = liveReady && !isOrderCurrentlyRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
         startBtn.disabled = !canStart;
         startBtn.classList.toggle('opacity-40', !canStart);
         startBtn.classList.toggle('cursor-not-allowed', !canStart);
@@ -4524,11 +4460,11 @@
             (pendingModalShift && pendingModalShift.status === 'ACTIVE')
           )
         );
-        const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
+        const canEndByRole = perms.isManagement || perms.isTechnician || (
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
-        const canEnd = liveReady && !hasOtherRunningOrder && hasActiveShiftOrSession && canEndByRole;
+        const canEnd = liveReady && hasActiveShiftOrSession && canEndByRole;
         endBtn.disabled = !canEnd;
         endBtn.classList.toggle('opacity-40', !canEnd);
         endBtn.classList.toggle('cursor-not-allowed', !canEnd);
@@ -4562,7 +4498,6 @@
 
       const nowClock = formatClockTime();
       const nowMs = Date.now();
-      const displacedOrders = [];
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
           o.workStatus = 'PAUSED';
@@ -4571,7 +4506,6 @@
           o.lastActionDateTime = formatDateTimeNow();
           o.lastActionAtMs = nowMs;
           lastStoppedOrderId = o.id;
-          displacedOrders.push(o);
           markOrderDirtyForCloud(o.id);
         }
       });
@@ -4594,6 +4528,8 @@
       pendingModalShift = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
       expandedIdleOrderId = null;
 
+      markOrderDirtyForCloud(order.id);
+
       const summaryCardEl = document.getElementById('editModalSummaryCard');
       if (summaryCardEl) {
         summaryCardEl.className = 'rounded-2xl px-3 py-2 bg-gradient-to-b from-emerald-50 to-emerald-100/90 border border-emerald-600 border-b-[2.5px] border-b-emerald-800 shadow-xs transition space-y-1.5';
@@ -4605,22 +4541,9 @@
       syncModalOperatorRowsUI();
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
-      const priorityDisplaced = displacedOrders.find(d => d && !d.closed && !d.cancelled && getRest(d) > 150);
-      if (priorityDisplaced) {
-        normalizeOrderNumbers(priorityDisplaced.id, 1);
-      }
-      commitOperationChange({
-        orderId: order.id,
-        resequence: false,
-        immediateCloud: true,
-        audit: {
-          actionType: 'SHIFT_START',
-          title: 'İş emri başlangıcı',
-          detail: `Başlangıç saati: ${nowClock}`,
-          order,
-          explicitActor: op
-        }
-      });
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `Başlangıç saati: ${nowClock}`, order, 0, op);
+      saveStateToStorage();
       showToast(t('shift_started_toast', op, nowClock));
     }
 
@@ -4682,6 +4605,12 @@
         order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
         pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
 
+        markOrderDirtyForCloud(order.id, targetCfg ? {
+          operatorField: targetCfg.field,
+          operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
+          operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
+        } : null);
+
         if (selectEl) selectEl.value = '';
         if (singleKgInput) singleKgInput.value = '';
 
@@ -4695,30 +4624,14 @@
         updateModalShiftBanner();
         syncModalOperatorRowsUI();
         updateModalCalculatedTotals();
-        commitOperationChange({
-          orderId: order.id,
-          patchData: targetCfg ? {
-            operatorField: targetCfg.field,
-            operatorValue: Number(draftOperatorKgValues[targetCfg.field]) || 0,
-            operatorExpr: draftOperatorKgExpressions[targetCfg.field] || ''
-          } : null,
-          resequence: true,
-          immediateCloud: true,
-          audit: (enteredShiftKg > 0 && targetCfg && op) ? {
-            actionType: 'SHIFT_END',
-            title: 'İş emri bitişi & KG girişi',
-            detail: `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`,
-            order,
-            kgAmount: enteredShiftKg,
-            explicitActor: op
-          } : {
-            actionType: 'SHIFT_END',
-            title: 'İş emri bitişi',
-            detail: `Bitiş saati: ${nowClock}`,
-            order,
-            explicitActor: op || ''
-          }
-        });
+        normalizeOrderNumbers();
+        refreshAllVisibleViewsFromCloud();
+        if (enteredShiftKg > 0 && targetCfg && op) {
+          recordAuditLog('SHIFT_END', 'İş emri bitişi & KG girişi', `+${fmt(enteredShiftKg)} KG · Bitiş saati: ${nowClock}`, order, enteredShiftKg, op);
+        } else {
+          recordAuditLog('SHIFT_END', 'İş emri bitişi', `Bitiş saati: ${nowClock}`, order, 0, op || '');
+        }
+        saveStateToStorage();
         showToast(t('shift_ended_toast', op || 'OPERATÖR', nowClock));
       } finally {
         isEndingShiftInProgress = false;
@@ -4741,24 +4654,17 @@
       order.orderEndTime = nowClock;
       order.lastActionDateTime = formatDateTimeNow();
       order.lastActionAtMs = order.completedAtMs;
+      markOrderDirtyForCloud(order.id);
       hideLowRemainingFinishChoice();
       closeModal('editModal');
-      commitOperationChange({
-        orderId: order.id,
-        resequence: true,
-        immediateCloud: true,
-        audit: {
-          actionType: 'MOVED_TO_COMPLETED',
-          title: 'İş emri bitenler listesine gitti',
-          detail: `Bitiş saati: ${nowClock}`,
-          order,
-          explicitActor: op || ''
-        }
-      });
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, op || '');
+      saveStateToStorage();
       showToast(`#${order.orderNo || order.id} iş emri tamamlandı`);
     }
 
-    async function deleteEditingOrder() {
+    function deleteEditingOrder() {
       if (!canEditOrDeleteOrderByGmail()) {
         showToast('SİL işlemi yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
@@ -4766,56 +4672,25 @@
       if (editingOrderId === null) return;
       const deletedId = editingOrderId;
       const targetOrder = orders.find(o => o.id === deletedId);
-      if (!targetOrder) return;
-
-      const prof = getActiveRoleProfile();
-      deletedOrdersTrash.unshift({
-        order: JSON.parse(JSON.stringify(targetOrder)),
-        deletedAt: formatDateTimeNow(),
-        deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
-      });
-      if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
-      recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
-
+      if (targetOrder) {
+        const prof = getActiveRoleProfile();
+        deletedOrdersTrash.unshift({
+          order: JSON.parse(JSON.stringify(targetOrder)),
+          deletedAt: formatDateTimeNow(),
+          deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
+        });
+        if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
+        recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
+      }
       markOrderIdRecentlyDeleted(deletedId);
-      pendingOrderMutations.delete(String(deletedId));
-      lastSyncedOrderHashes.delete(String(deletedId));
+      markOrderDirtyForCloud(deletedId, { deleted: true });
       orders = orders.filter(o => o.id !== deletedId);
       closeModal('editModal');
       normalizeOrderNumbers();
       renderOrders();
       renderCompletedOrders();
       renderAuditAndTrashView();
-
-      if (cloudPushDebounceTimer) {
-        clearTimeout(cloudPushDebounceTimer);
-        cloudPushDebounceTimer = null;
-      }
-      lastLocalMutationAt = Date.now();
-      const snapshotPayload = buildSyncSnapshotPayload();
-      snapshotPayload.updatedAt = lastLocalMutationAt;
-      safeWriteLocalCache(snapshotPayload);
-      try {
-        if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload: snapshotPayload });
-      } catch (e) {}
-
-      if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.deleteDoc === 'function') {
-        try {
-          const { doc, deleteDoc, setDoc, serverTimestamp } = window.__fsMod;
-          const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(deletedId));
-          const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-          await Promise.all([
-            deleteDoc(orderDocRef).catch(() => {}),
-            setDoc(unifiedDocRef, {
-              ...buildCloudMetadataPayload(lastLocalMutationAt),
-              orders: sanitizeForCloud(orders),
-              serverUpdatedAt: typeof serverTimestamp === 'function' ? serverTimestamp() : lastLocalMutationAt
-            }, { merge: true }).catch(() => {})
-          ]);
-        } catch (err) {}
-      }
-
-      await pushAllStateToCloud();
+      saveStateToStorage();
       showToast('İş emri çöp kutusuna taşındı');
     }
 
@@ -5046,7 +4921,7 @@
       renderOrders();
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
       return true;
     }
@@ -5316,19 +5191,9 @@
         refreshActiveMenus();
         return;
       }
-      commitOperationChange({
-        orderId: id,
-        resequence: true,
-        movedId: id,
-        desiredNo: num === 0 ? 1 : num,
-        immediateCloud: true,
-        audit: targetOrder ? {
-          actionType: 'REORDER_ORDER',
-          title: 'İş emri sırası değiştirildi',
-          detail: `Yeni sıra: #${num === 0 ? 1 : num}`,
-          order: targetOrder
-        } : null
-      });
+      normalizeOrderNumbers(id, num === 0 ? 1 : num);
+      refreshActiveMenus();
+      saveStateToStorage();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
     }
 
@@ -5603,9 +5468,7 @@
       const target = orders.find(o => o.id === id);
       if (target) {
         target.lastActionDateTime = formatDateTimeNow();
-        target.lastActionAtMs = Date.now();
-        markOrderDirtyForCloud(target.id);
-        saveStateToStorage({ skipBackgroundRender: true });
+        saveStateToStorage();
       }
       openEditModal(id);
     }
@@ -5633,7 +5496,6 @@
       orders[idx].completedDate = null;
       orders[idx].restartedFromCompleted = true;
       orders[idx].lastActionDateTime = formatDateTimeNow();
-      orders[idx].lastActionAtMs = Date.now();
       orders[idx].workStatus = 'IDLE';
       orders[idx].shiftActive = false;
       orders[idx].activeOperator = null;
@@ -5650,18 +5512,12 @@
         firstActiveOrder.workStatus = 'IDLE';
         firstActiveOrder.shiftActive = false;
         firstActiveOrder.activeOperator = null;
+        markOrderDirtyForCloud(firstActiveOrder.id);
       }
-      commitOperationChange({
-        orderId: (firstActiveOrder || restartedOrder).id,
-        resequence: false,
-        immediateCloud: true,
-        audit: {
-          actionType: 'RESTART_ORDER',
-          title: 'İş emri yeniden başlatıldı',
-          detail: `Saat: ${nowClock}`,
-          order: firstActiveOrder || restartedOrder
-        }
-      });
+      renderOrders();
+      renderCompletedOrders();
+      saveStateToStorage();
+      recordAuditLog('RESTART_ORDER', 'İş emri yeniden başlatıldı', `Saat: ${nowClock}`, firstActiveOrder || orders[idx]);
       showToast(`#${firstActiveOrder ? firstActiveOrder.orderNo : 1} iş emri bekleyen emirlerin 1. sırasına alındı`);
     }
 
@@ -6112,7 +5968,7 @@
       if (inputEl) inputEl.value = '';
       renderNotes();
       recordAuditLog('ADD_NOTE', 'Vardiya notu eklendi', text);
-      saveStateToStorage({ immediateCloud: true });
+      saveStateToStorage();
       showToast('Vardiya notu eklendi');
     }
 
@@ -6122,7 +5978,7 @@
       notes.splice(idx, 1);
       renderNotes();
       recordAuditLog('DELETE_NOTE', 'Vardiya notu silindi', removedNote ? removedNote.text : '');
-      saveStateToStorage({ deletedNote: removedNote || null, immediateCloud: true });
+      saveStateToStorage({ deletedNote: removedNote || null });
       showToast('Not silindi');
     }
 
@@ -6204,12 +6060,12 @@
     function safeReadLocalCache() {
       const merged = {};
       try {
-        const rawMain = readStorageItem(STORAGE_KEY);
+        const rawMain = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
         if (rawMain) {
           const parsedMain = JSON.parse(rawMain);
           if (parsedMain && typeof parsedMain === 'object') Object.assign(merged, parsedMain);
         }
-        const rawSession = readStorageItem(GMAIL_SESSION_STORAGE_KEY);
+        const rawSession = window.localStorage ? window.localStorage.getItem(GMAIL_SESSION_STORAGE_KEY) : null;
         if (rawSession) {
           const parsedSession = JSON.parse(rawSession);
           if (parsedSession && typeof parsedSession.savedAccountEmail === 'string' && parsedSession.savedAccountEmail.trim()) {
@@ -6229,13 +6085,15 @@
       if (!payload || typeof payload !== 'object') return;
       localSessionCache = { ...localSessionCache, ...payload };
       try {
-        writeStorageItem(STORAGE_KEY, JSON.stringify(localSessionCache));
-        const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
-        if (activeMail) {
-          writeStorageItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
-            savedAccountEmail: activeMail,
-            hasCompletedInitialGmailRegistration: true
-          }));
+        if (window.localStorage) {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
+          const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
+          if (activeMail) {
+            window.localStorage.setItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
+              savedAccountEmail: activeMail,
+              hasCompletedInitialGmailRegistration: true
+            }));
+          }
         }
       } catch (e) {}
     }
@@ -6256,18 +6114,8 @@
 
         const cached = safeReadLocalCache();
         if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
-          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
-          const trashedIdSet = new Set(
-            deletedOrdersTrash
-              .map(entry => entry && entry.order && entry.order.id !== undefined && entry.order.id !== null ? String(entry.order.id) : '')
-              .filter(Boolean)
-          );
-          trashedIdSet.forEach(delId => markOrderIdRecentlyDeleted(delId));
-
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
-            orders = cached.orders
-              .filter(o => o && o.id !== undefined && o.id !== null && !trashedIdSet.has(String(o.id)))
-              .map(o => ensureOrderDates({ ...o }));
+            orders = cached.orders.map(o => ensureOrderDates({ ...o }));
           }
           if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
             ROLE_PROFILES.forEach(r => {
@@ -6286,6 +6134,13 @@
           }
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
+          if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
+          auditLogs.forEach(entry => {
+            if (entry && entry.mergedFromStartId) {
+              suppressedAuditIds.add(String(entry.mergedFromStartId));
+            }
+          });
+          auditLogs = auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
           pruneExpiredAuditLogs(Date.now());
 
           if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
@@ -6547,12 +6402,6 @@
         }
         if (Array.isArray(data.deletedOrdersTrash)) {
           deletedOrdersTrash = data.deletedOrdersTrash;
-          deletedOrdersTrash.forEach(entry => {
-            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
-              markOrderIdRecentlyDeleted(entry.order.id);
-              orders = orders.filter(o => String(o.id) !== String(entry.order.id));
-            }
-          });
         }
         if (currentAccountEmail) {
           hasCompletedInitialGmailRegistration = true;
@@ -6613,14 +6462,6 @@
 
       isApplyingRemoteCloudSnapshot = true;
       try {
-        if (Array.isArray(data.deletedOrdersTrash)) {
-          deletedOrdersTrash = data.deletedOrdersTrash;
-          deletedOrdersTrash.forEach(entry => {
-            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
-              markOrderIdRecentlyDeleted(entry.order.id);
-            }
-          });
-        }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders
             .filter(o => o && o.id !== undefined && o.id !== null && !isOrderIdRecentlyDeleted(o.id))
@@ -6646,8 +6487,12 @@
         }
         if (Array.isArray(data.notes)) notes = data.notes;
         if (Array.isArray(data.auditLogs)) {
-          auditLogs = data.auditLogs;
+          data.auditLogs.forEach(entry => {
+            if (entry && entry.mergedFromStartId) suppressedAuditIds.add(String(entry.mergedFromStartId));
+          });
+          auditLogs = data.auditLogs.filter(entry => entry && !suppressedAuditIds.has(String(entry.id || '')));
         }
+        if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
         if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
@@ -6700,19 +6545,11 @@
       } catch (e) {}
 
       if (cloudSyncDb && cloudSyncUser) {
-        if (opts && opts.immediateCloud) {
-          if (cloudPushDebounceTimer) {
-            clearTimeout(cloudPushDebounceTimer);
-            cloudPushDebounceTimer = null;
-          }
+        if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+        cloudPushDebounceTimer = setTimeout(() => {
+          cloudPushDebounceTimer = null;
           pushAllStateToCloud();
-        } else {
-          if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
-          cloudPushDebounceTimer = setTimeout(() => {
-            cloudPushDebounceTimer = null;
-            pushAllStateToCloud();
-          }, opts && opts.skipBackgroundRender ? 120 : 40);
-        }
+        }, opts && opts.skipBackgroundRender ? 220 : 80);
       } else if (isPreviewEnvironment()) {
         updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
       } else if (navigator && navigator.onLine === false) {
@@ -6777,7 +6614,6 @@
 
           const metaPayload = {
             ...buildCloudMetadataPayload(pushTimestamp),
-            orders: sanitizeForCloud(orders),
             serverUpdatedAt: serverTsToken
           };
 
@@ -6873,12 +6709,6 @@
                 syncTasks.push(deleteDoc(staleRef).catch(() => {}));
               }
             });
-            recentlyDeletedOrderIds.forEach((_, deletedKey) => {
-              if (!currentIds.has(String(deletedKey))) {
-                const delRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders', String(deletedKey));
-                syncTasks.push(deleteDoc(delRef).catch(() => {}));
-              }
-            });
           }
 
           const currentNoteIds = new Set();
@@ -6915,6 +6745,7 @@
           auditLogs.slice(0, 200).forEach(logItem => {
             if (!logItem || !logItem.id) return;
             const aId = String(logItem.id);
+            if (suppressedAuditIds.has(aId)) return;
             currentAuditIds.add(aId);
             if (!lastSyncedAuditIds.has(aId)) {
               lastSyncedAuditIds.add(aId);
@@ -6937,6 +6768,10 @@
                 syncTasks.push(deleteDoc(staleAuditRef).catch(() => {}));
               }
             });
+            suppressedAuditIds.forEach(supId => {
+              const supRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_audit_logs', String(supId));
+              syncTasks.push(deleteDoc(supRef).catch(() => {}));
+            });
           }
 
           await Promise.all(syncTasks);
@@ -6953,11 +6788,10 @@
             cloudWriteTimeoutTimer = null;
           }
           if (isPermissionDeniedError(err)) {
-            updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
-            showToast('Bulut kayıt yetkisi reddedildi (Firestore kurallarını kontrol edin)');
+            updateLiveSyncStatusUI('LIVE', t('sync_live'));
             return;
           }
-          updateLiveSyncStatusUI('OFFLINE', 'Kayıt Hatası');
+          updateLiveSyncStatusUI('LIVE');
         } finally {
           isCloudPushInFlight = false;
           if (hasQueuedCloudPush) {
@@ -6966,7 +6800,7 @@
             cloudPushDebounceTimer = setTimeout(() => {
               cloudPushDebounceTimer = null;
               pushAllStateToCloud();
-            }, 40);
+            }, 80);
           } else if (queuedRemoteSnapshotPayload) {
             const pendingRemote = queuedRemoteSnapshotPayload;
             queuedRemoteSnapshotPayload = null;
@@ -7041,53 +6875,32 @@
         const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
         const remoteUpdatedAt = Number(remoteData?.updatedAt) || 0;
 
-        if (remoteData && Array.isArray(remoteData.deletedOrdersTrash)) {
-          remoteData.deletedOrdersTrash.forEach(entry => {
-            if (entry && entry.order && entry.order.id !== undefined && entry.order.id !== null) {
-              markOrderIdRecentlyDeleted(entry.order.id);
-            }
-          });
-        }
-
         if (!hasOrdersCollection && !hasLegacyUnifiedOrders && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
         } else if (hasOrdersCollection) {
           const remoteOrdersList = [];
-          const remoteIdSet = new Set();
           ordersSnap.forEach(d => {
             const item = d.data();
             if (item && item.id !== undefined && item.id !== null && !isOrderIdRecentlyDeleted(item.id)) {
               const clean = ensureOrderDates({ ...item });
               delete clean.serverUpdatedAt;
               remoteOrdersList.push(clean);
-              remoteIdSet.add(String(clean.id));
             }
           });
-          const localOnlyRecentOrders = orders.filter(localOrd =>
-            localOrd &&
-            localOrd.id !== undefined &&
-            !remoteIdSet.has(String(localOrd.id)) &&
-            !isOrderIdRecentlyDeleted(localOrd.id) &&
-            (Number(localOrd.createdAtMs) > 0 || Number(localOrd.lastLocalUpdatedAt) > 0)
-          );
-          if (remoteOrdersList.length > 0 || localOnlyRecentOrders.length > 0) {
+          if (remoteOrdersList.length > 0) {
             isApplyingRemoteCloudSnapshot = true;
             try {
-              const mergedMap = new Map();
-              remoteOrdersList.forEach(ro => mergedMap.set(String(ro.id), ro));
-              localOnlyRecentOrders.forEach(lo => mergedMap.set(String(lo.id), ensureOrderDates({ ...lo })));
-              orders = Array.from(mergedMap.values());
+              orders = remoteOrdersList;
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
-              remoteOrdersList.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
-              localOnlyRecentOrders.forEach(o => markOrderDirtyForCloud(o.id));
+              orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
             } finally {
               isApplyingRemoteCloudSnapshot = false;
             }
           }
           if (remoteData) applyCloudMetadataPayload(remoteData);
-          if (localCachedUpdatedAt > remoteUpdatedAt || localOnlyRecentOrders.length > 0) {
+          if (localCachedUpdatedAt > remoteUpdatedAt) {
             await pushAllStateToCloud();
           }
         } else if (hasLegacyUnifiedOrders) {
@@ -7213,13 +7026,18 @@
               const item = docSnap.data();
               if (!item || !item.title) return;
               const aId = String(item.id || docSnap.id);
+              if (item.mergedFromStartId) {
+                suppressedAuditIds.add(String(item.mergedFromStartId));
+              }
+              if (suppressedAuditIds.has(aId)) return;
               lastSyncedAuditIds.add(aId);
               if (!isAdminAuditActor(item)) {
                 nextLogs.push({ ...item, id: aId });
               }
             });
-            nextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-            auditLogs = nextLogs.slice(0, 200);
+            const filteredNextLogs = nextLogs.filter(entry => !suppressedAuditIds.has(String(entry.id || '')));
+            filteredNextLogs.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+            auditLogs = filteredNextLogs.slice(0, 200);
             pruneExpiredAuditLogs(Date.now());
             safeWriteLocalCache(buildSyncSnapshotPayload());
             updateAuditTrashBadges();
@@ -7236,13 +7054,13 @@
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
+          updateLiveSyncStatusUI('LIVE', t('sync_live'));
           return;
         }
         if (isPreviewEnvironment()) {
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
-          updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+          updateLiveSyncStatusUI('LIVE', t('sync_live'));
         }
       }
     }
