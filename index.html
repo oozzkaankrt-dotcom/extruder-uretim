@@ -642,42 +642,6 @@
       box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
-    .report-vertical-bar {
-      width: 100%;
-      max-width: 13px;
-      min-height: 3px;
-      border-radius: 9999px 9999px 2px 2px;
-      box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12);
-    }
-
-    .op-vertical-track {
-      position: relative;
-      height: 102px;
-      width: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 6px 0 0 0;
-      border-bottom: 1.5px solid #E2E8F0;
-      background: linear-gradient(180deg, rgba(248, 250, 252, 0.4) 0%, rgba(241, 245, 249, 0.6) 100%);
-      background-image: repeating-linear-gradient(
-        to top,
-        rgba(148, 163, 184, 0.13) 0px,
-        rgba(148, 163, 184, 0.13) 1px,
-        transparent 1px,
-        transparent 25.5px
-      );
-      border-radius: 5px 5px 0 0;
-    }
-
-    .op-vertical-bar {
-      width: 100%;
-      max-width: 5px;
-      min-height: 3px;
-      border-radius: 9999px 9999px 1px 1px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-    }
-
     @media (max-width: 380px) {
       .nav-btn span { font-size: 9px; }
       .nav-btn .nav-icon-wrap { padding: 4px; }
@@ -2832,24 +2796,6 @@
       return Boolean(p.isManagement || p.isPlanning || p.isTechnician);
     }
 
-    function canEditOrDeleteOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return p.isManagement || p.isTechnician;
-    }
-
-    function canRestartOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return !p.isBlockedByAnotherActiveOperator && (p.isManagement || p.isTechnician || p.isOperator);
-    }
-
-    function canDragReorderOrders() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return Boolean(p.isManagement || p.isTechnician);
-    }
-
     function canStartShiftForOperator(opName) {
       const p = getUserPermissions();
       if (p.isBlockedByAnotherActiveOperator) return false;
@@ -3124,9 +3070,8 @@
       currentAccountEmail = cleaned;
       hasCompletedInitialGmailRegistration = true;
       if (!registeredGmailAccounts.includes(cleaned)) registeredGmailAccounts.push(cleaned);
-      const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
-        perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
-        (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
+      const matchedProfile = ROLE_PROFILES.find(r =>
+        Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === cleaned)
       );
       if (matchedProfile) {
         currentRoleKey = matchedProfile.key;
@@ -3898,16 +3843,15 @@
         return;
       }
 
-      let maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
       const today = formatTodayDate();
       const baseTime = Date.now();
       let createdCount = 0;
 
       parsedItems.forEach((item, idx) => {
-        maxId += 1;
         const createdAtMs = baseTime + idx;
+        const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
         const newOrder = ensureOrderDates({
-          id: maxId,
+          id: uniqueOrderId,
           orderNo: orders.filter(o => !o.closed).length + 1,
           priority: false,
           period: today,
@@ -3940,6 +3884,7 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
     }
 
@@ -3958,11 +3903,11 @@
         return;
       }
 
-      const maxId = orders.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
       const today = formatTodayDate();
       const createdAtMs = Date.now();
+      const uniqueOrderId = createdAtMs * 10 + Math.floor(Math.random() * 10);
       const newOrder = ensureOrderDates({
-        id: maxId + 1,
+        id: uniqueOrderId,
         orderNo: orders.filter(o => !o.closed).length + 1,
         priority: false,
         period: today,
@@ -3993,6 +3938,7 @@
       refreshAllVisibleViewsFromCloud();
       recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       saveStateToStorage();
+      flushPendingCloudSyncImmediately();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
     }
 
@@ -4485,7 +4431,7 @@
             (pendingModalShift && pendingModalShift.status === 'ACTIVE')
           )
         );
-        const canEndByRole = perms.isManagement || perms.isTechnician || (
+        const canEndByRole = perms.isManagement || perms.isPlanning || perms.isTechnician || (
           perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
           (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
         );
@@ -6698,6 +6644,7 @@
 
           const metaPayload = {
             ...buildCloudMetadataPayload(pushTimestamp),
+            orders: sanitizeForCloud(orders),
             serverUpdatedAt: serverTsToken
           };
 
@@ -6878,10 +6825,11 @@
             cloudWriteTimeoutTimer = null;
           }
           if (isPermissionDeniedError(err)) {
-            updateLiveSyncStatusUI('LIVE', t('sync_live'));
+            updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
+            showToast('Bulut kayıt yetkisi reddedildi (Firestore kurallarını kontrol edin)');
             return;
           }
-          updateLiveSyncStatusUI('LIVE');
+          updateLiveSyncStatusUI('OFFLINE', 'Kayıt Hatası');
         } finally {
           isCloudPushInFlight = false;
           if (hasQueuedCloudPush) {
@@ -6978,27 +6926,37 @@
           await pushAllStateToCloud();
         } else if (hasOrdersCollection) {
           const remoteOrdersList = [];
+          const remoteIdSet = new Set();
           ordersSnap.forEach(d => {
             const item = d.data();
             if (item && item.id !== undefined && item.id !== null && !isOrderIdRecentlyDeleted(item.id)) {
               const clean = ensureOrderDates({ ...item });
               delete clean.serverUpdatedAt;
               remoteOrdersList.push(clean);
+              remoteIdSet.add(String(clean.id));
             }
           });
+          const localOnlyRecentOrders = orders.filter(localOrd =>
+            localOrd &&
+            localOrd.id !== undefined &&
+            !remoteIdSet.has(String(localOrd.id)) &&
+            !isOrderIdRecentlyDeleted(localOrd.id) &&
+            Number(localOrd.createdAtMs) > 0
+          );
           if (remoteOrdersList.length > 0) {
             isApplyingRemoteCloudSnapshot = true;
             try {
-              orders = remoteOrdersList;
+              orders = [...remoteOrdersList, ...localOnlyRecentOrders];
               normalizeOrderNumbers();
               lastSyncedOrderHashes.clear();
-              orders.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
+              remoteOrdersList.forEach(o => lastSyncedOrderHashes.set(String(o.id), computeOrderSyncHash(o)));
+              localOnlyRecentOrders.forEach(o => markOrderDirtyForCloud(o.id));
             } finally {
               isApplyingRemoteCloudSnapshot = false;
             }
           }
           if (remoteData) applyCloudMetadataPayload(remoteData);
-          if (localCachedUpdatedAt > remoteUpdatedAt) {
+          if (localCachedUpdatedAt > remoteUpdatedAt || localOnlyRecentOrders.length > 0) {
             await pushAllStateToCloud();
           }
         } else if (hasLegacyUnifiedOrders) {
@@ -7152,13 +7110,13 @@
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('LIVE', t('sync_live'));
+          updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
           return;
         }
         if (isPreviewEnvironment()) {
           updateLiveSyncStatusUI('LIVE', 'Ön İzleme');
         } else {
-          updateLiveSyncStatusUI('LIVE', t('sync_live'));
+          updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
         }
       }
     }
