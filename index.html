@@ -7083,6 +7083,7 @@
             const pendingRemote = queuedRemoteSnapshotPayload;
             queuedRemoteSnapshotPayload = null;
             applySyncSnapshotPayload(pendingRemote, false);
+            refreshAllVisibleViewsFromCloud();
           }
         }
       };
@@ -7234,7 +7235,6 @@
 
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
-          if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
           let changedAny = false;
           isApplyingRemoteCloudSnapshot = true;
           try {
