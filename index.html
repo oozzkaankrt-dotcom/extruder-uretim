@@ -2611,8 +2611,22 @@
       if (!normalized) return false;
       if (normalized === GMAIL_ADMIN_EMAIL.toLowerCase()) return true;
       return ROLE_PROFILES.some(r =>
-        Array.isArray(r.emails) && r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
+        r.key !== 'IZLEYICI' &&
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
       );
+    }
+
+    function isCurrentUserAwaitingGmailAssignment() {
+      const normalized = String(currentAccountEmail || '').trim().toLowerCase();
+      if (!normalized) return true;
+      if (normalized === GMAIL_ADMIN_EMAIL.toLowerCase()) return false;
+      const assignedProf = ROLE_PROFILES.find(r =>
+        r.key !== 'IZLEYICI' &&
+        Array.isArray(r.emails) &&
+        r.emails.some(em => String(em || '').trim().toLowerCase() === normalized)
+      );
+      return !assignedProf;
     }
 
     function isCurrentUserAwaitingGmailAssignment() {
@@ -2776,10 +2790,11 @@
 
     function getUserPermissions() {
       const prof = getActiveRoleProfile();
-      const isManagement = prof.kind === 'MANAGEMENT';
-      const isTechnician = prof.kind === 'TECHNICIAN';
-      const isOperator = prof.kind === 'OPERATOR';
-      const isViewer = prof.kind === 'VIEWER';
+      const awaiting = isCurrentUserAwaitingGmailAssignment();
+      const isManagement = !awaiting && prof.kind === 'MANAGEMENT';
+      const isTechnician = !awaiting && prof.kind === 'TECHNICIAN';
+      const isOperator = !awaiting && prof.kind === 'OPERATOR';
+      const isViewer = awaiting || prof.kind === 'VIEWER';
       const gmailMatchedOp = getGmailMatchedOperator();
       const effectiveOp = isOperator ? (gmailMatchedOp || prof.operatorCode || null) : null;
 
@@ -2812,18 +2827,6 @@
     }
 
     function canEditOrDeleteOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return p.isManagement || p.isTechnician;
-    }
-
-    function canRestartOrderByGmail() {
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      return !p.isBlockedByAnotherActiveOperator && (p.isManagement || p.isTechnician || p.isOperator);
-    }
-
-    function canDragReorderOrders() {
       if (isCurrentUserAwaitingGmailAssignment()) return false;
       const p = getUserPermissions();
       return Boolean(p.isManagement || p.isTechnician);
@@ -4667,6 +4670,7 @@
     }
 
     function deleteEditingOrder() {
+      if (!guardLiveConnection()) return;
       if (!canEditOrDeleteOrderByGmail()) {
         showToast('SİL işlemi yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
@@ -6967,8 +6971,14 @@
 
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
-          if (manualSequenceLockActive && (Date.now() - lastLocalMutationAt) < 15000) return;
           let changedAny = false;
+          const remoteDocsMap = new Map();
+          querySnap.forEach((docSnap) => {
+            const rawDoc = docSnap.data();
+            if (!rawDoc || rawDoc.id === undefined || rawDoc.id === null) return;
+            remoteDocsMap.set(Number(rawDoc.id), rawDoc);
+          });
+
           isApplyingRemoteCloudSnapshot = true;
           try {
             querySnap.docChanges().forEach((change) => {
@@ -6994,19 +7004,38 @@
                 return;
               }
               const incomingHash = computeOrderSyncHash(normalizedRemote);
-              if (lastSyncedOrderHashes.get(idKey) === incomingHash) return;
-
-              lastSyncedOrderHashes.set(idKey, incomingHash);
-              const existingIdx = orders.findIndex(o => o.id === docId);
-              if (existingIdx !== -1) {
-                orders[existingIdx] = normalizedRemote;
-              } else {
-                orders.push(normalizedRemote);
+              if (lastSyncedOrderHashes.get(idKey) !== incomingHash) {
+                lastSyncedOrderHashes.set(idKey, incomingHash);
+                const existingIdx = orders.findIndex(o => o.id === docId);
+                if (existingIdx !== -1) {
+                  orders[existingIdx] = normalizedRemote;
+                } else {
+                  orders.push(normalizedRemote);
+                }
+                changedAny = true;
               }
-              changedAny = true;
 
               if (editingOrderId === docId && !document.getElementById('editModal')?.classList.contains('hidden')) {
                 syncActiveEditModalWithRemoteOrder(normalizedRemote);
+              }
+            });
+
+            remoteDocsMap.forEach((rawDoc, docId) => {
+              if (isOrderIdRecentlyDeleted(docId)) return;
+              const normalizedRemote = ensureOrderDates({ ...rawDoc });
+              delete normalizedRemote.serverUpdatedAt;
+              const existingIdx = orders.findIndex(o => o.id === docId);
+              if (existingIdx === -1) {
+                orders.push(normalizedRemote);
+                lastSyncedOrderHashes.set(String(docId), computeOrderSyncHash(normalizedRemote));
+                changedAny = true;
+              } else {
+                const curOrder = orders[existingIdx];
+                if (Number(curOrder.orderNo) !== Number(normalizedRemote.orderNo) || getWorkStatus(curOrder) !== getWorkStatus(normalizedRemote)) {
+                  orders[existingIdx] = normalizedRemote;
+                  lastSyncedOrderHashes.set(String(docId), computeOrderSyncHash(normalizedRemote));
+                  changedAny = true;
+                }
               }
             });
 
