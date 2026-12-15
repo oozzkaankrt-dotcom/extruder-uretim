@@ -6972,13 +6972,6 @@
         onSnapshot(ordersColRef, (querySnap) => {
           if (!querySnap || hasPendingLocalCloudSync()) return;
           let changedAny = false;
-          const remoteDocsMap = new Map();
-          querySnap.forEach((docSnap) => {
-            const rawDoc = docSnap.data();
-            if (!rawDoc || rawDoc.id === undefined || rawDoc.id === null) return;
-            remoteDocsMap.set(Number(rawDoc.id), rawDoc);
-          });
-
           isApplyingRemoteCloudSnapshot = true;
           try {
             querySnap.docChanges().forEach((change) => {
@@ -7017,25 +7010,6 @@
 
               if (editingOrderId === docId && !document.getElementById('editModal')?.classList.contains('hidden')) {
                 syncActiveEditModalWithRemoteOrder(normalizedRemote);
-              }
-            });
-
-            remoteDocsMap.forEach((rawDoc, docId) => {
-              if (isOrderIdRecentlyDeleted(docId)) return;
-              const normalizedRemote = ensureOrderDates({ ...rawDoc });
-              delete normalizedRemote.serverUpdatedAt;
-              const existingIdx = orders.findIndex(o => o.id === docId);
-              if (existingIdx === -1) {
-                orders.push(normalizedRemote);
-                lastSyncedOrderHashes.set(String(docId), computeOrderSyncHash(normalizedRemote));
-                changedAny = true;
-              } else {
-                const curOrder = orders[existingIdx];
-                if (Number(curOrder.orderNo) !== Number(normalizedRemote.orderNo) || getWorkStatus(curOrder) !== getWorkStatus(normalizedRemote)) {
-                  orders[existingIdx] = normalizedRemote;
-                  lastSyncedOrderHashes.set(String(docId), computeOrderSyncHash(normalizedRemote));
-                  changedAny = true;
-                }
               }
             });
 
