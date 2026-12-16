@@ -910,10 +910,10 @@
           <div class="flex items-center justify-between gap-1 px-0.5 min-w-0">
             <h3 data-i18n="monthly_operator_bars_title" class="text-[10.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Operatör Üretim Göstergesi (KG)</h3>
             <div class="flex items-center gap-1 text-[7.5px] font-bold leading-none shrink-0">
-              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>İSA</span>
-              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-[#146C53]"></span>MUH.</span>
-              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>KAD.</span>
-              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span>MUH.M</span>
+              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full" style="background-color:#0072B2"></span>İSA</span>
+              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full" style="background-color:#E69F00"></span>MUH.</span>
+              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full" style="background-color:#009E73"></span>KAD.</span>
+              <span class="inline-flex items-center gap-0.5 text-slate-700"><span class="w-1.5 h-1.5 rounded-full" style="background-color:#CC79A7"></span>MUH.M</span>
             </div>
           </div>
           <div id="monthlyOperatorHorizontalChart" class="w-full min-w-0"></div>
@@ -1110,20 +1110,20 @@
 
       <div class="space-y-2">
         <div class="grid grid-cols-4 gap-1.5">
-          <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl bg-blue-50/60 hover:bg-blue-50 border border-blue-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-blue-700 tracking-tight truncate">İSA</div>
+          <div id="opStatCardIsa" onclick="selectOperatorRowByName('İSA')" class="cursor-pointer rounded-xl px-2 py-1.5 text-center transition" style="background-color:#0072B214;border:1px solid #0072B24D">
+            <div class="text-[9.5px] font-extrabold tracking-tight truncate" style="color:#0072B2">İSA</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValIsa">0</span></div>
           </div>
-          <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-[#146C53] tracking-tight truncate">MUHİDDİN</div>
+          <div id="opStatCardMuhiddin" onclick="selectOperatorRowByName('MUHİDDİN')" class="cursor-pointer rounded-xl px-2 py-1.5 text-center transition" style="background-color:#E69F0018;border:1px solid #E69F0059">
+            <div class="text-[9.5px] font-extrabold tracking-tight truncate" style="color:#E69F00">MUHİDDİN</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhiddin">0</span></div>
           </div>
-          <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-amber-700 tracking-tight truncate">KADDUR</div>
+          <div id="opStatCardKaddur" onclick="selectOperatorRowByName('KADDUR')" class="cursor-pointer rounded-xl px-2 py-1.5 text-center transition" style="background-color:#009E7314;border:1px solid #009E734D">
+            <div class="text-[9.5px] font-extrabold tracking-tight truncate" style="color:#009E73">KADDUR</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValKaddur">0</span></div>
           </div>
-          <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200/80 px-2 py-1.5 text-center transition">
-            <div class="text-[9.5px] font-extrabold text-purple-700 tracking-tight truncate">MUHAMMED</div>
+          <div id="opStatCardMuhammed" onclick="selectOperatorRowByName('MUHAMMED')" class="cursor-pointer rounded-xl px-2 py-1.5 text-center transition" style="background-color:#CC79A718;border:1px solid #CC79A759">
+            <div class="text-[9.5px] font-extrabold tracking-tight truncate" style="color:#CC79A7">MUHAMMED</div>
             <div class="mt-0.5 text-xs font-black text-slate-900 tabular-nums leading-tight"><span id="opStatValMuhammed">0</span></div>
           </div>
         </div>
@@ -1149,10 +1149,10 @@
             <select id="operatorSelectDropdown" onchange="onOperatorDropdownChange(this.value)" aria-label="Operatör Seç"
               class="w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold tracking-tight shadow-2xs cursor-pointer transition">
               <option value="" data-i18n="select_operator_ph" class="text-slate-500 font-bold">Operatör Seçin...</option>
-              <option value="İSA" class="text-blue-700 font-extrabold">● İSA</option>
-              <option value="MUHİDDİN" class="text-[#146C53] font-extrabold">● MUHİDDİN</option>
-              <option value="KADDUR" class="text-amber-700 font-extrabold">● KADDUR</option>
-              <option value="MUHAMMED" class="text-purple-700 font-extrabold">● MUHAMMED</option>
+              <option value="İSA" class="font-extrabold" style="color:#0072B2">● İSA</option>
+              <option value="MUHİDDİN" class="font-extrabold" style="color:#E69F00">● MUHİDDİN</option>
+              <option value="KADDUR" class="font-extrabold" style="color:#009E73">● KADDUR</option>
+              <option value="MUHAMMED" class="font-extrabold" style="color:#CC79A7">● MUHAMMED</option>
             </select>
           </div>
           <div class="relative flex-1 min-w-0">
@@ -1572,7 +1572,7 @@
     const FIXED_SHARED_APP_ID = 'extruder-1';
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-    const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+    const FORTY_EIGHT_HOURS_MS = 3 * 24 * 60 * 60 * 1000;
 
     const FALLBACK_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDcDLbU8rJPjTyDtLYuX40uVqOK7IYDMeI",
@@ -1621,10 +1621,10 @@
     ];
 
     const OPERATOR_INPUT_CONFIG = [
-      { name: 'İSA', field: 'isa', statCardId: 'opStatCardIsa', statValId: 'opStatValIsa', selectTextClass: 'text-blue-700', boxBorderClass: 'border-blue-400 ring-2 ring-blue-500/15 bg-blue-50/35', cardActiveClass: 'ring-2 ring-blue-500/50 bg-blue-100/75 border-blue-400', cardIdleClass: 'bg-blue-50/60 hover:bg-blue-50 border-blue-200/80' },
-      { name: 'MUHİDDİN', field: 'muhiddin', statCardId: 'opStatCardMuhiddin', statValId: 'opStatValMuhiddin', selectTextClass: 'text-[#146C53]', boxBorderClass: 'border-emerald-500 ring-2 ring-emerald-600/15 bg-emerald-50/35', cardActiveClass: 'ring-2 ring-emerald-600/50 bg-emerald-100/75 border-emerald-400', cardIdleClass: 'bg-emerald-50/60 hover:bg-emerald-50 border-emerald-200/80' },
-      { name: 'KADDUR', field: 'kaddur', statCardId: 'opStatCardKaddur', statValId: 'opStatValKaddur', selectTextClass: 'text-amber-700', boxBorderClass: 'border-amber-400 ring-2 ring-amber-500/15 bg-amber-50/35', cardActiveClass: 'ring-2 ring-amber-500/50 bg-amber-100/75 border-amber-400', cardIdleClass: 'bg-amber-50/60 hover:bg-amber-50 border-amber-200/80' },
-      { name: 'MUHAMMED', field: 'muhammed', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed', selectTextClass: 'text-purple-700', boxBorderClass: 'border-purple-400 ring-2 ring-purple-500/15 bg-purple-50/35', cardActiveClass: 'ring-2 ring-purple-500/50 bg-purple-100/75 border-purple-400', cardIdleClass: 'bg-purple-50/60 hover:bg-purple-50 border-purple-200/80' }
+      { name: 'İSA', field: 'isa', colorHex: '#0072B2', statCardId: 'opStatCardIsa', statValId: 'opStatValIsa', selectTextClass: '', boxBorderClass: '', cardActiveClass: '', cardIdleClass: '' },
+      { name: 'MUHİDDİN', field: 'muhiddin', colorHex: '#E69F00', statCardId: 'opStatCardMuhiddin', statValId: 'opStatValMuhiddin', selectTextClass: '', boxBorderClass: '', cardActiveClass: '', cardIdleClass: '' },
+      { name: 'KADDUR', field: 'kaddur', colorHex: '#009E73', statCardId: 'opStatCardKaddur', statValId: 'opStatValKaddur', selectTextClass: '', boxBorderClass: '', cardActiveClass: '', cardIdleClass: '' },
+      { name: 'MUHAMMED', field: 'muhammed', colorHex: '#CC79A7', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed', selectTextClass: '', boxBorderClass: '', cardActiveClass: '', cardIdleClass: '' }
     ];
 
     let currentLang = 'tr';
@@ -1699,6 +1699,18 @@
 
     const getProd = (o) => (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
     const getRest = (o) => (Number(o.ton) || 0) - getProd(o);
+
+    const OPERATOR_COLOR_MAP = {
+      İSA: '#0072B2',
+      MUHİDDİN: '#E69F00',
+      KADDUR: '#009E73',
+      MUHAMMED: '#CC79A7'
+    };
+
+    function getOperatorColorHex(opName) {
+      const normalized = String(opName || '').trim().toLocaleUpperCase('tr-TR');
+      return OPERATOR_COLOR_MAP[normalized] || '';
+    }
 
     function escapeHtml(str) {
       return String(str || '')
@@ -1843,6 +1855,120 @@
         const actor = String(operatorName || prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR');
         const actorEmail = String(currentAccountEmail || '').trim().toLowerCase();
         const orderLabel = extractCoilDimensionsFromOrder(orderRef);
+        const nowStamp = formatDateTimeNow();
+        const nowClock = formatClockTime();
+        const nowMs = Date.now();
+        const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
+        const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
+
+        // İş emri başlangıç ve bitiş kayıtlarını aynı iş emri/operatör için tek bildirimde birleştirir
+        if (actionType === 'SHIFT_START' || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED') {
+          const startMatch = String(detail || '').match(/(?:Başlangıç saati|Başlangıç|البدء):\s*(\d{1,2}:\d{2})/i);
+          const endMatch = String(detail || '').match(/(?:Bitiş saati|Bitiş|الانتهاء):\s*(\d{1,2}:\d{2})/i);
+          const startedClock = (startMatch && startMatch[1])
+            || (orderRef && orderRef.shiftSession && orderRef.shiftSession.startedAt)
+            || (orderRef && orderRef.orderStartTime)
+            || (actionType === 'SHIFT_START' ? nowClock : '');
+          const endedClock = (endMatch && endMatch[1])
+            || (actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED' ? nowClock : '');
+
+          const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
+          const existingIdx = auditLogs.findIndex(entry =>
+            entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle
+          );
+          const baseEntry = existingIdx !== -1 ? auditLogs[existingIdx] : null;
+
+          const resolvedStartClock = (baseEntry && baseEntry.startedClock) || startedClock || nowClock;
+          const resolvedEndClock = (actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED')
+            ? (endedClock || nowClock)
+            : '';
+          const producedKgVal = Math.max(0, Number(shiftKg) || 0);
+          const accumulatedKg = (baseEntry && Number(baseEntry.producedKg) > 0 && producedKgVal === 0)
+            ? Number(baseEntry.producedKg)
+            : producedKgVal;
+
+          const isCompletedNow = Boolean(resolvedEndClock) || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED';
+          const statusTitle = isCompletedNow
+            ? (currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti')
+            : (currentLang === 'ar'
+                ? 'بدأ الإنتاج'
+                : 'Üretim başladı');
+
+          const rightTimeLabel = isCompletedNow
+            ? `${resolvedStartClock} → ${resolvedEndClock || nowClock}`
+            : nowStamp;
+
+          const kgText = isCompletedNow
+            ? (accumulatedKg > 0
+                ? (currentLang === 'ar'
+                    ? `+${fmt(accumulatedKg)} كغ · البدء: ${resolvedStartClock} → الانتهاء: ${resolvedEndClock || nowClock}`
+                    : `+${fmt(accumulatedKg)} KG · Başlangıç: ${resolvedStartClock} → Bitiş: ${resolvedEndClock || nowClock}`)
+                : (currentLang === 'ar'
+                    ? `البدء: ${resolvedStartClock} → الانتهاء: ${resolvedEndClock || nowClock}`
+                    : `Başlangıç: ${resolvedStartClock} → Bitiş: ${resolvedEndClock || nowClock}`))
+            : (currentLang === 'ar'
+                ? `قيد التشغيل · البدء: ${resolvedStartClock}`
+                : `Devam ediyor · Başlangıç: ${resolvedStartClock}`);
+
+          const mergedShiftEntry = {
+            id: (baseEntry && baseEntry.id) || `${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
+            shiftGroupKey,
+            dedupKey: `${shiftGroupKey}|${resolvedStartClock}`,
+            actionType: isCompletedNow ? 'SHIFT_CYCLE_END' : 'SHIFT_CYCLE_START',
+            title: statusTitle,
+            detail: kgText,
+            orderLabel: orderLabel.trim() || (baseEntry && baseEntry.orderLabel) || '',
+            actor,
+            actorEmail,
+            isOperatorActor,
+            startedClock: resolvedStartClock,
+            endedClock: resolvedEndClock,
+            producedKg: accumulatedKg,
+            completedCycle: isCompletedNow,
+            time: rightTimeLabel,
+            createdAtMs: nowMs
+          };
+
+          if (existingIdx !== -1) auditLogs.splice(existingIdx, 1);
+          auditLogs.unshift(mergedShiftEntry);
+          pruneExpiredAuditLogs(nowMs);
+          if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
+          updateAuditTrashBadges();
+          return;
+        }
+
+        // Bitiş sırasında girilen KG bilgisini aynı iş emri/operatör vardiya bildirimine işler
+        if (actionType === 'KG_ENTRY' && orderKey) {
+          const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
+          const targetShiftIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey);
+          if (targetShiftIdx !== -1) {
+            const targetEntry = auditLogs[targetShiftIdx];
+            const nextKg = Math.max(Number(targetEntry.producedKg) || 0, Number(shiftKg) || 0);
+            targetEntry.producedKg = nextKg;
+            const startClockStr = targetEntry.startedClock || nowClock;
+            const endClockStr = targetEntry.endedClock || nowClock;
+            if (targetEntry.completedCycle || targetEntry.endedClock) {
+              targetEntry.title = currentLang === 'ar' ? 'نهاية أمر العمل' : 'İş emri bitişi';
+              targetEntry.time = `${startClockStr} → ${endClockStr}`;
+              targetEntry.detail = nextKg > 0
+                ? (currentLang === 'ar'
+                    ? `+${fmt(nextKg)} كغ · البدء: ${startClockStr} → الانتهاء: ${endClockStr}`
+                    : `+${fmt(nextKg)} KG · Başlangıç: ${startClockStr} → Bitiş: ${endClockStr}`)
+                : (currentLang === 'ar'
+                    ? `البدء: ${startClockStr} → الانتهاء: ${endClockStr}`
+                    : `Başlangıç: ${startClockStr} → Bitiş: ${endClockStr}`);
+            } else if (nextKg > 0) {
+              targetEntry.detail = currentLang === 'ar'
+                ? `+${fmt(nextKg)} كغ · قيد التشغيل`
+                : `+${fmt(nextKg)} KG · Devam ediyor`;
+            }
+            targetEntry.createdAtMs = nowMs;
+            pruneExpiredAuditLogs(nowMs);
+            updateAuditTrashBadges();
+            return;
+          }
+        }
+
         const isShiftStart = String(actionType || '') === 'SHIFT_START';
         const opKgSummary = (!isShiftStart && (Number(shiftKg) || 0) > 0)
           ? (operatorName ? `${operatorName}: ${fmt(shiftKg)} KG` : `Üretim: ${fmt(shiftKg)} KG`)
@@ -1851,10 +1977,6 @@
           .filter((part, i, arr) => part && arr.indexOf(part) === i)
           .join(' · ');
 
-        const nowStamp = formatDateTimeNow();
-        const nowMs = Date.now();
-        const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
-        const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
         const dedupKey = `${String(actionType || 'INFO')}|${actor}|${orderKey}|${String(title || '').trim()}|${mergedDetail}`;
         const latestItem = auditLogs[0];
 
@@ -1934,11 +2056,43 @@
             longPressDeleteLogId = null;
           }
 
+          const formatColoredShiftTitle = (rawTitle) => {
+            const safe = escapeHtml(String(rawTitle || '').trim());
+            const match = safe.match(/^(Üretim başladı|بدأ الإنتاج)(?:\s+[^·]+)?(?:\s*·\s*(Bitti(?:\s+.+)?|انتهى(?:\s+.+)?))?$/i);
+            if (!match) return `<span>${safe}</span>`;
+            const startPart = match[1] ? `<span class="text-slate-900 font-extrabold">${match[1].trim()}</span>` : '';
+            const sepPart = match[2] ? `<span class="text-slate-400 font-bold">·</span>` : '';
+            const endPart = match[2] ? `<span class="text-rose-600 font-extrabold">${match[2].trim()}</span>` : '';
+            return `<span class="inline-flex items-center gap-1 truncate">${startPart}${sepPart}${endPart}</span>`;
+          };
+
+          const formatColoredShiftDetail = (rawDetail) => {
+            const safe = escapeHtml(String(rawDetail || '').trim());
+            return safe.replace(/((?:Bitiş|الانتهاء)\s*:\s*[^\s·]+(?:\s*[^\s·]+)?)/i, '<span class="text-rose-600 font-extrabold">$1</span>');
+          };
+
           histEl.innerHTML = uniqueLogs.map(item => {
             const safeLogId = escapeHtml(String(item.id));
             const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
             const cleanOrderLabel = String(item.orderLabel || '').replace(/^\s*#\d+\s*(?:·\s*)?/g, '').trim();
             const cleanDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+            const opColorHex = getOperatorColorHex(item.actor);
+            const actorBadgeStyle = opColorHex
+              ? `style="background-color:${opColorHex}1C;color:${opColorHex};border-color:${opColorHex}66"`
+              : '';
+            const actorBadgeClass = opColorHex
+              ? 'px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold shrink-0'
+              : (item.isOperatorActor
+                  ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
+                  : 'px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[9.5px] font-extrabold shrink-0');
+            const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى)/i.test(String(item.title || '').trim());
+            const titleHtml = isShiftCycleCard
+              ? formatColoredShiftTitle(item.title)
+              : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(item.title)}</span>`;
+            const detailHtml = isShiftCycleCard
+              ? formatColoredShiftDetail(cleanDetail)
+              : escapeHtml(cleanDetail);
+
             return `
               <div data-audit-log-id="${safeLogId}"
                 onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
@@ -1951,10 +2105,8 @@
                   : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="px-2 py-0.5 rounded-full ${item.isOperatorActor
-                      ? 'bg-blue-600 text-white border border-blue-700'
-                      : 'bg-emerald-50 text-[#146C53] border border-emerald-200'} text-[9.5px] font-extrabold shrink-0">${escapeHtml(item.actor)}</span>
-                    <span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(item.title)}</span>
+                    <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(item.actor)}</span>
+                    <div class="text-xs font-extrabold min-w-0 truncate">${titleHtml}</div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="text-[11px] font-black ${item.isOperatorActor ? 'text-blue-700' : 'text-[#146C53]'} tabular-nums">${escapeHtml(item.time)}</span>
@@ -1969,8 +2121,8 @@
                     ` : ''}
                   </div>
                 </div>
-                ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug">${escapeHtml(cleanOrderLabel)}</div>` : ''}
-                ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug">${escapeHtml(cleanDetail)}</div>` : ''}
+                ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug truncate">${escapeHtml(cleanOrderLabel)}</div>` : ''}
+                ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug truncate">${detailHtml}</div>` : ''}
               </div>`;
           }).join('');
         }
@@ -3049,7 +3201,10 @@
             closeModal('editModal');
             normalizeOrderNumbers();
             refreshAllVisibleViewsFromCloud();
-            recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
+            const finishedOpKg = selectedOp
+              ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
+              : getProd(order);
+            recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
             saveStateToStorage();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
@@ -3566,7 +3721,15 @@
         selectEl.value = activeCfg ? activeCfg.name : '';
         const lockDropdownToRunningOp = Boolean(orderStarted && shiftOwnerOp);
         selectEl.disabled = lockDropdownToRunningOp;
-        selectEl.className = `w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold tracking-tight shadow-2xs transition ${lockDropdownToRunningOp ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'} ${activeCfg ? activeCfg.selectTextClass : 'text-slate-600'}`;
+        selectEl.className = `w-full ltr:pl-3 ltr:pr-8 rtl:pr-3 rtl:pl-8 py-2 bg-white border border-slate-200 focus:border-[#146C53] rounded-xl text-xs font-extrabold tracking-tight shadow-2xs transition ${lockDropdownToRunningOp ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'} ${activeCfg ? '' : 'text-slate-600'}`;
+        selectEl.style.color = activeCfg ? activeCfg.colorHex : '';
+      }
+
+      if (entryBoxEl) {
+        entryBoxEl.className = `flex items-center gap-2 border rounded-2xl p-2 shadow-2xs transition-all ${activeCfg ? '' : 'bg-slate-50/95 border-slate-200/95'}`;
+        entryBoxEl.style.borderColor = activeCfg ? activeCfg.colorHex : '';
+        entryBoxEl.style.backgroundColor = activeCfg ? `${activeCfg.colorHex}12` : '';
+        entryBoxEl.style.boxShadow = activeCfg ? `0 0 0 2px ${activeCfg.colorHex}26` : '';
       }
 
       if (entryBoxEl) {
@@ -3615,7 +3778,10 @@
         const isOtherOpDuringActiveShift = Boolean(orderStarted && shiftOwnerOp && cfg.name !== shiftOwnerOp);
         if (valEl) valEl.textContent = fmt(Number(draftOperatorKgValues[cfg.field]) || 0);
         if (cardEl) {
-          cardEl.className = `cursor-pointer rounded-xl border px-2 py-1.5 text-center transition ${isSelected ? cfg.cardActiveClass : cfg.cardIdleClass} ${isOtherOpDuringActiveShift ? 'opacity-55' : ''}`;
+          cardEl.className = `cursor-pointer rounded-xl px-2 py-1.5 text-center transition ${isOtherOpDuringActiveShift ? 'opacity-55' : ''}`;
+          cardEl.style.border = `1px solid ${isSelected ? cfg.colorHex : `${cfg.colorHex}55`}`;
+          cardEl.style.backgroundColor = isSelected ? `${cfg.colorHex}26` : `${cfg.colorHex}12`;
+          cardEl.style.boxShadow = isSelected ? `0 0 0 2px ${cfg.colorHex}45` : 'none';
         }
       });
     }
@@ -3895,7 +4061,7 @@
       hideLowRemainingFinishChoice();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('SHIFT_START', 'İş emri başlangıcı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
+      recordAuditLog('SHIFT_START', 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
@@ -4023,7 +4189,10 @@
       closeModal('editModal');
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Bitiş saati: ${nowClock}`, order, 0, selectedOp || '');
+      const finishedOpKg = selectedOp
+        ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
+        : getProd(order);
+      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
       saveStateToStorage();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
@@ -4091,7 +4260,8 @@
       if (enteredShiftKg > 0 && targetCfg) {
         recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
       }
-      recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op} · Bitiş saati: ${nowClock}`, order, 0, op);
+      const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
+      recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
       saveStateToStorage();
       showToast(t('shift_ended_toast', op, nowClock));
     }
@@ -4163,23 +4333,23 @@
       if (opContainer) {
         const maxOpKg = Math.max(1, ...Object.values(opTotals));
         const opColors = {
-          İSA: { bar: 'bg-blue-600', badge: 'text-blue-700 bg-blue-50 border-blue-200' },
-          MUHİDDİN: { bar: 'bg-[#146C53]', badge: 'text-[#0F5C45] bg-emerald-50 border-emerald-200' },
-          KADDUR: { bar: 'bg-amber-500', badge: 'text-amber-700 bg-amber-50 border-amber-200' },
-          MUHAMMED: { bar: 'bg-purple-600', badge: 'text-purple-700 bg-purple-50 border-purple-200' }
+          İSA: { hex: '#0072B2' },
+          MUHİDDİN: { hex: '#E69F00' },
+          KADDUR: { hex: '#009E73' },
+          MUHAMMED: { hex: '#CC79A7' }
         };
         opContainer.innerHTML = OPERATORS.map(opName => {
           const kg = opTotals[opName] || 0;
           const widthPct = kg > 0 ? Math.max(4, Math.min(100, Math.round((kg / maxOpKg) * 100))) : 0;
-          const palette = opColors[opName] || { bar: 'bg-[#146C53]', badge: 'text-slate-700 bg-slate-100 border-slate-200' };
+          const palette = opColors[opName] || { hex: '#146C53' };
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs font-bold">
-                <span class="px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold ${palette.badge}">${escapeHtml(opName)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold" style="color:${palette.hex};background-color:${palette.hex}18;border:1px solid ${palette.hex}55">${escapeHtml(opName)}</span>
                 <span class="tabular-nums text-slate-800">${fmt(kg)} KG</span>
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full ${palette.bar} rounded-full" style="width: ${widthPct}%"></div>
+                <div class="h-full rounded-full" style="width: ${widthPct}%; background-color: ${palette.hex}"></div>
               </div>
             </div>`;
         }).join('');
@@ -4229,6 +4399,7 @@
       const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
       const timeLabel = isFinished ? endTime : startTime;
       const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
+      const activeOpColor = getOperatorColorHex(activeOp);
       const opBarTone = isEmirlerPage
         ? (isShiftEnded
             ? 'px-2.5 py-1.5 rounded-xl running-3d-op-bar-ended text-rose-950'
@@ -4259,9 +4430,9 @@
       return `
         <div class="flex items-center justify-between gap-2 pt-1 ${opBarTone} text-[11px] font-extrabold">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-emerald-700 shrink-0"></span>
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${activeOpColor || '#047857'}"></span>
             <span class="text-emerald-900">${t('running_operator_badge')}:</span>
-            <span class="text-emerald-950 truncate">${escapeHtml(activeOp)}</span>
+            <span class="truncate px-1.5 py-0.5 rounded-md bg-white/85 border" style="color:${activeOpColor || '#064E3B'};border-color:${activeOpColor ? `${activeOpColor}55` : 'rgba(6,78,59,0.25)'}">${escapeHtml(activeOp)}</span>
           </div>
           ${timeBadgeHtml}
         </div>`;
@@ -5169,23 +5340,25 @@
       if (unifiedTableEl) {
         const formatReportCellVal = (val) => ((Number(val) || 0) > 0 ? fmt(val) : '-');
         const opHeaderDefs = [
-          { label: 'İSA', dotClass: 'bg-blue-400', thBgClass: 'bg-blue-900 text-blue-50', cellBgActive: 'bg-blue-100/80 text-blue-900', cellBgZero: 'bg-blue-50/70 text-blue-400', footBgClass: 'bg-blue-200/90 text-blue-950' },
-          { label: 'MUHİDDİN', dotClass: 'bg-emerald-400', thBgClass: 'bg-[#0F5C45] text-emerald-50', cellBgActive: 'bg-emerald-100/80 text-[#0B4635]', cellBgZero: 'bg-emerald-50/70 text-emerald-500', footBgClass: 'bg-emerald-200/90 text-[#063829]' },
-          { label: 'KADDUR', dotClass: 'bg-amber-400', thBgClass: 'bg-amber-800 text-amber-50', cellBgActive: 'bg-amber-100/80 text-amber-900', cellBgZero: 'bg-amber-50/70 text-amber-500', footBgClass: 'bg-amber-200/90 text-amber-950' },
-          { label: 'MUHAMMED', dotClass: 'bg-purple-400', thBgClass: 'bg-purple-900 text-purple-50', cellBgActive: 'bg-purple-100/80 text-purple-900', cellBgZero: 'bg-purple-50/70 text-purple-400', footBgClass: 'bg-purple-200/90 text-purple-950' }
+          { label: 'İSA', hex: '#0072B2' },
+          { label: 'MUHİDDİN', hex: '#E69F00' },
+          { label: 'KADDUR', hex: '#009E73' },
+          { label: 'MUHAMMED', hex: '#CC79A7' }
         ];
 
         const bodyRowsHtml = monthly.map((m, idx) => {
           const isZero = m.kg <= 0;
           const rowTintClass = idx % 2 === 0 ? 'bg-[#F5F9F7]' : 'bg-[#E9F1ED]';
+          const opCells = [m.isa, m.muhiddin, m.kaddur, m.muhammed];
           return `
             <tr class="${rowTintClass} hover:brightness-[0.98] transition border-b border-[#C7D7CF]">
               <td class="py-[2px] px-1 text-[8.5px] font-black whitespace-nowrap text-center border-r border-[#B8CBC2] leading-tight ${isZero ? 'bg-[#E3ECE8] text-[#146C53]' : 'bg-[#D3E4DC] text-[#083B2C]'}">${escapeHtml(m.name)}</td>
               <td class="py-[2px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-[#A9BFB5] leading-tight ${isZero ? 'bg-[#DCE8E2] text-[#4E7A6A]' : 'bg-[#146C53]/20 text-[#073628]'}">${formatReportCellVal(m.kg)}</td>
-              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-blue-200/80 leading-tight ${m.isa > 0 ? opHeaderDefs[0].cellBgActive : opHeaderDefs[0].cellBgZero}">${formatReportCellVal(m.isa)}</td>
-              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-emerald-200/80 leading-tight ${m.muhiddin > 0 ? opHeaderDefs[1].cellBgActive : opHeaderDefs[1].cellBgZero}">${formatReportCellVal(m.muhiddin)}</td>
-              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap border-r border-amber-200/80 leading-tight ${m.kaddur > 0 ? opHeaderDefs[2].cellBgActive : opHeaderDefs[2].cellBgZero}">${formatReportCellVal(m.kaddur)}</td>
-              <td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap leading-tight ${m.muhammed > 0 ? opHeaderDefs[3].cellBgActive : opHeaderDefs[3].cellBgZero}">${formatReportCellVal(m.muhammed)}</td>
+              ${opCells.map((val, cIdx) => {
+                const opDef = opHeaderDefs[cIdx];
+                const hasVal = (Number(val) || 0) > 0;
+                return `<td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap ${cIdx < 3 ? 'border-r border-slate-300/70' : ''} leading-tight" style="background-color:${hasVal ? `${opDef.hex}24` : `${opDef.hex}10`};color:${hasVal ? opDef.hex : `${opDef.hex}88`}">${formatReportCellVal(val)}</td>`;
+              }).join('')}
             </tr>`;
         }).join('');
 
@@ -5197,9 +5370,9 @@
                   <th class="w-[15%] py-1 px-1 text-[7.5px] font-extrabold uppercase tracking-tight text-center bg-[#0B4635] text-emerald-100 border-r border-[#146C53] whitespace-nowrap leading-none">${escapeHtml(t('col_month'))}</th>
                   <th class="w-[19%] py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#146C53] text-white border-r border-[#0B4635] whitespace-nowrap leading-none">${escapeHtml(t('col_total_short'))}</th>
                   ${opHeaderDefs.map((op, opIdx) => `
-                    <th class="w-[16.5%] py-1 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center ${op.thBgClass} ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-white/15' : ''} whitespace-nowrap leading-none">
+                    <th class="w-[16.5%] py-1 px-0.5 text-[7px] font-extrabold uppercase tracking-tighter text-center text-white ${opIdx < opHeaderDefs.length - 1 ? 'border-r border-white/15' : ''} whitespace-nowrap leading-none" style="background-color:${op.hex}">
                       <span class="inline-flex items-center justify-center gap-0.5 max-w-full">
-                        <span class="w-1.5 h-1.5 rounded-full ${op.dotClass} shrink-0"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
                         <span class="truncate">${escapeHtml(op.label)}</span>
                       </span>
                     </th>
@@ -5211,10 +5384,10 @@
                 <tr class="border-t-2 border-[#0B4635] text-slate-950">
                   <td class="py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#C8DDD4] text-[#083B2C] border-r border-[#9BB5A9] whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
                   <td class="py-1 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#146C53] text-white border-r border-[#0B4635] whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKg)}</td>
-                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[0].footBgClass} border-r border-blue-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyIsa)}</td>
-                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[1].footBgClass} border-r border-emerald-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyMuhiddin)}</td>
-                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[2].footBgClass} border-r border-amber-300/80 whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKaddur)}</td>
-                  <td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${opHeaderDefs[3].footBgClass} whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyMuhammed)}</td>
+                  ${[totalYearlyIsa, totalYearlyMuhiddin, totalYearlyKaddur, totalYearlyMuhammed].map((totVal, fIdx) => {
+                    const opDef = opHeaderDefs[fIdx];
+                    return `<td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${fIdx < 3 ? 'border-r border-slate-300/70' : ''} whitespace-nowrap leading-none" style="background-color:${opDef.hex}30;color:${opDef.hex}">${formatReportCellVal(totVal)}</td>`;
+                  }).join('')}
                 </tr>
               </tfoot>
             </table>
@@ -5245,10 +5418,10 @@
       if (opChartEl) {
         const maxSingleOpMonth = Math.max(1, ...monthly.flatMap(m => [m.isa, m.muhiddin, m.kaddur, m.muhammed]));
         const opBarDefs = [
-          { key: 'isa', name: 'İSA', barGrad: 'bg-gradient-to-t from-blue-700 to-blue-400' },
-          { key: 'muhiddin', name: 'MUHİDDİN', barGrad: 'bg-gradient-to-t from-[#0F5C45] to-emerald-400' },
-          { key: 'kaddur', name: 'KADDUR', barGrad: 'bg-gradient-to-t from-amber-600 to-amber-300' },
-          { key: 'muhammed', name: 'MUHAMMED', barGrad: 'bg-gradient-to-t from-purple-700 to-purple-400' }
+          { key: 'isa', name: 'İSA', hex: '#0072B2' },
+          { key: 'muhiddin', name: 'MUHİDDİN', hex: '#E69F00' },
+          { key: 'kaddur', name: 'KADDUR', hex: '#009E73' },
+          { key: 'muhammed', name: 'MUHAMMED', hex: '#CC79A7' }
         ];
 
         opChartEl.innerHTML = `
@@ -5262,7 +5435,7 @@
                       ${opBarDefs.map(op => {
                         const val = Number(m[op.key]) || 0;
                         const hPct = val > 0 ? Math.max(6, Math.round((val / maxSingleOpMonth) * 100)) : 2;
-                        return `<div class="op-vertical-bar ${val > 0 ? op.barGrad : 'bg-slate-200'}" style="height: ${hPct}%"></div>`;
+                        return `<div class="op-vertical-bar" style="height: ${hPct}%; background-color: ${val > 0 ? op.hex : '#E2E8F0'}"></div>`;
                       }).join('')}
                     </div>
                   </div>
@@ -5289,7 +5462,14 @@
         <div class="pro-card rounded-2xl p-3.5 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[10px] font-extrabold shrink-0">${escapeHtml(n.author)}</span>
+              ${(() => {
+                const opHex = getOperatorColorHex(n.author);
+                const badgeStyle = opHex ? `style="background-color:${opHex}1C;color:${opHex};border-color:${opHex}66"` : '';
+                const badgeClass = opHex
+                  ? 'px-2 py-0.5 rounded-full border text-[10px] font-extrabold shrink-0'
+                  : 'px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[10px] font-extrabold shrink-0';
+                return `<span class="${badgeClass}" ${badgeStyle}>${escapeHtml(n.author)}</span>`;
+              })()}
               ${n.authorEmail ? `<span class="text-[10px] font-semibold text-slate-500 truncate">${escapeHtml(n.authorEmail)}</span>` : ''}
             </div>
             <div class="flex items-center gap-2 shrink-0">
