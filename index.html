@@ -5716,7 +5716,7 @@
         cloudPushDebounceTimer = setTimeout(() => {
           cloudPushDebounceTimer = null;
           pushAllStateToCloud();
-        }, opts && opts.skipBackgroundRender ? 450 : 220);
+        }, opts && opts.skipBackgroundRender ? 350 : 120);
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -5821,7 +5821,14 @@
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
         } else if (hasUnifiedDoc) {
-          applySyncSnapshotPayload(unifiedSnap.data(), false);
+          const remoteData = unifiedSnap.data();
+          const remoteTs = Number(remoteData?.updatedAt) || 0;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
+          if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
+            await pushAllStateToCloud();
+          } else {
+            applySyncSnapshotPayload(remoteData, false);
+          }
         }
 
         onSnapshot(unifiedDocRef, (docSnap) => {
@@ -5864,9 +5871,16 @@
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
           saveStateToStorage();
+          if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         } else if (document.visibilityState === 'visible') {
           const latestCached = safeReadLocalCache();
           if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
+          if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
+            const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+            window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
+              if (snap && snap.exists()) applySyncSnapshotPayload(snap.data(), false);
+            }).catch(() => {});
+          }
           runPeriodicAuditExpirationCheck();
         }
       });
