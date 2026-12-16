@@ -587,6 +587,23 @@
       }
     }
 
+    /* 4 saniyelik buğulu bekleme katmanı ve dönen yüklenme halkası */
+    @keyframes blurSpinnerSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    #actionBlurOverlay {
+      backdrop-filter: blur(8px) saturate(110%);
+      -webkit-backdrop-filter: blur(8px) saturate(110%);
+      background-color: rgba(220, 228, 224, 0.56);
+    }
+
+    #actionBlurSpinner {
+      animation: blurSpinnerSpin 0.85s linear infinite !important;
+      will-change: transform;
+    }
+
     #tab-tamamlanan .completed-num-order,
     #tab-tamamlanan .completed-num-prod,
     #tab-tamamlanan .completed-num-rem {
@@ -741,6 +758,14 @@
   <div id="toast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all">
     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
     <span id="toast-msg">Kaydedildi</span>
+  </div>
+
+  <!-- 4 SANİYELİK BUĞULU YÜKLENİYOR KATMANI -->
+  <div id="actionBlurOverlay" role="alertdialog" aria-live="assertive" aria-busy="true" class="fixed inset-0 z-[80] hidden items-center justify-center px-6 select-none">
+    <div class="bg-white/92 border border-emerald-700/25 rounded-3xl px-6 py-5 shadow-2xl flex flex-col items-center gap-3 max-w-xs w-full text-center">
+      <div id="actionBlurSpinner" class="w-10 h-10 rounded-full border-[3.5px] border-emerald-900/15 border-t-[#146C53]"></div>
+      <div id="actionBlurLabel" class="text-xs font-extrabold tracking-wide text-slate-900">Yükleniyor...</div>
+    </div>
   </div>
 
   <!-- MAIN CONTAINER -->
@@ -1686,6 +1711,8 @@
     let expiredAuditCleanupTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
+    let actionBlurTimer = null;
+    const ACTION_BLUR_DURATION_MS = 4000;
 
     let pointerDragState = null;
     let pointerHoldDragTimer = null;
@@ -1783,6 +1810,33 @@
         toastEl.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
+      } catch (e) {}
+    }
+
+    /* Belirtilen işlemlerde ekranı 4 saniye buğulayıp dönen yükleniyor simgesini gösterir */
+    function triggerTimedBlurOverlay(customMessage = '') {
+      try {
+        const overlayEl = document.getElementById('actionBlurOverlay');
+        const labelEl = document.getElementById('actionBlurLabel');
+        if (!overlayEl) return;
+
+        if (labelEl) {
+          labelEl.textContent = customMessage || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+        }
+
+        overlayEl.classList.remove('hidden');
+        overlayEl.classList.add('flex');
+
+        if (actionBlurTimer) {
+          clearTimeout(actionBlurTimer);
+          actionBlurTimer = null;
+        }
+
+        actionBlurTimer = setTimeout(() => {
+          actionBlurTimer = null;
+          overlayEl.classList.add('hidden');
+          overlayEl.classList.remove('flex');
+        }, ACTION_BLUR_DURATION_MS);
       } catch (e) {}
     }
 
@@ -3585,7 +3639,9 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
+      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       showToast(`${createdCount} adet iş emri oluşturuldu`);
+      triggerTimedBlurOverlay();
     }
 
     function createNewOrder() {
@@ -3635,9 +3691,10 @@
       normalizeOrderNumbers();
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       saveStateToStorage();
+      recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
+      triggerTimedBlurOverlay();
     }
 
     function isOrderStartedForKgInput(order) {
@@ -4174,6 +4231,7 @@
       flushStatePersistenceNow();
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
+      triggerTimedBlurOverlay();
     }
 
     function endOperatorShift() {
@@ -4380,6 +4438,7 @@
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
+      triggerTimedBlurOverlay();
     }
 
     function deleteEditingOrder() {
@@ -4635,6 +4694,7 @@
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
       saveStateToStorage();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
+      triggerTimedBlurOverlay();
       return true;
     }
 
@@ -4902,6 +4962,7 @@
       refreshActiveMenus();
       saveStateToStorage();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
+      triggerTimedBlurOverlay();
     }
 
     document.addEventListener('click', (e) => {
@@ -6226,6 +6287,8 @@
       } else {
         document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
       }
+
+      triggerTimedBlurOverlay();
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
