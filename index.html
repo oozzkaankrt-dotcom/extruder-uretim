@@ -6290,11 +6290,18 @@
 
       triggerTimedBlurOverlay();
 
+      let wasBackgrounded = false;
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
+          wasBackgrounded = true;
           saveStateToStorage();
           if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         } else if (document.visibilityState === 'visible') {
+          if (wasBackgrounded) {
+            wasBackgrounded = false;
+            triggerTimedBlurOverlay();
+          }
           const latestCached = safeReadLocalCache();
           if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
           if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
