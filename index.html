@@ -1056,6 +1056,10 @@
                 <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
                 <span data-i18n="menu_edit">DÜZENLE</span>
               </button>
+              <button id="interimLotMenuBtn" type="button" onclick="handleEditModalSelectAction('INTERIM_LOT')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-cyan-50 text-cyan-800 border border-cyan-200 hover:bg-cyan-100 ltr:text-left rtl:text-right transition">
+                <span class="w-2 h-2 rounded-full bg-cyan-600 shrink-0"></span>
+                <span>ARA LOT</span>
+              </button>
               <button id="deleteOrderModalBtn" type="button" onclick="handleEditModalSelectAction('DELETE')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 ltr:text-left rtl:text-right transition">
                 <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
                 <span data-i18n="delete_note_btn">SİL</span>
@@ -1077,33 +1081,51 @@
             <span id="editModalStatusDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
             <span id="editModalArtive">BOBINE SF-PET</span>
           </p>
-          <h3 id="editModalArticle" class="text-[10px] leading-tight font-medium text-slate-600 mt-0.5">ARTICLE</h3>
+          <div class="flex items-end justify-between gap-2 mt-0.5">
+            <h3 id="editModalArticle" class="text-[10px] leading-tight font-medium text-slate-600 flex-1 min-w-0">ARTICLE</h3>
+            <span id="editModalLotBadge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-cyan-100/95 text-cyan-950 border border-cyan-300 text-[9px] leading-none font-extrabold tabular-nums shrink-0 shadow-2xs"></span>
+          </div>
         </div>
 
-        <div class="grid grid-cols-3 bg-white/85 border border-slate-300/80 rounded-xl py-2 px-2 text-center shadow-2xs tabular-nums">
-          <div>
-            <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_order">SİPARİŞ</div>
-            <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" class="text-xs sm:text-sm font-black text-slate-950 leading-tight mt-1 cursor-default">0</div>
-            <input id="manualTonInput" type="number" step="any"
+        <div class="grid grid-cols-3 gap-1.5 bg-white/95 border border-slate-200/90 rounded-xl py-1.5 px-2 text-center tabular-nums">
+          <div class="min-w-0 overflow-hidden">
+            <div data-i18n="metric_order" class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide truncate">SİPARİŞ</div>
+            <div id="editCalcTon" onclick="enableInlineMetricEdit('TON')" class="text-xs sm:text-sm font-black text-slate-900 leading-tight mt-1 tabular-nums truncate cursor-pointer">0</div>
+            <input id="manualTonInput" type="text" inputmode="decimal"
               oninput="onManualMetricInput('TON')"
-              onchange="applyInlineMetricAutoSave('TON')"
-              onblur="finishInlineMetricEdit('TON')"
               onkeydown="if(event.key==='Enter'){event.preventDefault();finishInlineMetricEdit('TON');}else if(event.key==='Escape'){cancelInlineMetricEdit('TON');}"
-              class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-slate-400 focus:border-[#146C53] rounded text-[11px] font-bold text-center text-slate-900 tabular-nums" />
+              onblur="finishInlineMetricEdit('TON')"
+              class="hidden w-full mt-0.5 px-1 py-0.5 bg-amber-50 border border-amber-300 rounded-md text-xs font-extrabold text-slate-900 text-center tabular-nums" />
           </div>
-          <div class="border-x border-slate-300/80">
-            <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_prod">ÜRETİM</div>
-            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 cursor-default">0</div>
-            <input id="manualProdInput" type="number" step="any"
+          <div class="border-x border-slate-200 min-w-0 overflow-hidden">
+            <div data-i18n="metric_prod" class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide truncate">ÜRETİM</div>
+            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 tabular-nums truncate cursor-pointer">0</div>
+            <input id="manualProdInput" type="text" inputmode="decimal"
               oninput="onManualMetricInput('PROD')"
-              onchange="applyInlineMetricAutoSave('PROD')"
-              onblur="finishInlineMetricEdit('PROD')"
               onkeydown="if(event.key==='Enter'){event.preventDefault();finishInlineMetricEdit('PROD');}else if(event.key==='Escape'){cancelInlineMetricEdit('PROD');}"
-              class="hidden mt-1 w-20 mx-auto px-1.5 py-0.5 bg-white border border-emerald-500 focus:border-[#146C53] rounded text-[11px] font-bold text-center text-emerald-700 tabular-nums" />
+              onblur="finishInlineMetricEdit('PROD')"
+              class="hidden w-full mt-0.5 px-1 py-0.5 bg-amber-50 border border-amber-300 rounded-md text-xs font-extrabold text-emerald-700 text-center tabular-nums" />
           </div>
-          <div>
-            <div class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide" data-i18n="metric_rem">KALAN</div>
-            <div id="editCalcRest" class="text-xs sm:text-sm font-black text-rose-700 leading-tight mt-1">0</div>
+          <div class="min-w-0 overflow-hidden">
+            <div id="editCalcRestLabel" data-i18n="metric_rem" class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide truncate">KALAN</div>
+            <div id="editCalcRest" class="text-xs sm:text-sm font-black text-rose-700 leading-tight mt-1 tabular-nums truncate">0</div>
+          </div>
+        </div>
+
+        <div id="interimLotInputBox" class="hidden pt-1">
+          <div class="p-2.5 rounded-xl bg-white/95 border border-cyan-300 shadow-xs space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="interimLotKgInput" class="text-[10.5px] font-extrabold text-cyan-950">Ara Hedef / Lot Miktarı (KG)</label>
+              <button type="button" onclick="cancelInterimLotInput()" class="text-[11px] font-bold text-slate-400 hover:text-rose-600 leading-none px-1">×</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="interimLotKgInput" type="number" inputmode="decimal" min="0" step="any" placeholder="500"
+                oninput="updateInterimLotHint()"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();saveInterimLotAmount();}else if(event.key==='Escape'){cancelInterimLotInput();}"
+                class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-cyan-300 focus:border-cyan-600 rounded-lg text-xs font-black text-slate-900 tabular-nums" />
+              <button type="button" onclick="saveInterimLotAmount()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-[11px] font-extrabold shrink-0 transition">Kaydet</button>
+            </div>
+            <div id="interimLotHintText" class="text-[9.5px] font-semibold text-slate-500 tabular-nums"></div>
           </div>
         </div>
       </div>
@@ -1683,6 +1705,7 @@
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
+    let cloudListenerUnsubscribe = null;
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -1766,6 +1789,7 @@
       document.getElementById(modalId)?.classList.add('hidden');
       if (modalId === 'editModal') {
         closeEditModalSelectMenu();
+        cancelInterimLotInput();
         hideLowRemainingFinishChoice();
         isEditingMetricsMode = false;
         editingOrderId = null;
@@ -1861,7 +1885,6 @@
         const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
         const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
 
-        // İş emri başlangıç ve bitiş kayıtlarını aynı iş emri/operatör için tek bildirimde birleştirir
         if (actionType === 'SHIFT_START' || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED') {
           const startMatch = String(detail || '').match(/(?:Başlangıç saati|Başlangıç|البدء):\s*(\d{1,2}:\d{2})/i);
           const endMatch = String(detail || '').match(/(?:Bitiş saati|Bitiş|الانتهاء):\s*(\d{1,2}:\d{2})/i);
@@ -1890,9 +1913,7 @@
           const isCompletedNow = Boolean(resolvedEndClock) || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED';
           const statusTitle = isCompletedNow
             ? (currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti')
-            : (currentLang === 'ar'
-                ? 'بدأ الإنتاج'
-                : 'Üretim başladı');
+            : (currentLang === 'ar' ? 'بدأ الإنتاج' : 'Üretim başladı');
 
           const rightTimeLabel = isCompletedNow
             ? `${resolvedStartClock} → ${resolvedEndClock || nowClock}`
@@ -1937,7 +1958,6 @@
           return;
         }
 
-        // Bitiş sırasında girilen KG bilgisini aynı iş emri/operatör vardiya bildirimine işler
         if (actionType === 'KG_ENTRY' && orderKey) {
           const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
           const targetShiftIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey);
@@ -3163,6 +3183,10 @@
 
     function handleEditModalSelectAction(actionType) {
       closeEditModalSelectMenu();
+      if (actionType === 'INTERIM_LOT') {
+        openInterimLotInputBox();
+        return;
+      }
       if (actionType === 'RESTART') {
         if (!canRestartOrderByGmail()) {
           showToast('YENİDEN BAŞLAT işlemi yalnızca yetkili hesaplar içindir');
@@ -3215,13 +3239,70 @@
       else if (actionType === 'DELETE') deleteEditingOrder();
     }
 
-    function toggleOrderMetricsEditor() {
+    function openInterimLotInputBox() {
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
+      const boxEl = document.getElementById('interimLotInputBox');
+      const inputEl = document.getElementById('interimLotKgInput');
+      if (!boxEl || !inputEl) return;
+      boxEl.classList.remove('hidden');
+      const currentLot = Number(order.interimLotKg) || 0;
+      inputEl.value = currentLot > 0 ? String(currentLot) : '';
+      updateInterimLotHint();
+      requestAnimationFrame(() => {
+        try {
+          inputEl.focus({ preventScroll: true });
+          if (typeof inputEl.select === 'function') inputEl.select();
+        } catch (e) {}
+      });
+    }
+
+    function cancelInterimLotInput() {
+      const boxEl = document.getElementById('interimLotInputBox');
+      const inputEl = document.getElementById('interimLotKgInput');
+      if (boxEl) boxEl.classList.add('hidden');
+      if (inputEl) inputEl.value = '';
+    }
+
+    function updateInterimLotHint() {
+      const order = orders.find(o => o.id === editingOrderId);
+      const hintEl = document.getElementById('interimLotHintText');
+      if (!order || !hintEl) return;
+      const maxRem = Math.max(0, (Number(order.ton) || 0) - getProd(order));
+      hintEl.textContent = `Bu parti üretilecek miktar · Maks. kalan: ${fmt(maxRem)} KG`;
+    }
+
+    function saveInterimLotAmount() {
+      const order = orders.find(o => o.id === editingOrderId);
+      const inputEl = document.getElementById('interimLotKgInput');
+      if (!order || !inputEl) return;
+
+      const rawVal = String(inputEl.value || '').trim().replace(',', '.');
+      const lotKg = rawVal === '' ? 0 : Math.max(0, Math.round((parseFloat(rawVal) || 0) * 1000) / 1000);
+
+      order.interimLotKg = lotKg;
+      order.lastActionDateTime = formatDateTimeNow();
+      cancelInterimLotInput();
+      updateModalCalculatedTotals();
+      renderOrders();
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+      recordAuditLog('INTERIM_LOT', 'Ara lot hedefi güncellendi', lotKg > 0 ? `Ara Lot: ${fmt(lotKg)} KG` : 'Ara lot temizlendi', order, lotKg);
+      saveStateToStorage();
+      showToast(lotKg > 0 ? `Ara lot hedefi ayarlandı: +${fmt(lotKg)} KG` : 'Ara lot hedefi kaldırıldı');
+    }
+
+    function toggleOrderMetricsEditor() {
+      if (!canEditOrDeleteOrderByGmail()) {
+        showToast('SİPARİŞ / ÜRETİM düzenleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+        return;
+      }
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
       isEditingMetricsMode = !isEditingMetricsMode;
       const manualTonEl = document.getElementById('manualTonInput');
-      const calcTonEl = document.getElementById('editCalcTon');
       const manualProdEl = document.getElementById('manualProdInput');
+      const calcTonEl = document.getElementById('editCalcTon');
       const calcProdEl = document.getElementById('editCalcProd');
 
       if (manualTonEl) {
@@ -3678,7 +3759,7 @@
       const manualProdEl = document.getElementById('manualProdInput');
       if (manualTonEl) { manualTonEl.value = Number(order.ton) || 0; manualTonEl.classList.add('hidden'); }
       if (manualProdEl) { manualProdEl.value = getProd(order); manualProdEl.classList.add('hidden'); }
-
+      cancelInterimLotInput();
       draftOperatorKgValues = {
         isa: Number(order.isa) || 0,
         muhiddin: Number(order.muhiddin) || 0,
@@ -3730,10 +3811,6 @@
         entryBoxEl.style.borderColor = activeCfg ? activeCfg.colorHex : '';
         entryBoxEl.style.backgroundColor = activeCfg ? `${activeCfg.colorHex}12` : '';
         entryBoxEl.style.boxShadow = activeCfg ? `0 0 0 2px ${activeCfg.colorHex}26` : '';
-      }
-
-      if (entryBoxEl) {
-        entryBoxEl.className = `flex items-center gap-2 border rounded-2xl p-2 shadow-2xs transition-all ${activeCfg ? activeCfg.boxBorderClass : 'bg-slate-50/95 border-slate-200/95'}`;
       }
 
       if (singleKgInput) {
@@ -3944,6 +4021,8 @@
       const calcTonEl = document.getElementById('editCalcTon');
       const calcProdEl = document.getElementById('editCalcProd');
       const calcRestEl = document.getElementById('editCalcRest');
+      const calcRestLabelEl = document.getElementById('editCalcRestLabel');
+      const lotBadgeEl = document.getElementById('editModalLotBadge');
 
       const isTonEditing = Boolean(isEditingMetricsMode && manualTonEl && !manualTonEl.classList.contains('hidden'));
       const isProdEditing = Boolean(isEditingMetricsMode && manualProdEl && !manualProdEl.classList.contains('hidden'));
@@ -3960,14 +4039,34 @@
       const finalProd = (isProdEditing && manualProdEl && manualProdEl.value !== '')
         ? Math.max(0, parseFloat(String(manualProdEl.value).replace(',', '.')) || 0)
         : totalProd;
-      const finalRest = baseTon - finalProd;
+      const orderRest = baseTon - finalProd;
+      const interimLotKg = Number(order.interimLotKg) || 0;
+      const hasInterimLot = interimLotKg > 0;
+      const displayRest = hasInterimLot ? interimLotKg : orderRest;
+
+      if (lotBadgeEl) {
+        if (hasInterimLot) {
+          const lotPrefix = currentLang === 'ar' ? 'لوت' : 'LOT';
+          lotBadgeEl.innerHTML = `<svg class="w-2.5 h-2.5 text-cyan-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg><span>${escapeHtml(lotPrefix)} ${fmt(interimLotKg)}</span>`;
+          lotBadgeEl.classList.remove('hidden');
+        } else {
+          lotBadgeEl.textContent = '';
+          lotBadgeEl.classList.add('hidden');
+        }
+      }
+
+      if (calcRestLabelEl) {
+        calcRestLabelEl.textContent = t('metric_rem');
+        calcRestLabelEl.className = 'text-[9.5px] font-bold text-slate-400 leading-none tracking-wide';
+      }
 
       if (calcTonEl) calcTonEl.textContent = fmt(baseTon);
       if (calcProdEl) calcProdEl.textContent = fmt(finalProd);
       if (calcRestEl) {
-        calcRestEl.textContent = fmt(finalRest);
-        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${finalRest < 0 ? 'text-rose-600' : 'text-rose-700'}`;
+        calcRestEl.textContent = fmt(displayRest);
+        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${orderRest < 0 ? 'text-rose-600' : 'text-rose-700'}`;
       }
+      updateInterimLotHint();
     }
 
     function updateModalShiftBanner() {
@@ -4044,11 +4143,18 @@
           o.workStatus = 'PAUSED';
           o.shiftActive = false;
           o.activeOperator = null;
+          o.shiftSession = {
+            operator: (o.shiftSession && o.shiftSession.operator) || null,
+            status: 'ENDED',
+            startedAt: (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || null,
+            endedAt: nowClock
+          };
         }
       });
 
       order.closed = false;
       order.completedDate = null;
+      order.restartedFromCompleted = false;
       order.workStatus = 'RUNNING';
       order.shiftActive = true;
       order.activeOperator = op;
@@ -4063,6 +4169,7 @@
       refreshAllVisibleViewsFromCloud();
       recordAuditLog('SHIFT_START', 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
+      flushStatePersistenceNow();
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
     }
@@ -4231,6 +4338,12 @@
         order.operatorKgExpressions[targetCfg.field] = draftOperatorKgExpressions[targetCfg.field];
       }
 
+      const interimLotKg = Number(order.interimLotKg) || 0;
+      if (interimLotKg > 0) {
+        const nextLotRem = Math.max(0, Math.round((interimLotKg - enteredShiftKg) * 1000) / 1000);
+        order.interimLotKg = nextLotRem;
+      }
+
       order.closed = false;
       order.completedDate = null;
       order.workStatus = 'RUNNING';
@@ -4263,6 +4376,7 @@
       const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
       recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
     }
 
@@ -4896,9 +5010,12 @@
       const renderOrderCard = (o) => {
         const prod = getProd(o);
         const rest = getRest(o);
+        const interimLotKg = Number(o.interimLotKg) || 0;
+        const hasInterimLot = interimLotKg > 0;
+        const shownRemVal = hasInterimLot ? interimLotKg : rest;
         const orderCellText = (Number(o.ton) || 0) === 0 ? '-' : fmt(o.ton);
         const prodCellText = prod === 0 ? '-' : fmt(prod);
-        const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 ? '-' : fmt(rest);
+        const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 && !hasInterimLot ? '-' : fmt(shownRemVal);
         const isRunning = getWorkStatus(o) === 'RUNNING';
         const activeOpName = getActiveOperatorName(o);
         const isRunningShiftEnded = isRunning && (!activeOpName || (o.shiftSession && o.shiftSession.status === 'ENDED'));
@@ -4933,14 +5050,14 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-order-3d min-w-0">
-                    <span class="tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-order-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight pending-num-order-3d truncate">${orderCellText}</span>
                   </div>
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-prod-3d min-w-0">
-                    <span class="tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-prod-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight ${prodNum3dClass} truncate">${prodCellText}</span>
                   </div>
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
-                    <span class="tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight ${remNum3dClass} truncate">${remCellText}</span>
                   </div>
                 </div>
               </div>
@@ -4949,6 +5066,9 @@
 
         const cardHighlight = isRunningShiftEnded ? 'order-card-3d-running-ended' : 'order-card-3d-running';
         const metricBoxClass = isRunningShiftEnded ? 'running-3d-metric-box-ended' : 'running-3d-metric-box';
+        const remMetricLabel = hasInterimLot
+          ? (currentLang === 'ar' ? 'متبقي اللوت' : 'LOT KALAN')
+          : t('metric_rem');
 
         return `
           <div data-order-card-id="${o.id}"
@@ -4962,18 +5082,18 @@
                 </p>
                 <h3 class="text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 emirler-card-text-clip">${escapeHtml(o.article)}</h3>
               </div>
-              <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-2 text-center tabular-nums">
-                <div>
-                  <div class="running-metric-label leading-none tracking-wide">${t('metric_order')}</div>
-                  <div class="running-metric-val text-slate-950 leading-tight">${fmt(o.ton)}</div>
+              <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-1.5 sm:px-2 text-center tabular-nums">
+                <div class="min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${t('metric_order')}</div>
+                  <div class="running-metric-val text-slate-950 leading-tight truncate">${fmt(o.ton)}</div>
                 </div>
-                <div class="border-x border-slate-300/90">
-                  <div class="running-metric-label leading-none tracking-wide">${t('metric_prod')}</div>
-                  <div class="running-metric-val text-emerald-700 leading-tight">${fmt(prod)}</div>
+                <div class="border-x border-slate-300/90 min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${t('metric_prod')}</div>
+                  <div class="running-metric-val text-emerald-700 leading-tight truncate">${fmt(prod)}</div>
                 </div>
-                <div>
-                  <div class="running-metric-label leading-none tracking-wide">${t('metric_rem')}</div>
-                  <div class="running-metric-val ${rest < 0 ? 'text-rose-600' : 'text-blue-700'} leading-tight">${fmt(rest)}</div>
+                <div class="min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${escapeHtml(remMetricLabel)}</div>
+                  <div class="running-metric-val ${rest < 0 ? 'text-rose-600' : 'text-blue-700'} leading-tight truncate">${fmt(shownRemVal)}</div>
                 </div>
               </div>
             </div>
@@ -5238,7 +5358,6 @@
         const groupTotalOrderKg = group.items.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
         const groupTotalProdKg = group.items.reduce((acc, item) => acc + getProd(item), 0);
         const groupTotalDiffKg = groupTotalOrderKg - groupTotalProdKg;
-        const footerDiffClass = groupTotalDiffKg < 0 ? 'text-rose-800' : 'text-amber-800';
         const cardsHtml = group.items.map((item, idx) => renderCompletedCard(item, idx)).join('');
 
         return `
@@ -5819,6 +5938,10 @@
         updateLiveSyncStatusUI('LIVE');
         return;
       }
+      if (isCloudPushInFlight) {
+        updateLiveSyncStatusUI('SYNCING');
+        return;
+      }
       if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
@@ -5878,6 +6001,24 @@
       }
     }
 
+    function flushStatePersistenceNow() {
+      if (cloudPushDebounceTimer) {
+        clearTimeout(cloudPushDebounceTimer);
+        cloudPushDebounceTimer = null;
+      }
+      const ts = Math.max(Date.now(), lastLocalMutationAt || 0);
+      lastLocalMutationAt = ts;
+      const payload = buildSyncSnapshotPayload();
+      payload.updatedAt = ts;
+      safeWriteLocalCache(payload);
+      try {
+        if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
+      } catch (e) {}
+      if (cloudSyncDb && cloudSyncUser) {
+        pushAllStateToCloud();
+      }
+    }
+
     function saveStateToStorage(opts = {}) {
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
@@ -5896,7 +6037,7 @@
         cloudPushDebounceTimer = setTimeout(() => {
           cloudPushDebounceTimer = null;
           pushAllStateToCloud();
-        }, opts && opts.skipBackgroundRender ? 350 : 120);
+        }, opts && opts.skipBackgroundRender ? 250 : 80);
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -6011,11 +6152,18 @@
           }
         }
 
-        onSnapshot(unifiedDocRef, (docSnap) => {
+        if (typeof cloudListenerUnsubscribe === 'function') {
+          try { cloudListenerUnsubscribe(); } catch (e) {}
+        }
+
+        cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
           const remoteTs = Number(snapData.updatedAt) || 0;
-          if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) return;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
+          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
+            return;
+          }
           applySyncSnapshotPayload(snapData, false);
         }, () => {});
 
