@@ -444,55 +444,154 @@
     }
 
     #tab-tamamlanan .completed-excel-sheet {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-      border: 1.5px solid #334155;
-      border-top-color: #64748B;
-      border-bottom-width: 4px;
-      border-bottom-color: #0F172A;
-      border-radius: 14px;
+      background: #FFF7F7;
+      border: 1.5px solid #DC2626;
+      border-top-color: #F87171;
+      border-bottom-width: 4.5px;
+      border-bottom-color: #7F1D1D;
+      border-radius: 16px;
       overflow: hidden;
+      box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.1) !important;
     }
 
     #tab-tamamlanan .completed-excel-header {
-      background: linear-gradient(180deg, #DC2626 0%, #B91C1C 55%, #991B1B 100%);
-      border-bottom: 1.5px solid #334155;
-      color: #FFF5F5;
-      text-shadow: 0 1px 1px rgba(127, 29, 29, 0.55);
+      background: linear-gradient(180deg, #DC2626 0%, #B91C1C 55%, #7F1D1D 100%);
+      border-bottom: 1.5px solid #7F1D1D;
+      color: #FEF2F2;
+      text-shadow: none;
     }
 
     #tab-tamamlanan .completed-excel-row {
-      border-bottom: 1px solid #475569;
+      border-bottom: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    #tab-tamamlanan .completed-excel-row:last-child {
-      border-bottom: none;
+    #tab-tamamlanan .completed-excel-row + .completed-excel-row {
+      border-top: 1px solid #000000;
     }
 
     #tab-tamamlanan .completed-excel-row:nth-of-type(odd) {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+      background: #FFFFFF;
     }
 
     #tab-tamamlanan .completed-excel-row:nth-of-type(even) {
-      background: linear-gradient(180deg, #F1F5F9 0%, #E9EFF6 100%);
+      background: #FDE8E8;
     }
 
     #tab-tamamlanan .completed-excel-row:hover {
-      background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%);
+      background: #FEE2E2;
     }
 
     #tab-tamamlanan .completed-excel-footer {
       background: linear-gradient(180deg, #FEE2E2 0%, #FECACA 100%);
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid #B91C1C;
       color: #7F1D1D;
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+      text-shadow: none;
     }
 
-    #tab-tamamlanan .completed-card,
-    .completed-card {
-      background: linear-gradient(168deg, #FFFFFF 0%, #FFF7F7 56%, #FEECEC 100%);
-      border: 1.5px solid #EF4444;
-      border-bottom-width: 3.5px;
-      border-bottom-color: #B91C1C;
+    #tab-tamamlanan .completed-excel-row {
+      border-bottom: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #tab-tamamlanan .completed-excel-row + .completed-excel-row {
+      border-top: 1px solid #000000;
+    }
+
+    #tab-tamamlanan .completed-excel-row:nth-of-type(odd) {
+      background: #FFFFFF;
+    }
+
+    #tab-tamamlanan .completed-excel-row:nth-of-type(even) {
+      background: #E2EBF4;
+    }
+
+    #tab-tamamlanan .completed-excel-row:hover {
+      background: #D8F3E5;
+    }
+
+    #tab-tamamlanan .completed-excel-footer {
+      background: linear-gradient(180deg, #E2F3EA 0%, #CBE8D9 100%);
+      border-top: 1.5px solid #0F5C45;
+      color: #064E3B;
+      text-shadow: none;
+    }
+
+    #tab-tamamlanan .completed-coil-full {
+      display: block;
+      font-size: clamp(9.5px, 2.5vw, 12px);
+      line-height: 1.15;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #tab-tamamlanan .completed-article-sub {
+      display: block;
+      width: 135.14%;
+      max-width: none;
+      font-size: 9px !important;
+      line-height: 1.05 !important;
+      font-weight: 600;
+      color: #334155;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transform-origin: left top;
+      transform: scale(0.74);
+      margin-top: 3px !important;
+      margin-bottom: -2px !important;
+      -webkit-text-size-adjust: none !important;
+      -moz-text-size-adjust: none !important;
+      text-size-adjust: none !important;
+    }
+
+    html[dir="rtl"] #tab-tamamlanan .completed-article-sub {
+      transform-origin: right top;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #tab-tamamlanan .completed-article-sub {
+        width: 138.89%;
+        max-width: none;
+        font-size: 9px !important;
+        line-height: 1.05 !important;
+        transform: scale(0.72);
+        margin-top: 3px !important;
+        margin-bottom: -2px !important;
+      }
+    }
+
+    #tab-tamamlanan .completed-num-order,
+    #tab-tamamlanan .completed-num-prod,
+    #tab-tamamlanan .completed-num-rem {
+      font-size: clamp(9.5px, 2.5vw, 12px);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #tab-tamamlanan .completed-num-order {
+      color: #000000;
+    }
+
+    #tab-tamamlanan .completed-num-prod {
+      color: #000000;
+    }
+
+    #tab-tamamlanan .completed-num-rem {
+      color: #1D4ED8;
+    }
+
+    #tab-tamamlanan .completed-num-alert-red {
+      color: #DC2626 !important;
     }
 
     #tab-tamamlanan .completed-card-title-3d {
@@ -4867,28 +4966,42 @@
       const renderCompletedCard = (o, rowIdx) => {
         const prod = getProd(o);
         const rest = getRest(o);
+        const isLowOrNegRest = rest <= 150;
+        const orderCellText = (Number(o.ton) || 0) === 0 ? '-' : fmt(o.ton);
+        const prodCellText = prod === 0 ? '-' : fmt(prod);
+        const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 ? '-' : fmt(rest);
+        const prodNumClass = isLowOrNegRest ? 'completed-num-prod completed-num-alert-red' : 'completed-num-prod';
+        const remNumClass = isLowOrNegRest ? 'completed-num-rem completed-num-alert-red' : 'completed-num-rem';
         const finishedDateTimeStr = formatCompletedDateTimeLabel(o);
         const isMenuOpen = openCompletedMenuId === o.id;
         const isExpanded = expandedCompletedOrderId === o.id;
-        const remNumClass = rest < 0 ? 'text-rose-700' : 'text-amber-700';
+        const seqBgClass = (rowIdx + 1) % 2 === 0 ? 'bg-[#FDE8E8]' : 'bg-[#FFFFFF]';
 
         if (!isExpanded) {
           return `
             <div data-completed-card-id="${o.id}"
               onclick="toggleCompletedOrderExpand(event, ${o.id})"
-              class="completed-excel-row cursor-pointer transition flex items-stretch min-h-[36px] sm:min-h-[40px]">
-              <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#475569] bg-slate-100/70 text-[8.5px] sm:text-[9.5px] font-black text-slate-700 tabular-nums">${rowIdx + 1}</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center gap-1.5 border-r border-[#475569]">
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 ring-1 ring-white"></span>
-                <div class="min-w-0 flex-1 overflow-hidden">
-                  <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${escapeHtml(o.artive || '-')}</span>
-                  <span class="completed-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '-')}</span>
+              class="completed-excel-row cursor-pointer transition flex items-stretch min-h-[38px] sm:min-h-[42px]">
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-300/85 ${seqBgClass} text-[7.5px] sm:text-[8.5px] font-black text-[#0F172A] leading-none tabular-nums">${rowIdx + 1}</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-300/85">
+                <div class="flex items-center gap-1 min-w-0 w-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 shadow-2xs ring-1 ring-white/80"></span>
+                  <div class="min-w-0 flex-1 overflow-hidden leading-none">
+                    <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive || '-')}</span>
+                    <span class="completed-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '-')}</span>
+                  </div>
                 </div>
               </div>
-              <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] tabular-nums text-[8.5px] sm:text-[10px] font-extrabold">
-                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-slate-900 whitespace-nowrap">${fmt(o.ton)}</div>
-                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-[#146C53] whitespace-nowrap">${fmt(prod)}</div>
-                <div class="py-1 px-0.5 flex items-center justify-center ${remNumClass} whitespace-nowrap">${fmt(rest)}</div>
+              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 min-w-0">
+                  <span class="tracking-tight completed-num-order whitespace-nowrap">${orderCellText}</span>
+                </div>
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 min-w-0">
+                  <span class="tracking-tight ${prodNumClass} whitespace-nowrap">${prodCellText}</span>
+                </div>
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none min-w-0">
+                  <span class="tracking-tight ${remNumClass} whitespace-nowrap">${remCellText}</span>
+                </div>
               </div>
             </div>`;
         }
@@ -4950,22 +5063,22 @@
             </div>
             <div class="completed-excel-sheet flex flex-col">
               <div class="flex items-stretch completed-excel-header text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-white/35">#</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/35">ARTIVE / ARTICLE</div>
-                <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_order'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_prod'))}</span>
+                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+                <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
                   <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
                 </div>
               </div>
-              <div class="divide-y divide-[#475569]">${cardsHtml}</div>
-              <div class="flex items-stretch completed-excel-footer text-[8.5px] sm:text-[9.5px] font-black tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[8.5px]">Σ</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase border-r border-[#334155]">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
-                <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-slate-900 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#146C53] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ${footerDiffClass} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+              <div class="flex flex-col">${cardsHtml}</div>
+              <div class="flex items-stretch completed-excel-footer text-[9px] sm:text-[10px] font-black tabular-nums select-none">
+                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-red-900/20 text-[8.5px] text-[#991B1B]">Σ</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#7F1D1D] uppercase border-r border-red-900/20">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
+                <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#000000] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
             </div>
