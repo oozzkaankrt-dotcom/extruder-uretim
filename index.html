@@ -1708,6 +1708,8 @@
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
+    let isFirestoreReachable = true;
+    const CLOUD_OP_TIMEOUT_MS = 2500;
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -4060,18 +4062,27 @@
         await pushAllStateToCloud();
 
         const fsMod = window.__fsMod;
-        if (cloudSyncDb && cloudSyncUser && fsMod && typeof fsMod.doc === 'function' && typeof fsMod.getDoc === 'function') {
+        if (
+          isFirestoreReachable &&
+          navigator.onLine !== false &&
+          cloudSyncDb &&
+          cloudSyncUser &&
+          fsMod &&
+          typeof fsMod.doc === 'function' &&
+          typeof fsMod.getDoc === 'function'
+        ) {
           const unifiedDocRef = fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-          for (let attempt = 0; attempt < 15; attempt++) {
-            const snap = await fsMod.getDoc(unifiedDocRef).catch(() => null);
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const snap = await withTimeout(fsMod.getDoc(unifiedDocRef), CLOUD_OP_TIMEOUT_MS).catch(() => null);
             const remoteTs = Number(snap && snap.exists() ? snap.data()?.updatedAt : 0) || 0;
             if (remoteTs >= mutationTs) {
               break;
             }
+            if (!isFirestoreReachable) break;
             await new Promise(resolve => setTimeout(resolve, 250));
           }
         } else {
-          await new Promise(resolve => setTimeout(resolve, 350));
+          await new Promise(resolve => setTimeout(resolve, 250));
         }
       } finally {
         setShiftSyncLockState(false);
@@ -5866,6 +5877,31 @@
       return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
     }
 
+    function withTimeout(promise, ms = CLOUD_OP_TIMEOUT_MS) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          const err = new Error('Firestore backend timeout');
+          err.code = 'deadline-exceeded';
+          reject(err);
+        }, ms);
+        Promise.resolve(promise).then(
+          (val) => {
+            clearTimeout(timer);
+            resolve(val);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          }
+        );
+      });
+    }
+
+    function markFirestoreOffline(reasonLabel = 'Yerel Mod') {
+      isFirestoreReachable = false;
+      updateLiveSyncStatusUI('OFFLINE', reasonLabel);
+    }
+
     async function pushAllStateToCloud() {
       if (isApplyingRemoteCloudSnapshot) return;
       if (isCloudPushInFlight) {
@@ -5883,14 +5919,30 @@
         } catch (e) {}
 
         const fsMod = window.__fsMod;
-        if (cloudSyncDb && cloudSyncUser && fsMod && typeof fsMod.doc === 'function' && typeof fsMod.setDoc === 'function') {
+        if (
+          isFirestoreReachable &&
+          navigator.onLine !== false &&
+          cloudSyncDb &&
+          cloudSyncUser &&
+          fsMod &&
+          typeof fsMod.doc === 'function' &&
+          typeof fsMod.setDoc === 'function'
+        ) {
           const unifiedDocRef = fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-          await fsMod.setDoc(unifiedDocRef, payload, { merge: true });
+          await withTimeout(fsMod.setDoc(unifiedDocRef, payload, { merge: true }), CLOUD_OP_TIMEOUT_MS);
           lastAppliedCloudUpdatedAt = Math.max(Number(lastAppliedCloudUpdatedAt) || 0, Number(payload.updatedAt) || 0);
+          isFirestoreReachable = true;
+          updateLiveSyncStatusUI('LIVE');
+        } else {
+          updateLiveSyncStatusUI(navigator && navigator.onLine === false ? 'OFFLINE' : 'OFFLINE', 'Yerel Mod');
         }
-        updateLiveSyncStatusUI('LIVE');
       } catch (e) {
-        updateLiveSyncStatusUI(navigator && navigator.onLine === false ? 'OFFLINE' : 'LIVE');
+        const code = String(e?.code || '').toLowerCase();
+        if (code.includes('deadline-exceeded') || code.includes('unavailable') || navigator.onLine === false) {
+          markFirestoreOffline('Yerel Mod');
+        } else {
+          updateLiveSyncStatusUI('LIVE');
+        }
       } finally {
         isCloudPushInFlight = false;
         if (hasQueuedCloudPush) {
@@ -6021,38 +6073,56 @@
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
       try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          markFirestoreOffline('Çevrimdışı');
+          return;
+        }
+
         const firebaseConfig = resolveFirebaseConfig();
         if (!firebaseConfig) {
-          updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
+          markFirestoreOffline('Yerel Mod');
           return;
         }
 
         cloudAppId = resolveSharedAppId();
-        const [appMod, authMod, fsMod] = await Promise.all([
+        const [appMod, authMod, fsMod] = await withTimeout(Promise.all([
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
-        ]);
+        ]), 4000);
         window.__fsMod = fsMod;
 
         const fbApp = appMod.initializeApp(firebaseConfig);
         cloudSyncAuth = authMod.getAuth(fbApp);
-        cloudSyncDb = fsMod.getFirestore(fbApp);
+        cloudSyncDb = typeof fsMod.initializeFirestore === 'function'
+          ? fsMod.initializeFirestore(fbApp, { experimentalForceLongPolling: true, useFetchStreams: false })
+          : fsMod.getFirestore(fbApp);
 
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await authMod.signInWithCustomToken(cloudSyncAuth, __initial_auth_token);
+          await withTimeout(authMod.signInWithCustomToken(cloudSyncAuth, __initial_auth_token), CLOUD_OP_TIMEOUT_MS);
         } else {
-          await authMod.signInAnonymously(cloudSyncAuth);
+          await withTimeout(authMod.signInAnonymously(cloudSyncAuth), CLOUD_OP_TIMEOUT_MS);
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
         if (!cloudSyncUser) {
-          updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
+          markFirestoreOffline('Yerel Mod');
           return;
         }
 
         const { doc, onSnapshot, getDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        const unifiedSnap = await getDoc(unifiedDocRef).catch(() => null);
+        const unifiedSnap = await withTimeout(getDoc(unifiedDocRef), CLOUD_OP_TIMEOUT_MS).catch((err) => {
+          const code = String(err?.code || '').toLowerCase();
+          if (code.includes('deadline-exceeded') || code.includes('unavailable')) {
+            markFirestoreOffline('Yerel Mod');
+          }
+          return null;
+        });
+
+        if (!isFirestoreReachable) {
+          return;
+        }
+
         const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
 
         if (!hasUnifiedDoc && !cloudInitializedOnce) {
@@ -6071,6 +6141,7 @@
 
         onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
+          isFirestoreReachable = true;
           const snapData = docSnap.data() || {};
           const remoteTs = Number(snapData.updatedAt) || 0;
           if (isShiftSyncLocked && pendingShiftSyncTimestamp > 0 && remoteTs >= pendingShiftSyncTimestamp) {
@@ -6078,9 +6149,13 @@
           }
           if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) return;
           applySyncSnapshotPayload(snapData, false);
-        }, () => {});
+        }, () => {
+          markFirestoreOffline('Yerel Mod');
+        });
 
-        updateLiveSyncStatusUI('LIVE');
+        if (isFirestoreReachable) {
+          updateLiveSyncStatusUI('LIVE');
+        }
       } catch (e) {
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
@@ -6088,7 +6163,7 @@
           updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
           return;
         }
-        updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+        markFirestoreOffline('Yerel Mod');
       }
     }
 
@@ -6112,13 +6187,13 @@
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
           saveStateToStorage();
-          if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+          if (isFirestoreReachable && navigator.onLine !== false && cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         } else if (document.visibilityState === 'visible') {
           const latestCached = safeReadLocalCache();
           if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
-          if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
+          if (isFirestoreReachable && navigator.onLine !== false && cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
             const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-            window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
+            withTimeout(window.__fsMod.getDoc(unifiedDocRef), CLOUD_OP_TIMEOUT_MS).then((snap) => {
               if (snap && snap.exists()) applySyncSnapshotPayload(snap.data(), false);
             }).catch(() => {});
           }
@@ -6128,10 +6203,11 @@
 
       window.addEventListener('pagehide', () => saveStateToStorage());
       window.addEventListener('online', () => {
+        isFirestoreReachable = true;
         if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         else initRealtimeCloudSync();
       });
-      window.addEventListener('offline', () => updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı'));
+      window.addEventListener('offline', () => markFirestoreOffline('Çevrimdışı'));
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
