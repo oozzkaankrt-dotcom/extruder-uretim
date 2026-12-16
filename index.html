@@ -4727,13 +4727,13 @@
               onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
               class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
               <div class="flex items-stretch w-full min-w-0">
-                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-300/85 ${seqColorClass}">
+                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-400/35 ${seqColorClass}">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
                     class="w-full h-full bg-transparent text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums outline-none" />
                 </div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-300/85">
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-400/35">
                   <div class="flex items-center gap-1 min-w-0 w-full">
                     <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                     <div class="min-w-0 flex-1 overflow-hidden leading-none">
@@ -4743,10 +4743,10 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-order-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-order-3d min-w-0">
                     <span class="tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                   </div>
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-prod-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-prod-3d min-w-0">
                     <span class="tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                   </div>
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
@@ -4982,8 +4982,8 @@
             <div data-completed-card-id="${o.id}"
               onclick="toggleCompletedOrderExpand(event, ${o.id})"
               class="completed-excel-row cursor-pointer transition flex items-stretch min-h-[38px] sm:min-h-[42px]">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-300/85 ${seqBgClass} text-[7.5px] sm:text-[8.5px] font-black text-[#0F172A] leading-none tabular-nums">${rowIdx + 1}</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-300/85">
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-400/35 ${seqBgClass} text-[7.5px] sm:text-[8.5px] font-black text-[#0F172A] leading-none tabular-nums">${rowIdx + 1}</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-400/35">
                 <div class="flex items-center gap-1 min-w-0 w-full">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                   <div class="min-w-0 flex-1 overflow-hidden leading-none">
@@ -4993,10 +4993,10 @@
                 </div>
               </div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 min-w-0">
                   <span class="tracking-tight completed-num-order whitespace-nowrap">${orderCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 min-w-0">
                   <span class="tracking-tight ${prodNumClass} whitespace-nowrap">${prodCellText}</span>
                 </div>
                 <div class="py-1 px-0.5 flex items-center justify-center leading-none min-w-0">
