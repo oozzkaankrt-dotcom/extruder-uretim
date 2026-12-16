@@ -340,19 +340,22 @@
     }
 
     #tab-emirler .pending-num-order-3d {
-      color: #064E3B;
-      font-weight: 900;
+      color: #000000;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     #tab-emirler .pending-num-prod-3d {
-      color: #1D4ED8;
-      font-weight: 900;
+      color: #000000;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     #tab-emirler .pending-num-rem-warn-3d,
     #tab-emirler .pending-num-rem-neg-3d {
-      color: #DC2626;
-      font-weight: 900;
+      color: #1D4ED8;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     #tab-emirler .pending-coil-highlight {
@@ -368,14 +371,15 @@
       text-overflow: ellipsis;
     }
 
-    #tab-emirler .coil-dim-highlight {
-      display: inline;
-      font-weight: inherit;
-      color: inherit;
-      text-decoration: none !important;
-      border: none !important;
-      box-shadow: none !important;
-      background: transparent !important;
+    /* Kilo değerleri yazı boyutu, kalınlığı ve harf aralığını ürün levha kodu (.pending-coil-highlight) ile birebir eşitler */
+    #tab-emirler .pending-num-order-3d,
+    #tab-emirler .pending-num-prod-3d,
+    #tab-emirler .pending-num-rem-warn-3d,
+    #tab-emirler .pending-num-rem-neg-3d {
+      font-size: clamp(9.5px, 2.5vw, 12px);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.01em;
     }
 
     #tab-emirler .pending-article-sub {
@@ -4616,7 +4620,7 @@
 
         if (!isRunning) {
           const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
-          const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
+          const prodNum3dClass = 'pending-num-prod-3d';
           const seqColorClass = (Number(o.orderNo) || 0) % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd';
           return `
             <div data-order-card-id="${o.id}"
@@ -4641,13 +4645,13 @@
                 </div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-order-3d min-w-0">
-                    <span class="text-[9.5px] sm:text-[11px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
+                    <span class="tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                   </div>
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-prod-3d min-w-0">
-                    <span class="text-[9.5px] sm:text-[11px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
+                    <span class="tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                   </div>
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
-                    <span class="text-[9.5px] sm:text-[11px] tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
+                    <span class="tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
                   </div>
                 </div>
               </div>
