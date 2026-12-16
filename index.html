@@ -290,7 +290,7 @@
     }
 
     #tab-emirler .pending-row-divider + .pending-row-divider {
-      border-top: 1.5px solid #334155;
+      border-top: 1px solid #000000;
     }
 
     #tab-emirler .pending-row-divider {
@@ -4618,13 +4618,13 @@
               onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
               class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
               <div class="flex items-stretch w-full min-w-0">
-                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] ${seqColorClass}">
+                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-300/85 ${seqColorClass}">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
                     class="w-full h-full bg-transparent text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums outline-none" />
                 </div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#334155]">
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-300/85">
                   <div class="flex items-center gap-1 min-w-0 w-full">
                     <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                     <div class="min-w-0 flex-1 overflow-hidden leading-none">
@@ -4634,10 +4634,10 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] pending-col-order-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-order-3d min-w-0">
                     <span class="text-[9.5px] sm:text-[11px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                   </div>
-                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-[#334155] pending-col-prod-3d min-w-0">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-300/85 pending-col-prod-3d min-w-0">
                     <span class="text-[9.5px] sm:text-[11px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                   </div>
                   <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
@@ -4720,11 +4720,11 @@
             </div>
             <div class="flex-1 flex flex-col justify-between">${remainingCardsHtml}</div>
             <div class="flex items-stretch pending-excel-footer-3d text-[9px] sm:text-[10px] font-black tabular-nums select-none">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] text-[8.5px] text-[#0F5C45]">Σ</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-[#334155]">${escapeHtml(t('yearly_grand_total_short'))}</div>
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-emerald-900/20 text-[8.5px] text-[#0F5C45]">Σ</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-emerald-900/20">${escapeHtml(t('yearly_grand_total_short'))}</div>
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/20 text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
                 <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
               </div>
             </div>
