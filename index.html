@@ -1687,614 +1687,20 @@
     let scrollCollapseRaf = null;
     let toastTimer = null;
 
-    function getWorkStatus(order) {
-      if (!order || typeof order !== 'object') return 'IDLE';
-      if (order.closed || order.workStatus === 'FINISHED') return 'FINISHED';
-      if (order.workStatus === 'RUNNING' || Boolean(order.shiftActive)) return 'RUNNING';
-      if (order.workStatus === 'PAUSED') return 'PAUSED';
-      return 'IDLE';
-    }
-
-    function getCurrentlyRunningOrder(excludeId = null) {
-      if (!Array.isArray(orders)) return null;
-      return orders.find(o => {
-        if (!o || o.closed || o.cancelled) return false;
-        if (excludeId !== null && String(o.id) === String(excludeId)) return false;
-        return getWorkStatus(o) === 'RUNNING' && Boolean(o.shiftActive);
-      }) || null;
-    }
-
-    function pruneExpiredAddedOrders(nowMs = Date.now()) {
-      if (!Array.isArray(addedOrderTimestamps)) {
-        addedOrderTimestamps = [];
-        return;
-      }
-      addedOrderTimestamps = addedOrderTimestamps
-        .map(Number)
-        .filter(ts => Number.isFinite(ts) && ts > 0 && (nowMs - ts) < TWENTY_FOUR_HOURS_MS);
-      addedOrdersCount = addedOrderTimestamps.length;
-    }
-
-    function updateAddedOrdersBadge() {
-      pruneExpiredAddedOrders(Date.now());
-      const badge = document.getElementById('addedOrdersBadge');
-      if (!badge) return;
-      if (addedOrdersCount > 0) {
-        badge.textContent = String(addedOrdersCount);
-        badge.classList.remove('hidden');
-        badge.classList.add('inline-flex');
-      } else {
-        badge.textContent = '0';
-        badge.classList.add('hidden');
-        badge.classList.remove('inline-flex');
-      }
-    }
-
-    function normalizeOrderNumbers(preferredFirstId = null, preferredFirstNo = 1) {
-      if (!Array.isArray(orders)) return;
-      orders = orders.map(o => ensureOrderDates({ ...o }));
-      const activeOrders = orders.filter(o => !o.closed && !o.cancelled);
-
-      if (preferredFirstId !== null && preferredFirstId !== undefined) {
-        const idx = activeOrders.findIndex(o => String(o.id) === String(preferredFirstId));
-        if (idx > 0) {
-          const [picked] = activeOrders.splice(idx, 1);
-          const insertPos = Math.max(0, Math.min(activeOrders.length, (Number(preferredFirstNo) || 1) - 1));
-          activeOrders.splice(insertPos, 0, picked);
-        }
-      }
-
-      activeOrders.forEach((o, i) => {
-        o.orderNo = i + 1;
-      });
-
-      const activeMap = new Map(activeOrders.map(o => [String(o.id), o]));
-      orders = orders.map(o => activeMap.get(String(o.id)) || o);
-    }
-
-    function hideLowRemainingFinishChoice() {
-      document.getElementById('lowRemainingFinishChoiceBox')?.classList.add('hidden');
-    }
-
-    function confirmCompleteOrderCompletely() {
-      const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
-      const order = orders.find(o => o.id === targetId);
-      if (!order) return;
-      const nowClock = formatClockTime();
-      const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || nowClock;
-      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-        ? pendingModalShift.operator
-        : getActiveOperatorName(order);
-      order.closed = true;
-      order.completedDate = formatTodayDate();
-      order.workStatus = 'FINISHED';
-      order.shiftActive = false;
-      order.activeOperator = null;
-      order.orderEndTime = nowClock;
-      order.lastActionDateTime = formatDateTimeNow();
-      order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
-      pendingFinishDecisionOrderId = null;
-      hideLowRemainingFinishChoice();
-      closeModal('editModal');
-      normalizeOrderNumbers();
-      refreshAllVisibleViewsFromCloud();
-      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt} · Bitiş saati: ${nowClock}`, order, getProd(order), selectedOp || '');
-      saveStateToStorage();
-      showToast(`#${order.orderNo || order.id} iş emri tamamlandı`);
-    }
-
-    function updateModalShiftBanner() {
-      const order = orders.find(o => o.id === editingOrderId);
-      const startBtn = document.getElementById('startShiftBtn');
-      const endBtn = document.getElementById('endShiftBtn');
-      if (!order) return;
-
-      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-        ? pendingModalShift.operator
-        : '';
-      const isRunningNow = getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive);
-      const perms = getUserPermissions();
-      const canStart = Boolean(selectedOp) && canStartShiftForOperator(selectedOp) && !isRunningNow && !perms.isBlockedByAnotherActiveOperator && !isCurrentUserAwaitingGmailAssignment();
-      const canEnd = isRunningNow && !perms.isBlockedByAnotherActiveOperator && !isCurrentUserAwaitingGmailAssignment();
-
-      if (startBtn) {
-        startBtn.disabled = !canStart;
-        startBtn.classList.toggle('opacity-45', !canStart);
-        startBtn.classList.toggle('cursor-not-allowed', !canStart);
-      }
-      if (endBtn) {
-        endBtn.disabled = !canEnd;
-        endBtn.classList.toggle('opacity-45', !canEnd);
-        endBtn.classList.toggle('cursor-not-allowed', !canEnd);
-      }
-    }
-
-    function startOperatorShift() {
-      if (!guardAction('START_STOP_ORDER')) return;
-      const order = orders.find(o => o.id === editingOrderId);
-      if (!order) return;
-
-      const otherRunning = getCurrentlyRunningOrder(order.id);
-      if (otherRunning) {
-        showToast(t('active_order_running_warning', otherRunning.orderNo || otherRunning.id));
-        return;
-      }
-
-      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-        ? pendingModalShift.operator
-        : (document.getElementById('operatorSelectDropdown')?.value || '');
-
-      if (!selectedOp || !OPERATORS.includes(selectedOp)) {
-        showToast(t('select_operator_first_toast'));
-        return;
-      }
-      if (!canStartShiftForOperator(selectedOp)) {
-        const gmailOp = getGmailMatchedOperator();
-        showToast(gmailOp
-          ? `Gmail eşleşmeniz (${gmailOp}) yalnızca kendi vardiyanızı başlatmanıza izin verir`
-          : 'Bu Gmail hesabı için operatör vardiya yetkisi bulunmuyor');
-        return;
-      }
-
-      const nowClock = formatClockTime();
-      order.closed = false;
-      order.completedDate = null;
-      order.workStatus = 'RUNNING';
-      order.shiftActive = true;
-      order.activeOperator = selectedOp;
-      order.orderStartTime = nowClock;
-      order.lastActionDateTime = formatDateTimeNow();
-      order.shiftSession = {
-        operator: selectedOp,
-        status: 'ACTIVE',
-        startedAt: nowClock,
-        endedAt: null
-      };
-
-      pendingModalShift = {
-        operator: selectedOp,
-        status: 'ACTIVE',
-        startedAt: nowClock,
-        endedAt: null
-      };
-
-      normalizeOrderNumbers();
-      syncModalOperatorRowsUI();
-      updateModalCalculatedTotals();
-      updateModalShiftBanner();
-      refreshAllVisibleViewsFromCloud();
-      recordAuditLog('SHIFT_START', 'Üretim başladı', `Başlangıç saati: ${nowClock}`, order, 0, selectedOp);
-      saveStateToStorage();
-      showToast(t('shift_started_toast', selectedOp, nowClock));
-    }
-
-    function endOperatorShift() {
-      if (!guardAction('START_STOP_ORDER')) return;
-      const order = orders.find(o => o.id === editingOrderId);
-      if (!order) return;
-
-      isEndingShiftInProgress = true;
-      try {
-        const singleKgInput = document.getElementById('activeOperatorKgInput');
-        const activeOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-          ? pendingModalShift.operator
-          : (getActiveOperatorName(order) || document.getElementById('operatorSelectDropdown')?.value || 'İSA');
-        const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOp) || OPERATOR_INPUT_CONFIG[0];
-
-        if (singleKgInput && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
-          const cleanedExpr = sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '');
-          const prevSavedExpr = sanitizeKgExpression(getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '');
-          if (cleanedExpr) {
-            const mergedExpr = prevSavedExpr ? `${prevSavedExpr}+${cleanedExpr}` : cleanedExpr;
-            draftOperatorKgValues[activeCfg.field] = parseKgInput(mergedExpr);
-            draftOperatorKgExpressions[activeCfg.field] = mergedExpr;
-          }
-          singleKgInput.value = '';
-        }
-
-        const prevOpKg = Number(order[activeCfg.field]) || 0;
-        const nextOpKg = Number(draftOperatorKgValues[activeCfg.field]) || 0;
-        const shiftDeltaKg = Math.max(0, Math.round((nextOpKg - prevOpKg) * 1000) / 1000);
-
-        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-          order.operatorKgExpressions = {};
-        }
-        order[activeCfg.field] = nextOpKg;
-        if (draftOperatorKgExpressions[activeCfg.field]) {
-          order.operatorKgExpressions[activeCfg.field] = draftOperatorKgExpressions[activeCfg.field];
-        } else if (nextOpKg > 0) {
-          order.operatorKgExpressions[activeCfg.field] = String(nextOpKg);
-        }
-
-        const nowClock = formatClockTime();
-        const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || order.orderStartTime || nowClock;
-
-        order.workStatus = 'IDLE';
-        order.shiftActive = false;
-        order.activeOperator = null;
-        order.orderEndTime = nowClock;
-        order.lastActionDateTime = formatDateTimeNow();
-        order.shiftSession = {
-          operator: activeCfg.name,
-          status: 'ENDED',
-          startedAt,
-          endedAt: nowClock
-        };
-
-        pendingModalShift = {
-          operator: activeCfg.name,
-          status: 'ENDED',
-          startedAt,
-          endedAt: nowClock
-        };
-
-        closeModal('editModal');
-        normalizeOrderNumbers();
-        refreshAllVisibleViewsFromCloud();
-        recordAuditLog('SHIFT_END', 'Üretim bitti', `Başlangıç saati: ${startedAt} · Bitiş saati: ${nowClock}`, order, shiftDeltaKg > 0 ? shiftDeltaKg : nextOpKg, activeCfg.name);
-        saveStateToStorage();
-        showToast(t('shift_ended_toast', activeCfg.name, nowClock));
-      } finally {
-        isEndingShiftInProgress = false;
-      }
-    }
-
-    function deleteEditingOrder() {
-      if (!guardAction('DELETE_ORDER')) return;
-      const idx = orders.findIndex(o => o.id === editingOrderId);
-      if (idx === -1) return;
-      const [removed] = orders.splice(idx, 1);
-      deletedOrdersTrash.unshift({
-        order: ensureOrderDates({ ...removed }),
-        deletedAt: formatDateTimeNow()
-      });
-      if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
-      closeModal('editModal');
-      normalizeOrderNumbers();
-      refreshAllVisibleViewsFromCloud();
-      recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', `Sipariş: ${fmt(removed.ton)} KG`, removed);
-      saveStateToStorage();
-      showToast(`#${removed.orderNo || removed.id} iş emri çöp kutusuna taşındı`);
-    }
-
-    function renderOrders() {
-      pruneExpiredAddedOrders(Date.now());
-      updateAddedOrdersBadge();
-
-      const listEl = document.getElementById('ordersList');
-      if (!listEl) return;
-
-      const query = String(document.getElementById('searchInput')?.value || '').trim().toLocaleLowerCase('tr-TR');
-      const activeOrders = orders.filter(o => !o.closed && !o.cancelled);
-      const filtered = activeOrders.filter(o => {
-        if (!query) return true;
-        return [o.artive, o.article, o.code, o.period, o.activeOperator]
-          .some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(query));
-      });
-
-      const runningOrder = filtered.find(o => getWorkStatus(o) === 'RUNNING' && Boolean(o.shiftActive)) || null;
-      const pendingOrders = filtered.filter(o => !runningOrder || String(o.id) !== String(runningOrder.id));
-
-      let html = '';
-
-      if (runningOrder) {
-        const rProd = getProd(runningOrder);
-        const rRest = getRest(runningOrder);
-        const rLot = Number(runningOrder.interimLotKg) || 0;
-        const rShownRem = rLot > 0 ? rLot : rRest;
-        const rOp = getActiveOperatorName(runningOrder) || 'İSA';
-        const rOpHex = getOperatorColorHex(rOp) || '#047857';
-        const rStartClock = (runningOrder.shiftSession && runningOrder.shiftSession.startedAt) || runningOrder.orderStartTime || formatClockTime();
-
-        html += `
-          <div onclick="openEditModal(${runningOrder.id})"
-            class="order-card-3d-running rounded-2xl p-3 cursor-pointer space-y-2 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold tracking-wide shrink-0">#${runningOrder.orderNo || 1} · ${escapeHtml(t('running_banner_upper'))}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0" style="background-color:#FFFFFFE6;color:${rOpHex};border-color:${rOpHex}66">${escapeHtml(rOp)}</span>
-              </div>
-              <span class="text-[10.5px] font-extrabold text-emerald-950 tabular-nums shrink-0">${escapeHtml(rStartClock)}</span>
-            </div>
-            <div>
-              <div class="text-xs font-extrabold text-slate-950 running-3d-text truncate">${formatArtiveHighlight(runningOrder.artive || runningOrder.article || '')}</div>
-              <div class="text-[10.5px] font-semibold text-slate-800 truncate mt-0.5">${escapeHtml(runningOrder.article || '')}</div>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-center tabular-nums">
-              <div class="running-3d-metric-box rounded-xl py-1.5 px-2">
-                <div class="running-metric-label">${escapeHtml(t('metric_order'))}</div>
-                <div class="running-metric-val text-slate-900">${fmt(runningOrder.ton)}</div>
-              </div>
-              <div class="running-3d-metric-box rounded-xl py-1.5 px-2">
-                <div class="running-metric-label">${escapeHtml(t('metric_prod'))}</div>
-                <div class="running-metric-val text-emerald-700">${fmt(rProd)}</div>
-              </div>
-              <div class="running-3d-metric-box rounded-xl py-1.5 px-2">
-                <div class="running-metric-label">${rLot > 0 ? (currentLang === 'ar' ? 'متبقي اللوت' : 'LOT KALAN') : escapeHtml(t('metric_rem'))}</div>
-                <div class="running-metric-val ${rRest < 0 ? 'text-rose-600' : 'text-blue-700'}">${fmt(rShownRem)}</div>
-              </div>
-            </div>
-          </div>`;
-      } else {
-        html += `
-          <div class="order-card-3d-empty-amber rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-amber-950">
-            <span class="text-xs font-extrabold tracking-tight">${escapeHtml(t('no_running_order_box'))}</span>
-            <span class="text-[10px] font-bold bg-white/80 border border-amber-500/50 px-2 py-0.5 rounded-full">${escapeHtml(t('start_shift_prompt'))}</span>
-          </div>`;
-      }
-
-      if (pendingOrders.length > 0) {
-        const sumOrder = pendingOrders.reduce((s, o) => s + (Number(o.ton) || 0), 0);
-        const sumProd = pendingOrders.reduce((s, o) => s + getProd(o), 0);
-        const sumRem = sumOrder - sumProd;
-
-        const rowsHtml = pendingOrders.map((o, idx) => {
-          const prod = getProd(o);
-          const rest = getRest(o);
-          const lotKg = Number(o.interimLotKg) || 0;
-          const remVal = lotKg > 0 ? lotKg : rest;
-          const seqBgClass = (idx + 1) % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd';
-          const remClass = remVal < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
-
-          return `
-            <div data-order-id="${o.id}"
-              onclick="if(!pointerDragState || !pointerDragState.moved){openEditModal(${o.id});}"
-              onpointerdown="startPointerOrderDrag(event, ${o.id})"
-              class="pending-zebra-row pending-row-divider excel-drag-row cursor-pointer flex items-stretch min-h-[38px] sm:min-h-[42px]">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-400/35 ${seqBgClass} text-[7.5px] sm:text-[8.5px] font-black text-slate-900 tabular-nums">${o.orderNo || (idx + 1)}</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-400/35">
-                <div class="min-w-0 flex-1 overflow-hidden leading-none">
-                  <span class="pending-coil-highlight" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive || '-')}</span>
-                  <span class="pending-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '-')}</span>
-                </div>
-              </div>
-              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                <div class="pending-col-order-3d py-1 px-0.5 flex items-center justify-center border-r border-slate-400/35 min-w-0">
-                  <span class="pending-num-order-3d whitespace-nowrap">${(Number(o.ton) || 0) === 0 ? '-' : fmt(o.ton)}</span>
-                </div>
-                <div class="pending-col-prod-3d py-1 px-0.5 flex items-center justify-center border-r border-slate-400/35 min-w-0">
-                  <span class="pending-num-prod-3d whitespace-nowrap">${prod === 0 ? '-' : fmt(prod)}</span>
-                </div>
-                <div class="pending-col-rem-3d py-1 px-0.5 flex items-center justify-center min-w-0">
-                  <span class="${remClass} whitespace-nowrap">${fmt(remVal)}</span>
-                </div>
-              </div>
-            </div>`;
-        }).join('');
-
-        html += `
-          <div class="pending-rows-stack flex flex-col">
-            <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/30 text-[7.5px]">#</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/30">ARTIVE / ARTICLE</div>
-              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/30 truncate">${escapeHtml(t('metric_order'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/30 truncate">${escapeHtml(t('metric_prod'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
-              </div>
-            </div>
-            <div class="flex flex-col">${rowsHtml}</div>
-            <div class="flex items-stretch pending-excel-footer-3d text-[9px] sm:text-[10px] font-black tabular-nums select-none">
-              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-emerald-950/20 text-[8.5px]">Σ</div>
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase border-r border-emerald-950/20">${escapeHtml(t('yearly_grand_total_short'))}</div>
-              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-950/20 whitespace-nowrap">${fmt(sumOrder)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-950/20 whitespace-nowrap">${fmt(sumProd)}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center text-blue-700 whitespace-nowrap">${fmt(sumRem)}</span>
-              </div>
-            </div>
-          </div>`;
-      } else if (!runningOrder) {
-        html += `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_orders_found'))}</div>`;
-      }
-
-      listEl.innerHTML = html;
-    }
-
-    function startPointerOrderDrag(event, orderId) {
-      if (!event || (event.pointerType === 'mouse' && event.button !== 0)) return;
-      if (!canDragReorderOrders()) return;
-      const rowEl = event.currentTarget;
-      if (!rowEl) return;
-
-      const startX = event.clientX;
-      const startY = event.clientY;
-      let targetRowEl = null;
-      let placeAfter = false;
-
-      if (pointerHoldDragTimer) clearTimeout(pointerHoldDragTimer);
-      pointerHoldDragTimer = setTimeout(() => {
-        document.body.classList.add('excel-dragging-active');
-        rowEl.classList.add('is-dragging-row');
-        pointerDragState = { orderId, rowEl, moved: true };
-      }, 260);
-
-      const handleMove = (moveEv) => {
-        const dx = Math.abs(moveEv.clientX - startX);
-        const dy = Math.abs(moveEv.clientY - startY);
-        if (!pointerDragState && (dx > 8 || dy > 8)) {
-          if (pointerHoldDragTimer) {
-            clearTimeout(pointerHoldDragTimer);
-            pointerHoldDragTimer = null;
-          }
-          return;
-        }
-        if (!pointerDragState) return;
-        if (moveEv.cancelable) moveEv.preventDefault();
-
-        const underEl = document.elementFromPoint(moveEv.clientX, moveEv.clientY)?.closest('.excel-drag-row');
-        if (targetRowEl && targetRowEl !== underEl) {
-          targetRowEl.classList.remove('drag-over-top', 'drag-over-bottom');
-        }
-        targetRowEl = underEl && String(underEl.dataset.orderId) !== String(orderId) ? underEl : null;
-        if (targetRowEl) {
-          const rect = targetRowEl.getBoundingClientRect();
-          placeAfter = moveEv.clientY > rect.top + rect.height / 2;
-          targetRowEl.classList.toggle('drag-over-top', !placeAfter);
-          targetRowEl.classList.toggle('drag-over-bottom', placeAfter);
-        }
-      };
-
-      const handleUp = () => {
-        if (pointerHoldDragTimer) {
-          clearTimeout(pointerHoldDragTimer);
-          pointerHoldDragTimer = null;
-        }
-        window.removeEventListener('pointermove', handleMove);
-        window.removeEventListener('pointerup', handleUp);
-        window.removeEventListener('pointercancel', handleUp);
-
-        if (targetRowEl) targetRowEl.classList.remove('drag-over-top', 'drag-over-bottom');
-        rowEl.classList.remove('is-dragging-row');
-        document.body.classList.remove('excel-dragging-active');
-
-        const activeDrag = pointerDragState;
-        setTimeout(() => { pointerDragState = null; }, 40);
-
-        if (activeDrag && activeDrag.moved && targetRowEl) {
-          const targetId = targetRowEl.dataset.orderId;
-          const fromIdx = orders.findIndex(o => String(o.id) === String(orderId));
-          const toIdx = orders.findIndex(o => String(o.id) === String(targetId));
-          if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
-            const [movedItem] = orders.splice(fromIdx, 1);
-            let insertIdx = orders.findIndex(o => String(o.id) === String(targetId));
-            if (insertIdx === -1) insertIdx = toIdx;
-            if (placeAfter) insertIdx += 1;
-            orders.splice(Math.max(0, Math.min(orders.length, insertIdx)), 0, movedItem);
-            touchOrderMutationTimestamp(movedItem, Date.now());
-            normalizeOrderNumbers();
-            renderOrders();
-            recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo || 1}`, movedItem);
-            saveStateToStorage();
-            showToast(`#${movedItem.orderNo || 1} sıraya taşındı`);
-          }
-        }
-      };
-
-      window.addEventListener('pointermove', handleMove, { passive: false });
-      window.addEventListener('pointerup', handleUp);
-      window.addEventListener('pointercancel', handleUp);
-    }
-
-    function renderSummary(period = 'ALL') {
-      document.querySelectorAll('.sum-period-btn').forEach(btn => {
-        const isSel = btn.dataset.sumPeriod === period;
-        btn.className = isSel
-          ? 'sum-period-btn px-3.5 py-1.5 rounded-full text-xs font-semibold pro-pill-active'
-          : 'sum-period-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200';
-      });
-
-      const scoped = period === 'ALL'
-        ? orders
-        : orders.filter(o => String(o.period || '').trim() === period);
-
-      const totalTon = scoped.reduce((s, o) => s + (Number(o.ton) || 0), 0);
-      const totalProd = scoped.reduce((s, o) => s + getProd(o), 0);
-      const totalRest = totalTon - totalProd;
-      const priorityCount = scoped.filter(o => !o.closed && o.priority).length;
-      const pct = totalTon > 0 ? Math.max(0, Math.min(100, Math.round((totalProd / totalTon) * 100))) : 0;
-
-      const sumTonEl = document.getElementById('sumTon');
-      const sumOrderCountEl = document.getElementById('sumOrderCount');
-      const sumProdEl = document.getElementById('sumProd');
-      const sumPercentEl = document.getElementById('sumPercent');
-      const sumRestEl = document.getElementById('sumRest');
-      const sumPriorityEl = document.getElementById('sumPriority');
-      const barLabelEl = document.getElementById('sumOverallBarLabel');
-      const barFillEl = document.getElementById('sumOverallBarFill');
-
-      if (sumTonEl) sumTonEl.textContent = `${fmt(totalTon)} KG`;
-      if (sumOrderCountEl) sumOrderCountEl.textContent = t('work_orders_count', scoped.length);
-      if (sumProdEl) sumProdEl.textContent = `${fmt(totalProd)} KG`;
-      if (sumPercentEl) sumPercentEl.textContent = t('pct_completed', pct);
-      if (sumRestEl) sumRestEl.textContent = `${fmt(totalRest)} KG`;
-      if (sumPriorityEl) sumPriorityEl.textContent = String(priorityCount);
-      if (barLabelEl) barLabelEl.textContent = `%${pct}`;
-      if (barFillEl) barFillEl.style.width = `${pct}%`;
-
-      const opsContainer = document.getElementById('summaryOperators');
-      if (opsContainer) {
-        const opTotals = OPERATOR_INPUT_CONFIG.map(cfg => ({
-          name: cfg.name,
-          colorHex: cfg.colorHex,
-          kg: scoped.reduce((s, o) => s + (Number(o[cfg.field]) || 0), 0)
-        }));
-        const maxOpKg = Math.max(1, ...opTotals.map(x => x.kg));
-
-        opsContainer.innerHTML = opTotals.map(op => {
-          const widthPct = op.kg > 0 ? Math.max(4, Math.round((op.kg / maxOpKg) * 100)) : 0;
-          return `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs font-extrabold tabular-nums">
-                <span style="color:${op.colorHex}">${escapeHtml(op.name)}</span>
-                <span class="text-slate-900">${fmt(op.kg)} KG</span>
-              </div>
-              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full rounded-full" style="width:${widthPct}%;background-color:${op.colorHex}"></div>
-              </div>
-            </div>`;
-        }).join('');
-      }
-    }
-
-    function renderOperationTab() {
-      const listEl = document.getElementById('opTop10List');
-      if (!listEl) return;
-
-      const activeTop10 = orders.filter(o => !o.closed && !o.cancelled).slice(0, 10);
-      if (!activeTop10.length) {
-        listEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_active_orders'))}</div>`;
-        return;
-      }
-
-      listEl.innerHTML = activeTop10.map((o, idx) => {
-        const isRunning = getWorkStatus(o) === 'RUNNING' && Boolean(o.shiftActive);
-        const prod = getProd(o);
-        const rest = getRest(o);
-        const opName = getActiveOperatorName(o) || getShiftPickerOperator(o);
-        const opHex = getOperatorColorHex(opName) || '#146C53';
-
-        return `
-          <div onclick="openEditModal(${o.id})"
-            class="${isRunning ? 'order-card-3d-running' : 'order-card-3d'} rounded-2xl p-3 cursor-pointer space-y-1.5 transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isRunning ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-white'}">#${idx + 1}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border" style="background-color:#FFFFFFE6;color:${opHex};border-color:${opHex}66">${escapeHtml(opName)}</span>
-              </div>
-              <span class="text-[10px] font-bold text-slate-600 tabular-nums">${isRunning ? escapeHtml(t('status_running')) : escapeHtml(t('status_select'))}</span>
-            </div>
-            <div class="text-xs font-extrabold text-slate-900 truncate">${formatArtiveHighlight(o.artive || o.article || '')}</div>
-            <div class="text-[10.5px] font-medium text-slate-600 truncate">${escapeHtml(o.article || '')}</div>
-            <div class="flex items-center justify-between text-[11px] font-extrabold tabular-nums pt-0.5">
-              <span>${escapeHtml(t('metric_order'))}: ${fmt(o.ton)}</span>
-              <span class="text-[#146C53]">${escapeHtml(t('metric_prod'))}: ${fmt(prod)}</span>
-              <span class="${rest < 0 ? 'text-rose-600' : 'text-blue-700'}">${escapeHtml(t('metric_rem'))}: ${fmt(rest)}</span>
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    document.addEventListener('click', () => {
-      closeEditModalSelectMenu();
-      if (openCompletedMenuId !== null) {
-        openCompletedMenuId = null;
-        renderCompletedOrders();
-      }
-    });
-
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        ['editModal', 'accountModal', 'newOrderModal'].forEach(mId => {
-          if (!document.getElementById(mId)?.classList.contains('hidden')) {
-            closeModal(mId);
-          }
-        });
-      }
-    });
-
+    let pointerDragState = null;
+    let pointerHoldDragTimer = null;
+    let ordersSearchDebounceTimer = null;
+    let completedSearchDebounceTimer = null;
+
+    let cloudSyncDb = null;
+    let cloudSyncAuth = null;
+    let cloudSyncUser = null;
+    let cloudAppId = FIXED_SHARED_APP_ID;
+    let isApplyingRemoteCloudSnapshot = false;
+    let cloudInitializedOnce = false;
     let lastLocalMutationAt = 0;
     let lastAppliedCloudUpdatedAt = 0;
+    let lastConfirmedOrPendingLocalTs = 0;
     let broadcastChannelSync = null;
     let localSessionCache = {};
     let cloudPushDebounceTimer = null;
@@ -2303,19 +1709,6 @@
     let cloudListenerUnsubscribe = null;
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
-    let lastConfirmedCloudUpdatedAt = 0;
-    let pendingCloudMutationTs = 0;
-    let orderMutationTimestamps = {};
-    let isApplyingRemoteCloudSnapshot = false;
-    let cloudSyncDb = null;
-    let cloudSyncAuth = null;
-    let cloudSyncUser = null;
-    let cloudAppId = FIXED_SHARED_APP_ID;
-    let cloudInitializedOnce = false;
-    let pointerDragState = null;
-    let pointerHoldDragTimer = null;
-    let ordersSearchDebounceTimer = null;
-    let completedSearchDebounceTimer = null;
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -3510,16 +2903,11 @@
       const todayStr = formatTodayDate();
       if (!order.createdDate) order.createdDate = order.period || todayStr;
       if (!order.period) order.period = order.createdDate || todayStr;
+      if (!Number.isFinite(Number(order.orderUpdatedAt)) || Number(order.orderUpdatedAt) <= 0) {
+        order.orderUpdatedAt = Number(order.createdAtMs) > 0 ? Number(order.createdAtMs) : Date.now();
+      }
       if (!order.lastActionDateTime) {
         order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
-      }
-      const existingOrderTs = Number(order.orderUpdatedAt) || Number(orderMutationTimestamps[String(order.id)]) || 0;
-      order.orderUpdatedAt = existingOrderTs > 0 ? existingOrderTs : (Number(order.createdAtMs) || 1);
-      if (order.id !== undefined && order.id !== null) {
-        orderMutationTimestamps[String(order.id)] = Math.max(
-          Number(orderMutationTimestamps[String(order.id)]) || 0,
-          order.orderUpdatedAt
-        );
       }
       const isClosed = !!(order.closed || order.workStatus === 'FINISHED');
       if (isClosed) {
@@ -3546,23 +2934,71 @@
       return order;
     }
 
-    function touchOrderMutationTimestamp(orderOrId, ts = Date.now()) {
-      const stamp = Number(ts) || Date.now();
-      const targetOrder = typeof orderOrId === 'object' && orderOrId !== null
-        ? orderOrId
-        : orders.find(o => String(o && o.id) === String(orderOrId));
-      if (targetOrder) {
-        const prev = Number(targetOrder.orderUpdatedAt) || 0;
-        const nextTs = Math.max(prev + 1, stamp);
-        targetOrder.orderUpdatedAt = nextTs;
-        if (targetOrder.id !== undefined && targetOrder.id !== null) {
-          orderMutationTimestamps[String(targetOrder.id)] = nextTs;
+    function getWorkStatus(o) {
+      if (!o) return 'IDLE';
+      if (o.cancelled || o.workStatus === 'CANCELLED') return 'CANCELLED';
+      if (o.closed || o.workStatus === 'FINISHED') return 'FINISHED';
+      if (['RUNNING', 'PAUSED', 'RESET'].includes(o.workStatus)) return o.workStatus;
+      return 'IDLE';
+    }
+
+    function getCurrentlyRunningOrder(excludeId = null) {
+      return orders.find(o =>
+        o && !o.closed && o.id !== excludeId &&
+        getWorkStatus(o) === 'RUNNING' && Boolean(getActiveOperatorName(o))
+      ) || null;
+    }
+
+    function refreshActiveMenus() {
+      renderOrders();
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+    }
+
+    function toggleWorkStatusMenu(event, id) {
+      if (event) event.stopPropagation();
+      openStatusMenuId = null;
+      openEditModal(id);
+      setTimeout(() => {
+        const startShiftBtn = document.getElementById('startShiftBtn');
+        if (startShiftBtn) {
+          startShiftBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (!startShiftBtn.disabled) startShiftBtn.focus({ preventScroll: true });
         }
-      } else if (orderOrId !== undefined && orderOrId !== null) {
-        orderMutationTimestamps[String(orderOrId)] = Math.max(
-          Number(orderMutationTimestamps[String(orderOrId)]) || 0,
-          stamp
-        );
+      }, 60);
+    }
+
+    function toggleIdleOrderDetailView(event, id) {
+      if (event) event.stopPropagation();
+      const target = orders.find(o => o.id === id);
+      if (target) {
+        target.lastActionDateTime = formatDateTimeNow();
+        saveStateToStorage({ skipBackgroundRender: true });
+      }
+      openEditModal(id, { fromPendingOrder: true });
+    }
+
+    function collapseExpandedOrderDetailView() {
+      if (expandedIdleOrderId === null) return;
+      expandedIdleOrderId = null;
+      refreshActiveMenus();
+    }
+
+    function handleViewportScrollCollapse() {
+      if (expandedIdleOrderId === null || scrollCollapseRaf) return;
+      scrollCollapseRaf = window.requestAnimationFrame(() => {
+        scrollCollapseRaf = null;
+        collapseExpandedOrderDetailView();
+      });
+    }
+
+    window.addEventListener('scroll', handleViewportScrollCollapse, { passive: true });
+    window.addEventListener('wheel', handleViewportScrollCollapse, { passive: true });
+    document.addEventListener('touchmove', handleViewportScrollCollapse, { passive: true });
+
+    function cancelOperatorBelowKgLongPress() {
+      if (belowKgLongPressTimer) {
+        clearTimeout(belowKgLongPressTimer);
+        belowKgLongPressTimer = null;
       }
     }
 
@@ -4612,28 +4048,1115 @@
       const orderRest = baseTon - finalProd;
       const interimLotKg = Number(order.interimLotKg) || 0;
       const hasInterimLot = interimLotKg > 0;
-      const shownRemVal = hasInterimLot ? interimLotKg : orderRest;
+      const displayRest = hasInterimLot ? interimLotKg : orderRest;
 
-      if (calcTonEl) calcTonEl.textContent = fmt(baseTon);
-      if (calcProdEl) calcProdEl.textContent = fmt(finalProd);
-      if (calcRestEl) {
-        calcRestEl.textContent = fmt(shownRemVal);
-        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums truncate ${orderRest < 0 ? 'text-rose-700' : 'text-blue-700'}`;
-      }
-      if (calcRestLabelEl) {
-        calcRestLabelEl.textContent = hasInterimLot
-          ? (currentLang === 'ar' ? 'متبقي اللوت' : 'LOT KALAN')
-          : t('metric_rem');
-      }
       if (lotBadgeEl) {
         if (hasInterimLot) {
-          lotBadgeEl.textContent = `LOT: ${fmt(interimLotKg)} KG`;
+          const lotPrefix = currentLang === 'ar' ? 'لوت' : 'LOT';
+          lotBadgeEl.innerHTML = `<svg class="w-2.5 h-2.5 text-cyan-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg><span>${escapeHtml(lotPrefix)} ${fmt(interimLotKg)}</span>`;
           lotBadgeEl.classList.remove('hidden');
         } else {
           lotBadgeEl.textContent = '';
           lotBadgeEl.classList.add('hidden');
         }
       }
+
+      if (calcRestLabelEl) {
+        calcRestLabelEl.textContent = t('metric_rem');
+        calcRestLabelEl.className = 'text-[9.5px] font-bold text-slate-400 leading-none tracking-wide';
+      }
+
+      if (calcTonEl) calcTonEl.textContent = fmt(baseTon);
+      if (calcProdEl) calcProdEl.textContent = fmt(finalProd);
+      if (calcRestEl) {
+        calcRestEl.textContent = fmt(displayRest);
+        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${orderRest < 0 ? 'text-rose-600' : 'text-rose-700'}`;
+      }
+      updateInterimLotHint();
+    }
+
+    function updateModalShiftBanner() {
+      const startBtn = document.getElementById('startShiftBtn');
+      const endBtn = document.getElementById('endShiftBtn');
+      const order = orders.find(o => o.id === editingOrderId);
+      const shiftOwnerOp = getActiveShiftOwnerOperator(order);
+      const selectedOp = shiftOwnerOp || (pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null);
+      const anotherRunningOrder = getCurrentlyRunningOrder(order ? order.id : null);
+      const isThisOrderRunning = Boolean(
+        order && !order.closed && !order.cancelled &&
+        getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive) && Boolean(getActiveOperatorName(order))
+      );
+
+      if (startBtn) {
+        const canStart = !anotherRunningOrder && !isThisOrderRunning && Boolean(selectedOp) && canStartShiftForOperator(selectedOp);
+        startBtn.disabled = !canStart;
+        startBtn.classList.toggle('opacity-40', !canStart);
+        startBtn.classList.toggle('cursor-not-allowed', !canStart);
+        startBtn.setAttribute('aria-disabled', String(!canStart));
+      }
+
+      if (endBtn) {
+        const perms = getUserPermissions();
+        const activeOpOnOrder = getActiveOperatorName(order);
+        const hasActiveShiftOrSession = Boolean(
+          order && !order.closed && (
+            (getWorkStatus(order) === 'RUNNING' && order.shiftActive && activeOpOnOrder) ||
+            (order.shiftSession && order.shiftSession.status === 'ACTIVE') ||
+            (pendingModalShift && pendingModalShift.status === 'ACTIVE')
+          )
+        );
+        const canEndByRole = perms.isManagement || perms.isTechnician || (
+          perms.isOperator && !perms.isBlockedByAnotherActiveOperator && Boolean(perms.mappedOperator) &&
+          (!activeOpOnOrder || activeOpOnOrder === perms.mappedOperator)
+        );
+        const canEnd = !anotherRunningOrder && hasActiveShiftOrSession && canEndByRole;
+        endBtn.disabled = !canEnd;
+        endBtn.classList.toggle('opacity-40', !canEnd);
+        endBtn.classList.toggle('cursor-not-allowed', !canEnd);
+        endBtn.setAttribute('aria-disabled', String(!canEnd));
+      }
+    }
+
+    function startOperatorShift() {
+      if (!guardAction('START_STOP_ORDER')) return;
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
+      const activeRunningOrder = getCurrentlyRunningOrder(order.id);
+      if (activeRunningOrder) {
+        updateModalShiftBanner();
+        showToast(t('active_order_running_warning', activeRunningOrder.orderNo || activeRunningOrder.id));
+        return;
+      }
+
+      const op = pendingModalShift && OPERATORS.includes(pendingModalShift.operator) ? pendingModalShift.operator : null;
+      if (!op) {
+        showToast(t('select_operator_first_toast'));
+        return;
+      }
+
+      if (!canStartShiftForOperator(op)) {
+        const gmailOp = getGmailMatchedOperator();
+        showToast(gmailOp
+          ? `Gmail eşleşmeniz (${gmailOp}) yalnızca kendi vardiyanızı başlatmanıza izin verir`
+          : 'Bu Gmail hesabı için operatör vardiya yetkisi bulunmuyor');
+        return;
+      }
+
+      const nowClock = formatClockTime();
+      orders.forEach(o => {
+        if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
+          o.workStatus = 'PAUSED';
+          o.shiftActive = false;
+          o.activeOperator = null;
+          o.shiftSession = {
+            operator: (o.shiftSession && o.shiftSession.operator) || null,
+            status: 'ENDED',
+            startedAt: (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || null,
+            endedAt: nowClock
+          };
+        }
+      });
+
+      order.closed = false;
+      order.completedDate = null;
+      order.restartedFromCompleted = false;
+      order.workStatus = 'RUNNING';
+      order.shiftActive = true;
+      order.activeOperator = op;
+      order.orderStartTime = nowClock;
+      order.orderEndTime = null;
+      order.lastActionDateTime = formatDateTimeNow();
+      order.shiftSession = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
+      pendingModalShift = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
+
+      hideLowRemainingFinishChoice();
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      recordAuditLog('SHIFT_START', 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
+      saveStateToStorage();
+      flushStatePersistenceNow();
+      closeModal('editModal');
+      showToast(t('shift_started_toast', op, nowClock));
+    }
+
+    function endOperatorShift() {
+      if (!guardAction('START_STOP_ORDER')) return;
+      const order = orders.find(o => o.id === editingOrderId);
+      if (!order) return;
+
+      const anotherRunningOrder = getCurrentlyRunningOrder(order.id);
+      if (anotherRunningOrder) {
+        updateModalShiftBanner();
+        showToast(t('active_order_running_warning', anotherRunningOrder.orderNo || anotherRunningOrder.id));
+        return;
+      }
+
+      isEndingShiftInProgress = true;
+      try {
+        const singleKgInput = document.getElementById('activeOperatorKgInput');
+        const selectEl = document.getElementById('operatorSelectDropdown');
+        const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+          ? pendingModalShift.operator
+          : (selectEl && OPERATORS.includes(selectEl.value) ? selectEl.value : getActiveOperatorName(order));
+
+        const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
+        const rawInputExpr = singleKgInput ? sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '') : '';
+        const prevSavedExpr = targetCfg
+          ? sanitizeKgExpression((order.operatorKgExpressions && order.operatorKgExpressions[targetCfg.field]) || '').replace(/\++$/, '')
+          : '';
+        const prevSavedNum = targetCfg ? (Number(order[targetCfg.field]) || 0) : 0;
+        const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+
+        if (targetCfg) {
+          const effectiveExpr = rawInputExpr
+            ? (baseExpr ? `${baseExpr}+${rawInputExpr}` : rawInputExpr)
+            : (sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '') || baseExpr);
+          const effectiveTotal = effectiveExpr ? parseKgInput(effectiveExpr) : prevSavedNum;
+          draftOperatorKgValues[targetCfg.field] = effectiveTotal;
+          draftOperatorKgExpressions[targetCfg.field] = effectiveExpr;
+
+          const statValEl = document.getElementById(targetCfg.statValId);
+          if (statValEl) statValEl.textContent = fmt(effectiveTotal);
+          updateOperatorAdditionTapeDisplay(targetCfg, effectiveExpr);
+          updateModalCalculatedTotals();
+        }
+
+        const draftTotalProd = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => sum + (Number(draftOperatorKgValues[cfg.field]) || 0), 0);
+        const manualTonEl = document.getElementById('manualTonInput');
+        const baseTon = (isEditingMetricsMode && manualTonEl && manualTonEl.value !== '')
+          ? Math.max(0, parseFloat(manualTonEl.value) || 0)
+          : (Number(order.ton) || 0);
+
+        if ((baseTon - draftTotalProd) <= 150) {
+          pendingFinishDecisionOrderId = order.id;
+          showLowRemainingFinishChoice();
+        } else {
+          hideLowRemainingFinishChoice();
+        }
+
+        performNormalOperatorShiftEnd(order, selectedOp, selectEl);
+      } finally {
+        isEndingShiftInProgress = false;
+      }
+    }
+
+    function hideLowRemainingFinishChoice() {
+      pendingFinishDecisionOrderId = null;
+      document.getElementById('lowRemainingFinishChoiceBox')?.classList.add('hidden');
+    }
+
+    function showLowRemainingFinishChoice() {
+      const order = orders.find(o => o.id === (pendingFinishDecisionOrderId ?? editingOrderId));
+      if (order) pendingFinishDecisionOrderId = order.id;
+      document.getElementById('lowRemainingFinishChoiceBox')?.classList.remove('hidden');
+    }
+
+    function confirmCompleteOrderCompletely() {
+      const targetId = pendingFinishDecisionOrderId ?? editingOrderId;
+      const order = orders.find(o => o.id === targetId);
+      hideLowRemainingFinishChoice();
+      if (!order) return;
+
+      const singleKgInput = document.getElementById('activeOperatorKgInput');
+      const selectEl = document.getElementById('operatorSelectDropdown');
+      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+        ? pendingModalShift.operator
+        : (selectEl && OPERATORS.includes(selectEl.value) ? selectEl.value : getActiveOperatorName(order));
+
+      if (singleKgInput && selectedOp) {
+        const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
+        if (targetCfg) {
+          const cleanedExpr = sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '');
+          const prevSavedExpr = sanitizeKgExpression((order.operatorKgExpressions && order.operatorKgExpressions[targetCfg.field]) || '').replace(/\++$/, '');
+          const prevSavedNum = targetCfg ? (Number(order[targetCfg.field]) || 0) : 0;
+          const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+          const mergedExpr = cleanedExpr
+            ? (baseExpr ? `${baseExpr}+${cleanedExpr}` : cleanedExpr)
+            : (sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '') || baseExpr);
+          draftOperatorKgValues[targetCfg.field] = mergedExpr ? parseKgInput(mergedExpr) : prevSavedNum;
+          draftOperatorKgExpressions[targetCfg.field] = mergedExpr;
+        }
+      }
+
+      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
+      OPERATOR_INPUT_CONFIG.forEach(cfg => {
+        const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
+        const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
+        order[cfg.field] = numericVal;
+        order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
+      });
+
+      const nowClock = formatClockTime();
+      const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
+      order.closed = true;
+      order.completedDate = formatTodayDate();
+      order.restartedFromCompleted = false;
+      order.workStatus = 'FINISHED';
+      order.shiftActive = false;
+      order.activeOperator = null;
+      order.orderEndTime = nowClock;
+      order.lastActionDateTime = formatDateTimeNow();
+      order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
+
+      closeModal('editModal');
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      const finishedOpKg = selectedOp
+        ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
+        : getProd(order);
+      recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
+      saveStateToStorage();
+      showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
+    }
+
+    function performNormalOperatorShiftEnd(order, selectedOp, selectEl) {
+      const op = selectedOp || getShiftPickerOperator(order);
+      const nowClock = formatClockTime();
+      const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
+      const singleKgInput = document.getElementById('activeOperatorKgInput');
+      const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === op);
+      const rawInputExpr = singleKgInput ? sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '') : '';
+      const enteredShiftKg = rawInputExpr ? parseKgInput(rawInputExpr) : 0;
+
+      if (targetCfg) {
+        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
+        const prevSavedExpr = sanitizeKgExpression(order.operatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '');
+        const prevSavedNum = Number(order[targetCfg.field]) || 0;
+        const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+        const draftExpr = sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '');
+        const draftNum = Number(draftOperatorKgValues[targetCfg.field]) || 0;
+
+        if (enteredShiftKg > 0) {
+          const updatedExpr = baseExpr ? `${baseExpr}+${rawInputExpr}` : rawInputExpr;
+          draftOperatorKgValues[targetCfg.field] = parseKgInput(updatedExpr);
+          draftOperatorKgExpressions[targetCfg.field] = updatedExpr;
+        } else if (draftExpr || draftNum > 0) {
+          const finalExpr = draftExpr || String(draftNum);
+          draftOperatorKgValues[targetCfg.field] = parseKgInput(finalExpr) || draftNum;
+          draftOperatorKgExpressions[targetCfg.field] = finalExpr;
+        } else {
+          const keepExpr = baseExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+          draftOperatorKgValues[targetCfg.field] = keepExpr ? parseKgInput(keepExpr) : prevSavedNum;
+          draftOperatorKgExpressions[targetCfg.field] = keepExpr;
+        }
+        order[targetCfg.field] = Number(draftOperatorKgValues[targetCfg.field]) || 0;
+        order.operatorKgExpressions[targetCfg.field] = draftOperatorKgExpressions[targetCfg.field];
+      }
+
+      const interimLotKg = Number(order.interimLotKg) || 0;
+      if (interimLotKg > 0) {
+        const nextLotRem = Math.max(0, Math.round((interimLotKg - enteredShiftKg) * 1000) / 1000);
+        order.interimLotKg = nextLotRem;
+      }
+
+      order.closed = false;
+      order.completedDate = null;
+      order.workStatus = 'RUNNING';
+      order.shiftActive = false;
+      order.activeOperator = null;
+      order.orderEndTime = nowClock;
+      order.lastActionDateTime = formatDateTimeNow();
+      expandedIdleOrderId = null;
+      order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
+      pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
+
+      if (selectEl) selectEl.value = '';
+      if (singleKgInput) singleKgInput.value = '';
+
+      const summaryCardEl = document.getElementById('editModalSummaryCard');
+      if (summaryCardEl) {
+        summaryCardEl.className = 'rounded-2xl px-3 py-2 bg-gradient-to-b from-rose-50 to-rose-100/90 border border-rose-500 border-b-[2.5px] border-b-rose-700 shadow-xs transition space-y-1.5';
+      }
+      const statusDotEl = document.getElementById('editModalStatusDot');
+      if (statusDotEl) statusDotEl.className = 'w-2 h-2 rounded-full bg-rose-600 shrink-0';
+
+      updateModalShiftBanner();
+      syncModalOperatorRowsUI();
+      updateModalCalculatedTotals();
+      normalizeOrderNumbers();
+      refreshAllVisibleViewsFromCloud();
+      if (enteredShiftKg > 0 && targetCfg) {
+        recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
+      }
+      const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
+      recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
+      saveStateToStorage();
+      flushStatePersistenceNow();
+      showToast(t('shift_ended_toast', op, nowClock));
+    }
+
+    function deleteEditingOrder() {
+      if (!canEditOrDeleteOrderByGmail()) {
+        showToast('SİL işlemi yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+        return;
+      }
+      if (editingOrderId === null) return;
+      const targetOrder = orders.find(o => o.id === editingOrderId);
+      if (targetOrder) {
+        const prof = getActiveRoleProfile();
+        deletedOrdersTrash.unshift({
+          order: JSON.parse(JSON.stringify(targetOrder)),
+          deletedAt: formatDateTimeNow(),
+          deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
+        });
+        if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
+        recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
+      }
+      orders = orders.filter(o => o.id !== editingOrderId);
+      closeModal('editModal');
+      normalizeOrderNumbers();
+      renderOrders();
+      renderCompletedOrders();
+      renderAuditAndTrashView();
+      saveStateToStorage();
+      showToast('İş emri çöp kutusuna taşındı');
+    }
+
+    function renderSummary(periodFilter = 'ALL') {
+      document.querySelectorAll('.sum-period-btn').forEach(btn => {
+        const isAct = btn.dataset.sumPeriod === periodFilter;
+        btn.className = isAct
+          ? 'sum-period-btn px-3.5 py-1.5 rounded-full text-xs font-semibold pro-pill-active'
+          : 'sum-period-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200';
+      });
+
+      const filtered = orders.filter(o => !o.cancelled && (!periodFilter || periodFilter === 'ALL' || String(o.period || '') === periodFilter));
+      const totalTon = filtered.reduce((acc, o) => acc + (Number(o.ton) || 0), 0);
+      const totalProd = filtered.reduce((acc, o) => acc + getProd(o), 0);
+      const pct = totalTon > 0 ? Math.max(0, Math.min(100, Math.round((totalProd / totalTon) * 100))) : 0;
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setText('sumOverallBarLabel', `%${pct}`);
+      const barFill = document.getElementById('sumOverallBarFill');
+      if (barFill) barFill.style.width = `${pct}%`;
+
+      setText('sumTon', `${fmt(totalTon)} KG`);
+      setText('sumOrderCount', t('work_orders_count', filtered.length));
+      setText('sumProd', `${fmt(totalProd)} KG`);
+      setText('sumPercent', t('pct_completed', pct));
+      setText('sumRest', `${fmt(totalTon - totalProd)} KG`);
+      setText('sumPriority', String(filtered.filter(o => Boolean(o.priority)).length));
+
+      const opTotals = {
+        İSA: filtered.reduce((s, o) => s + (Number(o.isa) || 0), 0),
+        MUHİDDİN: filtered.reduce((s, o) => s + (Number(o.muhiddin) || 0), 0),
+        KADDUR: filtered.reduce((s, o) => s + (Number(o.kaddur) || 0), 0),
+        MUHAMMED: filtered.reduce((s, o) => s + (Number(o.muhammed) || 0), 0)
+      };
+
+      const opContainer = document.getElementById('summaryOperators');
+      if (opContainer) {
+        const maxOpKg = Math.max(1, ...Object.values(opTotals));
+        const opColors = {
+          İSA: { hex: '#0072B2' },
+          MUHİDDİN: { hex: '#E69F00' },
+          KADDUR: { hex: '#009E73' },
+          MUHAMMED: { hex: '#CC79A7' }
+        };
+        opContainer.innerHTML = OPERATORS.map(opName => {
+          const kg = opTotals[opName] || 0;
+          const widthPct = kg > 0 ? Math.max(4, Math.min(100, Math.round((kg / maxOpKg) * 100))) : 0;
+          const palette = opColors[opName] || { hex: '#146C53' };
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold" style="color:${palette.hex};background-color:${palette.hex}18;border:1px solid ${palette.hex}55">${escapeHtml(opName)}</span>
+                <span class="tabular-nums text-slate-800">${fmt(kg)} KG</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" style="width: ${widthPct}%; background-color: ${palette.hex}"></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function renderOperationTab() {
+      const container = document.getElementById('opTop10List');
+      if (!container) return;
+      const top10 = orders
+        .filter(o => !o.closed && !o.cancelled)
+        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999))
+        .slice(0, 10);
+
+      if (!top10.length) {
+        container.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${t('no_active_orders')}</div>`;
+        return;
+      }
+
+      container.innerHTML = top10.map(o => {
+        const prod = getProd(o);
+        const rest = getRest(o);
+        const isRunning = getWorkStatus(o) === 'RUNNING';
+        return `
+          <div onclick="openEditModal(${o.id})" class="rounded-2xl p-3 ${isRunning ? 'order-card-3d-running' : 'order-card-3d'} cursor-pointer active:scale-[0.99] transition space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isRunning ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-800'}">#${o.orderNo}</span>
+              <span class="text-[11px] font-bold text-slate-800 truncate flex-1">${formatArtiveHighlight(o.artive)}</span>
+              <span class="text-[11px] font-extrabold text-[#146C53] tabular-nums">${fmt(prod)} / ${fmt(o.ton)} KG</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500">
+              <span class="truncate">${escapeHtml(o.article)}</span>
+              <span class="font-bold text-amber-700 shrink-0 ltr:ml-2 rtl:mr-2">${t('metric_rem')}: ${fmt(rest)} KG</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderRunningOperatorBar(order, showCardClock = false) {
+      const wStatus = getWorkStatus(order);
+      const isFinished = wStatus === 'FINISHED' || !!(order && order.closed);
+      const activeOp = getActiveOperatorName(order);
+      const isShiftEnded = Boolean(order && order.shiftSession && order.shiftSession.status === 'ENDED' && !activeOp);
+      if (wStatus !== 'RUNNING' && !isFinished) return '';
+
+      const startTime = order.orderStartTime || (order.shiftSession && order.shiftSession.startedAt) || (wStatus === 'RUNNING' ? formatClockTime() : '');
+      const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
+      const timeLabel = isFinished ? endTime : startTime;
+      const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
+      const activeOpColor = getOperatorColorHex(activeOp);
+      const opBarTone = isEmirlerPage
+        ? (isShiftEnded
+            ? 'px-2.5 py-1.5 rounded-xl running-3d-op-bar-ended text-rose-950'
+            : (activeOp
+                ? 'px-2.5 py-1.5 rounded-xl running-3d-op-bar text-emerald-950'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-900/[0.05] border border-slate-400/35'))
+        : 'pt-1';
+      const timeBadgeHtml = (showCardClock && timeLabel)
+        ? `<span class="text-[11px] font-bold ${isEmirlerPage ? (isShiftEnded ? 'text-rose-900/90' : 'text-emerald-950/85') : 'text-slate-700'} tabular-nums shrink-0 ltr:mr-3 rtl:ml-3">${escapeHtml(timeLabel)}</span>`
+        : '';
+
+      if (isFinished) {
+        return `<div class="flex items-center justify-end gap-2 pt-1 text-[11px] font-extrabold">${timeBadgeHtml}</div>`;
+      }
+
+      if (!activeOp) {
+        return `
+          <div class="flex items-center justify-between gap-2 pt-1 ${opBarTone} text-[11px] font-extrabold">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2 h-2 rounded-full ${isShiftEnded ? 'bg-rose-600' : 'bg-slate-700'} shrink-0"></span>
+              <span class="${isShiftEnded ? 'text-rose-800' : 'text-slate-700'}">${t('running_operator_badge')}:</span>
+              <span class="${isShiftEnded ? 'text-rose-950' : 'text-slate-900'} truncate">${t('start_shift_prompt')}</span>
+            </div>
+            ${timeBadgeHtml}
+          </div>`;
+      }
+
+      return `
+        <div class="flex items-center justify-between gap-2 pt-1 ${opBarTone} text-[11px] font-extrabold">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${activeOpColor || '#047857'}"></span>
+            <span class="text-emerald-900">${t('running_operator_badge')}:</span>
+            <span class="truncate px-1.5 py-0.5 rounded-md bg-white/85 border" style="color:${activeOpColor || '#064E3B'};border-color:${activeOpColor ? `${activeOpColor}55` : 'rgba(6,78,59,0.25)'}">${escapeHtml(activeOp)}</span>
+          </div>
+          ${timeBadgeHtml}
+        </div>`;
+    }
+
+    function normalizeOrderNumbers(movedId = null, desiredNo = null) {
+      const active = orders.filter(o => !o.closed && !o.cancelled).sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+      const runningOrder = active.find(o => getWorkStatus(o) === 'RUNNING');
+      let restartedFirstOrder = active.find(o => Boolean(o.restartedFromCompleted));
+
+      if (movedId !== null && desiredNo !== null) {
+        const idx = active.findIndex(o => o.id === movedId);
+        if (idx !== -1) {
+          const [moved] = active.splice(idx, 1);
+          const pool = active.filter(o => !runningOrder || o.id !== runningOrder.id);
+          const targetIdx = Math.max(0, Math.min(pool.length, Math.floor(Number(desiredNo) || 1) - 1));
+          if (targetIdx === 0 || (restartedFirstOrder && moved.id !== restartedFirstOrder.id && targetIdx === 0)) {
+            active.forEach(o => { o.restartedFromCompleted = false; });
+            moved.restartedFromCompleted = false;
+            restartedFirstOrder = null;
+          }
+          pool.splice(targetIdx, 0, moved);
+          const ordered = runningOrder && runningOrder.id !== moved.id ? [runningOrder, ...pool] : [...pool];
+          active.splice(0, active.length, ...ordered);
+        }
+      } else {
+        const restPool = active.filter(o =>
+          (!runningOrder || o.id !== runningOrder.id) && (!restartedFirstOrder || o.id !== restartedFirstOrder.id)
+        );
+        const ordered = [...restPool];
+        if (restartedFirstOrder) ordered.unshift(restartedFirstOrder);
+        if (runningOrder && (!restartedFirstOrder || runningOrder.id !== restartedFirstOrder.id)) ordered.unshift(runningOrder);
+        active.splice(0, active.length, ...ordered);
+      }
+
+      let seq = 1;
+      active.forEach((o) => {
+        o.orderNo = getWorkStatus(o) === 'RUNNING' ? 0 : seq++;
+      });
+
+      const orderMap = new Map();
+      active.forEach((o, i) => orderMap.set(o.id, i));
+      orders.sort((a, b) => {
+        const aIn = orderMap.has(a.id);
+        const bIn = orderMap.has(b.id);
+        if (aIn && bIn) return orderMap.get(a.id) - orderMap.get(b.id);
+        if (aIn) return -1;
+        if (bIn) return 1;
+        return a.id - b.id;
+      });
+    }
+
+    function applyExcelRowMove(sourceId, targetId, placeAfter = false) {
+      if (!guardAction('REORDER_ORDER')) return false;
+      if (!sourceId || !targetId || sourceId === targetId) return false;
+      const sourceOrder = orders.find(o => o.id === sourceId && !o.closed && !o.cancelled);
+      const targetOrder = orders.find(o => o.id === targetId && !o.closed && !o.cancelled);
+      if (!sourceOrder || !targetOrder) return false;
+      if (getWorkStatus(sourceOrder) === 'RUNNING' || getWorkStatus(targetOrder) === 'RUNNING') {
+        showToast('Çalışan iş emri sırası #0 sabit kalır');
+        return false;
+      }
+
+      const orderedPool = orders
+        .filter(o => !o.closed && !o.cancelled && getWorkStatus(o) !== 'RUNNING')
+        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+
+      const fromIdx = orderedPool.findIndex(o => o.id === sourceId);
+      const rawTargetIdx = orderedPool.findIndex(o => o.id === targetId);
+      if (fromIdx === -1 || rawTargetIdx === -1) return false;
+
+      const [movedItem] = orderedPool.splice(fromIdx, 1);
+      let insertIdx = orderedPool.findIndex(o => o.id === targetId);
+      if (insertIdx === -1) insertIdx = Math.min(orderedPool.length, rawTargetIdx);
+      if (placeAfter) insertIdx += 1;
+      insertIdx = Math.max(0, Math.min(orderedPool.length, insertIdx));
+      orderedPool.splice(insertIdx, 0, movedItem);
+
+      orders.forEach(o => { o.restartedFromCompleted = false; });
+      currentOrderSortMode = 'DEFAULT';
+      normalizeOrderNumbers(sourceId, insertIdx + 1);
+      renderOrders();
+      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
+      recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
+      saveStateToStorage();
+      showToast(`#${movedItem.orderNo} sırasına taşındı`);
+      return true;
+    }
+
+    function clearDragHoverClasses() {
+      document.querySelectorAll('[data-order-card-id]').forEach(card => {
+        card.classList.remove('opacity-60', 'is-dragging-row', 'drag-over-top', 'drag-over-bottom', 'ring-2', 'ring-[#146C53]', 'border-t-4', 'border-t-[#146C53]');
+        card.style.transform = '';
+      });
+    }
+
+    function updateLiveDragRowNumbers(rowsContainer) {
+      if (!rowsContainer) return;
+      const rows = Array.from(rowsContainer.querySelectorAll('[data-order-card-id]'));
+      rows.forEach((rowEl, idx) => {
+        const seqNum = idx + 1;
+        const seqCell = rowEl.firstElementChild?.firstElementChild;
+        if (seqCell) {
+          seqCell.classList.remove('pending-seq-odd', 'pending-seq-even');
+          seqCell.classList.add(seqNum % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd');
+          const numInput = seqCell.querySelector('input');
+          if (numInput) numInput.value = String(seqNum);
+        }
+      });
+    }
+
+    function preventNativeDragScroll(event) {
+      if (pointerDragState && pointerDragState.activeDrag && event.cancelable) {
+        event.preventDefault();
+      }
+    }
+
+    function preventNativeDragContextMenu(event) {
+      if (pointerDragState || longPressTriggeredFlag) {
+        event.preventDefault();
+      }
+    }
+
+    function activateExcelHoldDrag() {
+      if (!pointerDragState || pointerDragState.activeDrag) return;
+      pointerDragState.activeDrag = true;
+      longPressTriggeredFlag = true;
+      try {
+        window.getSelection?.()?.removeAllRanges?.();
+      } catch (e) {}
+      document.body.classList.add('excel-dragging-active');
+      if (pointerDragState.cardEl) {
+        pointerDragState.cardEl.classList.add('is-dragging-row');
+        pointerDragState.cardEl.style.touchAction = 'none';
+        try {
+          if (typeof pointerDragState.cardEl.setPointerCapture === 'function' && pointerDragState.pointerId !== undefined) {
+            pointerDragState.cardEl.setPointerCapture(pointerDragState.pointerId);
+          }
+        } catch (e) {}
+      }
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(20); } catch (e) {}
+      }
+    }
+
+    function handleOrderPointerDown(event, id) {
+      if (!event || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (event.target && event.target.closest('input, select, button')) return;
+      if (!canDragReorderOrders()) return;
+
+      const target = orders.find(o => o.id === id && !o.closed && !o.cancelled);
+      if (!target || getWorkStatus(target) === 'RUNNING') return;
+
+      const cardEl = event.currentTarget && event.currentTarget.closest('[data-order-card-id]');
+      if (!cardEl) return;
+
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
+
+      pointerDragState = {
+        sourceId: id,
+        pointerId: event.pointerId,
+        pointerType: event.pointerType || 'touch',
+        startX: event.clientX,
+        startY: event.clientY,
+        cardEl,
+        activeDrag: false,
+        hoverTargetId: null,
+        placeAfter: false
+      };
+
+      const holdDelayMs = event.pointerType === 'mouse' ? 140 : 180;
+      pointerHoldDragTimer = setTimeout(() => {
+        pointerHoldDragTimer = null;
+        activateExcelHoldDrag();
+      }, holdDelayMs);
+
+      window.addEventListener('pointermove', handleOrderPointerMove, { passive: false });
+      window.addEventListener('pointerup', handleOrderPointerUp, { passive: false });
+      window.addEventListener('pointercancel', handleOrderPointerCancel);
+      window.addEventListener('touchmove', preventNativeDragScroll, { passive: false });
+      window.addEventListener('contextmenu', preventNativeDragContextMenu);
+    }
+
+    function handleOrderPointerMove(event) {
+      if (!pointerDragState) return;
+      if (pointerDragState.pointerId !== undefined && event.pointerId !== undefined && event.pointerId !== pointerDragState.pointerId) return;
+      const dx = Math.abs(event.clientX - pointerDragState.startX);
+      const dy = Math.abs(event.clientY - pointerDragState.startY);
+
+      if (!pointerDragState.activeDrag) {
+        if (dy > 8 || dx > 8) {
+          if (pointerHoldDragTimer) {
+            clearTimeout(pointerHoldDragTimer);
+            pointerHoldDragTimer = null;
+          }
+          if (pointerDragState.pointerType === 'mouse' && dy >= 5) {
+            activateExcelHoldDrag();
+          } else {
+            cleanupPointerDragListeners();
+            pointerDragState = null;
+            return;
+          }
+        } else {
+          return;
+        }
+      }
+
+      if (event.cancelable) event.preventDefault();
+
+      const rows = Array.from(document.querySelectorAll('#tab-emirler .pending-rows-stack [data-order-card-id]'));
+      rows.forEach(card => card.classList.remove('drag-over-top', 'drag-over-bottom'));
+
+      if (!rows.length || !pointerDragState.cardEl) return;
+
+      const clientY = event.clientY;
+      if (clientY < 84) window.scrollBy(0, -14);
+      else if (clientY > window.innerHeight - 84) window.scrollBy(0, 14);
+
+      const draggingCard = pointerDragState.cardEl;
+      const rowsContainer = draggingCard.parentElement;
+      if (!rowsContainer) return;
+
+      const siblingRows = rows.filter(r => r !== draggingCard);
+      let insertBeforeEl = null;
+
+      for (let i = 0; i < siblingRows.length; i++) {
+        const r = siblingRows[i];
+        const rect = r.getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        if (clientY < midY) {
+          insertBeforeEl = r;
+          break;
+        }
+      }
+
+      if (insertBeforeEl) {
+        if (draggingCard.nextElementSibling !== insertBeforeEl) {
+          rowsContainer.insertBefore(draggingCard, insertBeforeEl);
+          updateLiveDragRowNumbers(rowsContainer);
+        }
+      } else if (rowsContainer.lastElementChild !== draggingCard) {
+        rowsContainer.appendChild(draggingCard);
+        updateLiveDragRowNumbers(rowsContainer);
+      }
+
+      if (draggingCard.nextElementSibling) {
+        pointerDragState.hoverTargetId = Number(draggingCard.nextElementSibling.getAttribute('data-order-card-id'));
+        pointerDragState.placeAfter = false;
+      } else if (draggingCard.previousElementSibling) {
+        pointerDragState.hoverTargetId = Number(draggingCard.previousElementSibling.getAttribute('data-order-card-id'));
+        pointerDragState.placeAfter = true;
+      } else {
+        pointerDragState.hoverTargetId = null;
+        pointerDragState.placeAfter = false;
+      }
+    }
+
+    function handleOrderPointerUp(event) {
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
+      const state = pointerDragState;
+      if (state && state.cardEl) {
+        state.cardEl.style.touchAction = '';
+        state.cardEl.style.transform = '';
+        try {
+          if (typeof state.cardEl.releasePointerCapture === 'function' && state.pointerId !== undefined && state.cardEl.hasPointerCapture?.(state.pointerId)) {
+            state.cardEl.releasePointerCapture(state.pointerId);
+          }
+        } catch (e) {}
+      }
+      document.body.classList.remove('excel-dragging-active');
+      cleanupPointerDragListeners();
+      pointerDragState = null;
+      clearDragHoverClasses();
+
+      if (!state || !state.activeDrag) return;
+      if (event) {
+        if (event.cancelable) event.preventDefault();
+        event.stopPropagation();
+      }
+
+      let targetId = state.hoverTargetId;
+      let placeAfter = state.placeAfter;
+      if (!targetId && state.cardEl) {
+        if (state.cardEl.nextElementSibling) {
+          targetId = Number(state.cardEl.nextElementSibling.getAttribute('data-order-card-id'));
+          placeAfter = false;
+        } else if (state.cardEl.previousElementSibling) {
+          targetId = Number(state.cardEl.previousElementSibling.getAttribute('data-order-card-id'));
+          placeAfter = true;
+        }
+      }
+
+      if (targetId && targetId !== state.sourceId) applyExcelRowMove(state.sourceId, targetId, placeAfter);
+      else renderOrders();
+      setTimeout(() => { longPressTriggeredFlag = false; }, 80);
+    }
+
+    function handleOrderPointerCancel() {
+      if (pointerHoldDragTimer) {
+        clearTimeout(pointerHoldDragTimer);
+        pointerHoldDragTimer = null;
+      }
+      if (pointerDragState && pointerDragState.cardEl) {
+        pointerDragState.cardEl.style.touchAction = '';
+        pointerDragState.cardEl.style.transform = '';
+        try {
+          if (typeof pointerDragState.cardEl.releasePointerCapture === 'function' && pointerDragState.pointerId !== undefined && pointerDragState.cardEl.hasPointerCapture?.(pointerDragState.pointerId)) {
+            pointerDragState.cardEl.releasePointerCapture(pointerDragState.pointerId);
+          }
+        } catch (e) {}
+      }
+      document.body.classList.remove('excel-dragging-active');
+      cleanupPointerDragListeners();
+      pointerDragState = null;
+      clearDragHoverClasses();
+      longPressTriggeredFlag = false;
+    }
+
+    function cleanupPointerDragListeners() {
+      window.removeEventListener('pointermove', handleOrderPointerMove);
+      window.removeEventListener('pointerup', handleOrderPointerUp);
+      window.removeEventListener('pointercancel', handleOrderPointerCancel);
+      window.removeEventListener('touchmove', preventNativeDragScroll);
+      window.removeEventListener('contextmenu', preventNativeDragContextMenu);
+    }
+
+    function updateOrderNumberInline(id, newVal) {
+      if (!guardAction('REORDER_ORDER')) {
+        refreshActiveMenus();
+        return;
+      }
+      const targetOrder = orders.find(x => x.id === id);
+      if (targetOrder && getWorkStatus(targetOrder) === 'RUNNING') {
+        targetOrder.orderNo = 0;
+        refreshActiveMenus();
+        showToast('Çalışan iş emri sırası #0 kalır');
+        return;
+      }
+      const num = parseInt(newVal, 10);
+      if (!Number.isFinite(num) || num < 0) {
+        refreshActiveMenus();
+        return;
+      }
+      normalizeOrderNumbers(id, num === 0 ? 1 : num);
+      refreshActiveMenus();
+      saveStateToStorage();
+      showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (longPressTriggeredFlag) {
+        longPressTriggeredFlag = false;
+        return;
+      }
+      if (longPressDeleteLogId !== null && !e.target.closest('[data-audit-log-id]')) {
+        longPressDeleteLogId = null;
+        renderAuditAndTrashView();
+      }
+      if (openStatusMenuId !== null && !e.target.closest('[onclick*="toggleWorkStatusMenu"]')) {
+        openStatusMenuId = null;
+        refreshActiveMenus();
+      }
+      if (openCompletedMenuId !== null && !e.target.closest('[onclick*="toggleCompletedMenu"]')) {
+        openCompletedMenuId = null;
+        if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) renderCompletedOrders();
+      }
+      const editSelectWrap = document.getElementById('editModalActionMenuWrap');
+      if (editSelectWrap && !editSelectWrap.contains(e.target)) closeEditModalSelectMenu();
+      if (expandedIdleOrderId !== null) {
+        const expandedCardEl = document.querySelector(`[data-order-card-id="${expandedIdleOrderId}"]`);
+        if (!expandedCardEl || !expandedCardEl.contains(e.target)) collapseExpandedOrderDetailView();
+      }
+    });
+
+    function setOrderSortMode(mode) {
+      currentOrderSortMode = mode || 'DEFAULT';
+      renderOrders();
+    }
+
+    function pruneExpiredAddedOrders() {
+      const cutoff = Date.now() - TWENTY_FOUR_HOURS_MS;
+      addedOrderTimestamps = addedOrderTimestamps.filter(ts => Number(ts) > cutoff);
+      addedOrdersCount = addedOrderTimestamps.length;
+    }
+
+    function updateAddedOrdersBadge() {
+      pruneExpiredAddedOrders();
+      const badgeEl = document.getElementById('addedOrdersBadge');
+      if (!badgeEl) return;
+      if (addedOrdersCount > 0) {
+        badgeEl.textContent = String(addedOrdersCount);
+        badgeEl.classList.remove('hidden');
+        badgeEl.classList.add('inline-flex');
+      } else {
+        badgeEl.textContent = '0';
+        badgeEl.classList.add('hidden');
+        badgeEl.classList.remove('inline-flex');
+      }
+    }
+
+    function renderOrders() {
+      updateAddedOrdersBadge();
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+
+      let filtered = orders.filter(o => {
+        if (o.closed || o.cancelled) return false;
+        return !q ||
+          String(o.article || '').toLowerCase().includes(q) ||
+          String(o.artive || '').toLowerCase().includes(q) ||
+          String(o.code || '').toLowerCase().includes(q);
+      });
+
+      if (currentOrderSortMode === 'BY_STATUS' || currentOrderSortMode === 'BY_COLOR') {
+        const rank = (item) => {
+          const st = getWorkStatus(item);
+          if (st === 'RUNNING') return 0;
+          if (st === 'PAUSED') return 1;
+          return 2;
+        };
+        filtered.sort((a, b) => rank(a) - rank(b) || (a.orderNo || 999) - (b.orderNo || 999));
+      } else {
+        filtered.sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999));
+      }
+
+      const runningList = filtered.filter(o => getWorkStatus(o) === 'RUNNING');
+      const restartedFirstList = filtered.filter(o => getWorkStatus(o) !== 'RUNNING' && Boolean(o.restartedFromCompleted));
+      const pausedList = filtered.filter(o => getWorkStatus(o) === 'PAUSED' && !o.restartedFromCompleted);
+      const otherList = filtered.filter(o => getWorkStatus(o) !== 'RUNNING' && getWorkStatus(o) !== 'PAUSED' && !o.restartedFromCompleted);
+      filtered = [...runningList, ...restartedFirstList, ...pausedList, ...otherList];
+
+      const container = document.getElementById('ordersList');
+      if (!container) return;
+
+      const metaBarHtml = `
+        <div class="flex items-center justify-between gap-2 px-0.5 py-1">
+          <span id="orderCountLabel" class="text-xs font-extrabold emirler-header-3d">${t('orders_listed', filtered.length)}</span>
+          <div class="relative inline-flex items-center gap-1 shrink-0 text-slate-800">
+            <svg class="w-3.5 h-3.5 text-slate-700 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/>
+            </svg>
+            <select aria-label="${t('sort_label')}" onchange="setOrderSortMode(this.value)"
+              class="appearance-none bg-transparent border-0 p-0 text-xs font-extrabold emirler-header-3d cursor-pointer focus:outline-none focus:ring-0" style="background-image: none;">
+              <option value="DEFAULT" ${currentOrderSortMode === 'DEFAULT' ? 'selected' : ''}>${t('sort_label')}</option>
+              <option value="BY_STATUS" ${currentOrderSortMode === 'BY_STATUS' ? 'selected' : ''}>${t('sort_by_status')}</option>
+              <option value="BY_COLOR" ${currentOrderSortMode === 'BY_COLOR' ? 'selected' : ''}>${t('sort_by_color')}</option>
+            </select>
+          </div>
+        </div>`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="pro-card rounded-3xl p-8 text-center"><div class="text-slate-400 text-sm font-medium">${t('no_orders_found')}</div></div>${metaBarHtml}`;
+        return;
+      }
+
+      const renderOrderCard = (o) => {
+        const prod = getProd(o);
+        const rest = getRest(o);
+        const interimLotKg = Number(o.interimLotKg) || 0;
+        const hasInterimLot = interimLotKg > 0;
+        const shownRemVal = hasInterimLot ? interimLotKg : rest;
+        const orderCellText = (Number(o.ton) || 0) === 0 ? '-' : fmt(o.ton);
+        const prodCellText = prod === 0 ? '-' : fmt(prod);
+        const remCellText = prod === 0 && (Number(o.ton) || 0) === 0 && !hasInterimLot ? '-' : fmt(shownRemVal);
+        const isRunning = getWorkStatus(o) === 'RUNNING';
+        const activeOpName = getActiveOperatorName(o);
+        const isRunningShiftEnded = isRunning && (!activeOpName || (o.shiftSession && o.shiftSession.status === 'ENDED'));
+        const isWithin12Hours = Number.isFinite(Number(o.createdAtMs)) && Number(o.createdAtMs) > 0 && (Date.now() - Number(o.createdAtMs)) <= (12 * 60 * 60 * 1000);
+        const dotColorClass = (Boolean(o.openedFromEmirler) || rest < 150)
+          ? 'bg-rose-600'
+          : (isWithin12Hours ? 'bg-blue-600' : (prod > 0 ? 'bg-amber-400' : (o.restartedFromCompleted ? 'bg-rose-600' : (isRunning ? (isRunningShiftEnded ? 'bg-rose-600' : 'bg-emerald-700') : 'bg-slate-600'))));
+
+        if (!isRunning) {
+          const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
+          const prodNum3dClass = 'pending-num-prod-3d';
+          const seqColorClass = (Number(o.orderNo) || 0) % 2 === 0 ? 'pending-seq-even' : 'pending-seq-odd';
+          return `
+            <div data-order-card-id="${o.id}"
+              onpointerdown="handleOrderPointerDown(event, ${o.id})"
+              onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
+              class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
+              <div class="flex items-stretch w-full min-w-0">
+                <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-slate-400/35 ${seqColorClass}">
+                  <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
+                    onchange="updateOrderNumberInline(${o.id}, this.value)"
+                    onkeydown="if(event.key==='Enter'){this.blur();}"
+                    class="w-full h-full bg-transparent text-[#0F172A] text-[7.5px] sm:text-[8.5px] font-black text-center leading-none tabular-nums outline-none" />
+                </div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-slate-400/35">
+                  <div class="flex items-center gap-1 min-w-0 w-full">
+                    <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
+                    <div class="min-w-0 flex-1 overflow-hidden leading-none">
+                      <span class="pending-coil-highlight" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
+                      <span class="pending-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '')}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-order-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight pending-num-order-3d truncate">${orderCellText}</span>
+                  </div>
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r border-slate-400/35 pending-col-prod-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight ${prodNum3dClass} truncate">${prodCellText}</span>
+                  </div>
+                  <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0 overflow-hidden">
+                    <span class="tracking-tight ${remNum3dClass} truncate">${remCellText}</span>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        }
+
+        const cardHighlight = isRunningShiftEnded ? 'order-card-3d-running-ended' : 'order-card-3d-running';
+        const metricBoxClass = isRunningShiftEnded ? 'running-3d-metric-box-ended' : 'running-3d-metric-box';
+        const remMetricLabel = hasInterimLot
+          ? (currentLang === 'ar' ? 'متبقي اللوت' : 'LOT KALAN')
+          : t('metric_rem');
+
+        return `
+          <div data-order-card-id="${o.id}"
+            onclick="toggleIdleOrderDetailView(event, ${o.id})"
+            class="rounded-2xl p-3 ${cardHighlight} cursor-pointer transition space-y-2">
+            <div class="space-y-2">
+              <div>
+                <p class="text-xs font-extrabold running-3d-text text-slate-950 flex flex-wrap items-center gap-1.5 min-w-0 emirler-card-text-clip">
+                  <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
+                  <span class="min-w-0 emirler-card-text-clip">${formatArtiveHighlight(o.artive)}</span>
+                </p>
+                <h3 class="text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 emirler-card-text-clip">${escapeHtml(o.article)}</h3>
+              </div>
+              <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-1.5 sm:px-2 text-center tabular-nums">
+                <div class="min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${t('metric_order')}</div>
+                  <div class="running-metric-val text-slate-950 leading-tight truncate">${fmt(o.ton)}</div>
+                </div>
+                <div class="border-x border-slate-300/90 min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${t('metric_prod')}</div>
+                  <div class="running-metric-val text-emerald-700 leading-tight truncate">${fmt(prod)}</div>
+                </div>
+                <div class="min-w-0 overflow-hidden">
+                  <div class="running-metric-label leading-none tracking-wide truncate">${escapeHtml(remMetricLabel)}</div>
+                  <div class="running-metric-val ${rest < 0 ? 'text-rose-600' : 'text-blue-700'} leading-tight truncate">${fmt(shownRemVal)}</div>
+                </div>
+              </div>
+            </div>
+            ${renderRunningOperatorBar(o, true)}
+          </div>`;
+      };
+
+      const runningOrdersFiltered = filtered.filter(o => getWorkStatus(o) === 'RUNNING');
+      const runningCardsHtml = runningOrdersFiltered.length > 0
+        ? runningOrdersFiltered.map(renderOrderCard).join('')
+        : `
+          <div id="noRunningOrderBox" class="rounded-2xl p-3 order-card-3d-empty-amber min-h-[168px] flex flex-col justify-between space-y-2">
+            <div class="flex items-center justify-between gap-2 opacity-40 pointer-events-none">
+              <span class="w-5 h-5 rounded-md bg-amber-200/80 border border-amber-500/50"></span>
+              <span class="h-[22px] w-20 rounded-lg bg-white/70 border border-amber-400/50"></span>
+              <span class="h-[18px] w-12 rounded-md bg-amber-200/80 border border-amber-500/50"></span>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center py-4 text-center">
+              <span class="text-xs font-extrabold text-amber-950">${escapeHtml(t('no_running_order_box'))}</span>
+            </div>
+          </div>`;
+
+      const remainingList = filtered
+        .filter(o => getWorkStatus(o) !== 'RUNNING')
+        .sort((a, b) => (a.orderNo || 999) - (b.orderNo || 999) || a.id - b.id);
+      const remainingCardsHtml = remainingList.map(renderOrderCard).join('');
+
+      const remTotalOrderKg = remainingList.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
+      const remTotalProdKg = remainingList.reduce((acc, item) => acc + getProd(item), 0);
+      const remTotalDiffKg = remTotalOrderKg - remTotalProdKg;
+
+      const remainingGroupHtml = remainingCardsHtml
+        ? `
+          <div class="pending-rows-stack my-1 flex flex-col justify-between">
+            <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+              </div>
+            </div>
+            <div class="flex-1 flex flex-col justify-between">${remainingCardsHtml}</div>
+            <div class="flex items-stretch pending-excel-footer-3d text-[9px] sm:text-[10px] font-black tabular-nums select-none">
+              <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-emerald-900/20 text-[8.5px] text-[#0F5C45]">Σ</div>
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-emerald-900/20">${escapeHtml(t('yearly_grand_total_short'))}</div>
+              <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/20 text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center border-r border-emerald-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+                <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
+              </div>
+            </div>
+          </div>`
+        : '';
+
+      container.innerHTML = runningCardsHtml + metaBarHtml + remainingGroupHtml;
     }
 
     function toggleCompletedMenu(event, id) {
@@ -5110,82 +5633,161 @@
       renderNotes();
       recordAuditLog('DELETE_NOTE', 'Vardiya notu silindi', removedNote ? removedNote.text : '');
       saveStateToStorage();
-      showToast('Not silindi');
-    }
-
-    function switchTab(tabName) {
-      const targetId = `tab-${tabName}`;
-
-      document.querySelectorAll('main > section[id^="tab-"]').forEach(sec => {
-        sec.classList.toggle('hidden', sec.id !== targetId);
-      });
-
-      document.querySelectorAll('#bottomNavBar .nav-btn').forEach(btn => {
-        const isAct = btn.dataset.nav === tabName;
-        const iconWrap = btn.querySelector('.nav-icon-wrap');
-        const labelSpan = btn.querySelector('span[data-i18n]');
-        btn.className = isAct
-          ? 'nav-btn nav-btn-active relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-emerald-50/95 ring-1 ring-emerald-600/35 text-[#0F5C45] transition'
-          : 'nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition';
-        if (iconWrap) {
-          iconWrap.className = isAct
-            ? 'nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center shadow-xs ring-2 ring-emerald-200/90'
-            : 'nav-icon-wrap w-7 h-6 rounded-xl bg-[#146C53] text-white flex items-center justify-center';
-        }
-        if (labelSpan) {
-          labelSpan.className = isAct
-            ? 'nav-label-chip text-[9.5px] font-extrabold leading-none mt-1 tracking-tight text-[#0F5C45]'
-            : 'nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight';
-        }
-      });
-
-      if (tabName === 'emirler') renderOrders();
-      if (tabName === 'tamamlanan') renderCompletedOrders();
-      if (tabName === 'ozet') renderSummary('ALL');
-      if (tabName === 'operasyon') renderOperationTab();
-      if (tabName === 'raporlar') renderReports();
-      if (tabName === 'notlar') renderNotes();
-      if (tabName === 'gecmis-cop') renderAuditAndTrashView();
-      updateHeaderRoleUI();
+      showToast('Vardiya notu silindi');
     }
 
     function applyTranslations() {
+      const isAr = currentLang === 'ar';
+      document.documentElement.lang = isAr ? 'ar' : 'tr';
+      document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+
+      const langLabelEl = document.getElementById('langToggleLabel');
+      if (langLabelEl) langLabelEl.textContent = isAr ? '🇹🇷' : '🇩🇿';
+
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (key) el.textContent = t(key);
+        if (!key) return;
+        const val = t(key);
+        if (typeof val === 'string') el.textContent = val;
       });
+
       document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
         const key = el.getAttribute('data-i18n-placeholder');
-        if (key) el.setAttribute('placeholder', t(key));
+        if (!key) return;
+        const val = t(key);
+        if (typeof val === 'string') el.setAttribute('placeholder', val);
       });
-      const langLabel = document.getElementById('langToggleLabel');
-      if (langLabel) langLabel.textContent = currentLang === 'tr' ? '🇩🇿' : '🇹🇷';
-      document.documentElement.setAttribute('lang', currentLang);
-      document.documentElement.setAttribute('dir', currentLang === 'ar' ? 'rtl' : 'ltr');
 
-      const syncTextEl = document.getElementById('liveSyncText');
-      const syncKey = syncTextEl && syncTextEl.getAttribute('data-i18n-dynamic');
-      if (syncTextEl && syncKey) syncTextEl.textContent = t(syncKey);
+      document.querySelectorAll('[data-i18n-dynamic]').forEach(el => {
+        const key = el.getAttribute('data-i18n-dynamic');
+        if (!key) return;
+        const val = t(key);
+        if (typeof val === 'string') el.textContent = val;
+      });
+
       updateHeaderRoleUI();
+      updateAuditTrashBadges();
     }
 
     function toggleLanguage() {
       currentLang = currentLang === 'tr' ? 'ar' : 'tr';
       applyTranslations();
       refreshAllVisibleViewsFromCloud();
-      if (!document.getElementById('accountModal')?.classList.contains('hidden')) openAccountModal();
-      saveStateToStorage();
+    }
+
+    function switchTab(tabName) {
+      const validTabs = ['emirler', 'tamamlanan', 'ozet', 'operasyon', 'raporlar', 'notlar', 'gecmis-cop'];
+      const targetTab = validTabs.includes(tabName) ? tabName : 'emirler';
+
+      validTabs.forEach(name => {
+        const sectionEl = document.getElementById(`tab-${name}`);
+        if (sectionEl) sectionEl.classList.toggle('hidden', name !== targetTab);
+      });
+
+      document.querySelectorAll('#bottomNavBar .nav-btn').forEach(btn => {
+        const navKey = btn.getAttribute('data-nav');
+        const isActive = navKey === targetTab || (targetTab === 'ozet' && navKey === 'raporlar');
+        const labelChip = btn.querySelector('.nav-label-chip');
+        btn.className = isActive
+          ? 'nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-emerald-50/95 ring-1 ring-emerald-600/35 text-[#0F5C45] transition nav-btn-active'
+          : 'nav-btn relative flex flex-col items-center justify-center py-1 px-1 rounded-2xl bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition';
+        if (labelChip) {
+          labelChip.className = isActive
+            ? 'nav-label-chip text-[9.5px] font-extrabold leading-none mt-1 tracking-tight text-[#0F5C45]'
+            : 'nav-label-chip text-[9.5px] font-medium leading-none mt-1 tracking-tight';
+        }
+      });
+
+      if (targetTab === 'emirler') renderOrders();
+      else if (targetTab === 'tamamlanan') renderCompletedOrders();
+      else if (targetTab === 'ozet') renderSummary('ALL');
+      else if (targetTab === 'operasyon') renderOperationTab();
+      else if (targetTab === 'raporlar') renderReports();
+      else if (targetTab === 'notlar') renderNotes();
+      else if (targetTab === 'gecmis-cop') renderAuditAndTrashView();
+
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     function refreshAllVisibleViewsFromCloud() {
       updateHeaderRoleUI();
+      updateAuditTrashBadges();
       if (!document.getElementById('tab-emirler')?.classList.contains('hidden')) renderOrders();
       if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) renderCompletedOrders();
-      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
+      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) {
+        const activePeriodBtn = document.querySelector('.sum-period-btn.pro-pill-active');
+        const periodKey = (activePeriodBtn && activePeriodBtn.getAttribute('data-sum-period')) || 'ALL';
+        renderSummary(periodKey);
+      }
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
       if (!document.getElementById('tab-notlar')?.classList.contains('hidden')) renderNotes();
       if (!document.getElementById('tab-gecmis-cop')?.classList.contains('hidden')) renderAuditAndTrashView();
+    }
+
+    function touchOrderMutationTimestamp(order, ts = Date.now()) {
+      if (!order || typeof order !== 'object') return ts;
+      const effectiveTs = Math.max(Number(ts) || Date.now(), (Number(order.orderUpdatedAt) || 0) + 1);
+      order.orderUpdatedAt = effectiveTs;
+      return effectiveTs;
+    }
+
+    function mergeOrdersWithTimestamp(localList, remoteList, preferLocalOnTie = true) {
+      const localArr = Array.isArray(localList) ? localList.map(o => ensureOrderDates({ ...o })) : [];
+      const remoteArr = Array.isArray(remoteList) ? remoteList.map(o => ensureOrderDates({ ...o })) : [];
+      if (!remoteArr.length) return localArr;
+      if (!localArr.length) return remoteArr;
+
+      const localById = new Map();
+      localArr.forEach(o => localById.set(String(o.id), o));
+
+      const remoteById = new Map();
+      remoteArr.forEach(o => remoteById.set(String(o.id), o));
+
+      const merged = [];
+      const seenIds = new Set();
+
+      // Yerel sırayı koruyarak her emir için bireysel orderUpdatedAt karşılaştırması yap
+      localArr.forEach(localOrd => {
+        const key = String(localOrd.id);
+        seenIds.add(key);
+        const remOrd = remoteById.get(key);
+        if (!remOrd) {
+          merged.push(localOrd);
+          return;
+        }
+        const localTs = Number(localOrd.orderUpdatedAt) || 0;
+        const remoteTs = Number(remOrd.orderUpdatedAt) || 0;
+        if (remoteTs > localTs || (!preferLocalOnTie && remoteTs === localTs)) {
+          merged.push({ ...remOrd, orderUpdatedAt: Math.max(remoteTs, localTs) });
+        } else {
+          merged.push({ ...localOrd, orderUpdatedAt: Math.max(localTs, remoteTs) });
+        }
+      });
+
+      // Bulutta yeni eklenmiş emirleri dahil et
+      remoteArr.forEach(remOrd => {
+        const key = String(remOrd.id);
+        if (seenIds.has(key)) return;
+        seenIds.add(key);
+        merged.push(remOrd);
+      });
+
+      return merged;
+    }
+
+    function getEffectiveLocalMutationTs(cachedObj = null) {
+      const cached = cachedObj || safeReadLocalCache() || {};
+      const cachedTs = Math.max(
+        Number(cached.updatedAt) || 0,
+        Number(cached.lastConfirmedOrPendingLocalTs) || 0
+      );
+      return Math.max(
+        cachedTs,
+        Number(lastLocalMutationAt) || 0,
+        Number(lastPushedAtMs) || 0,
+        Number(lastConfirmedOrPendingLocalTs) || 0
+      );
     }
 
     function safeReadLocalCache() {
@@ -5214,22 +5816,16 @@
 
     function safeWriteLocalCache(payload) {
       if (!payload || typeof payload !== 'object') return;
-      const activeTs = Math.max(
+      const effectiveTs = Math.max(
         Number(payload.updatedAt) || 0,
-        Number(lastLocalMutationAt) || 0,
-        Number(pendingCloudMutationTs) || 0
+        Number(lastConfirmedOrPendingLocalTs) || 0,
+        Number(localSessionCache?.lastConfirmedOrPendingLocalTs) || 0
       );
       localSessionCache = {
         ...localSessionCache,
         ...payload,
-        updatedAt: activeTs || Number(payload.updatedAt) || 0,
-        pendingCloudMutationTs: Math.max(Number(localSessionCache?.pendingCloudMutationTs) || 0, Number(pendingCloudMutationTs) || 0),
-        lastConfirmedCloudUpdatedAt: Math.max(Number(localSessionCache?.lastConfirmedCloudUpdatedAt) || 0, Number(lastConfirmedCloudUpdatedAt) || 0),
-        lastPushedPayloadSignature: lastPushedPayloadSignature || payload.lastPushedPayloadSignature || '',
-        orderMutationTimestamps: {
-          ...(localSessionCache?.orderMutationTimestamps || {}),
-          ...orderMutationTimestamps
-        }
+        updatedAt: Math.max(Number(payload.updatedAt) || 0, effectiveTs),
+        lastConfirmedOrPendingLocalTs: effectiveTs
       };
       try {
         if (window.localStorage) {
@@ -5245,87 +5841,6 @@
       } catch (e) {}
     }
 
-    function getEffectiveLocalMutationTimestamp() {
-      const cached = safeReadLocalCache();
-      return Math.max(
-        Number(cached?.updatedAt) || 0,
-        Number(cached?.pendingCloudMutationTs) || 0,
-        Number(lastLocalMutationAt) || 0,
-        Number(pendingCloudMutationTs) || 0,
-        Number(lastPushedAtMs) || 0
-      );
-    }
-
-    function mergeOrdersByIndividualTimestamp(localOrders, remoteOrders) {
-      const localList = Array.isArray(localOrders) ? localOrders.map(o => ensureOrderDates({ ...o })) : [];
-      const remoteList = Array.isArray(remoteOrders) ? remoteOrders.map(o => ensureOrderDates({ ...o })) : [];
-      if (!remoteList.length) return localList;
-      if (!localList.length) return remoteList;
-
-      const localById = new Map();
-      localList.forEach(lo => {
-        if (lo && lo.id !== undefined && lo.id !== null) localById.set(String(lo.id), lo);
-      });
-
-      const remoteById = new Map();
-      remoteList.forEach(ro => {
-        if (ro && ro.id !== undefined && ro.id !== null) remoteById.set(String(ro.id), ro);
-      });
-
-      const mergedMap = new Map();
-      const seenIds = new Set();
-
-      localList.forEach(lo => {
-        const key = String(lo.id);
-        seenIds.add(key);
-        const ro = remoteById.get(key);
-        if (!ro) {
-          mergedMap.set(key, ensureOrderDates({ ...lo }));
-          return;
-        }
-        const localOrderTs = Math.max(Number(lo.orderUpdatedAt) || 0, Number(orderMutationTimestamps[key]) || 0);
-        const remoteOrderTs = Number(ro.orderUpdatedAt) || 0;
-        if (remoteOrderTs > localOrderTs) {
-          const newerRemote = ensureOrderDates({ ...ro, orderUpdatedAt: remoteOrderTs });
-          orderMutationTimestamps[key] = remoteOrderTs;
-          mergedMap.set(key, newerRemote);
-        } else {
-          const newerLocal = ensureOrderDates({ ...lo, orderUpdatedAt: Math.max(localOrderTs, remoteOrderTs) });
-          orderMutationTimestamps[key] = newerLocal.orderUpdatedAt;
-          mergedMap.set(key, newerLocal);
-        }
-      });
-
-      remoteList.forEach(ro => {
-        const key = String(ro.id);
-        if (seenIds.has(key)) return;
-        const localTrackedTs = Number(orderMutationTimestamps[key]) || 0;
-        const remoteOrderTs = Number(ro.orderUpdatedAt) || 0;
-        if (localTrackedTs > 0 && remoteOrderTs < localTrackedTs) return;
-        if (remoteOrderTs > 0) orderMutationTimestamps[key] = remoteOrderTs;
-        mergedMap.set(key, ensureOrderDates({ ...ro }));
-      });
-
-      const orderedMerged = Array.from(mergedMap.values());
-      const remoteIndexMap = new Map();
-      remoteList.forEach((ro, idx) => remoteIndexMap.set(String(ro.id), idx));
-      const localIndexMap = new Map();
-      localList.forEach((lo, idx) => localIndexMap.set(String(lo.id), idx));
-
-      orderedMerged.sort((a, b) => {
-        const aKey = String(a.id);
-        const bKey = String(b.id);
-        const aTs = Number(a.orderUpdatedAt) || 0;
-        const bTs = Number(b.orderUpdatedAt) || 0;
-        const aIdx = localIndexMap.has(aKey) ? localIndexMap.get(aKey) : (9000 + (remoteIndexMap.get(aKey) ?? 999));
-        const bIdx = localIndexMap.has(bKey) ? localIndexMap.get(bKey) : (9000 + (remoteIndexMap.get(bKey) ?? 999));
-        if (aTs > 0 && bTs > 0 && Math.abs(aTs - bTs) < 50) return aIdx - bIdx;
-        return aIdx - bIdx;
-      });
-
-      return orderedMerged;
-    }
-
     function loadStateFromStorage() {
       try {
         orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
@@ -5339,23 +5854,14 @@
         currentRoleKey = 'YONETIM';
         draftRoleKey = 'YONETIM';
         hasCompletedInitialGmailRegistration = false;
-        orderMutationTimestamps = {};
 
         const cached = safeReadLocalCache();
         if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
-          if (cached.orderMutationTimestamps && typeof cached.orderMutationTimestamps === 'object') {
-            Object.entries(cached.orderMutationTimestamps).forEach(([k, v]) => {
-              const numV = Number(v) || 0;
-              if (numV > 0) orderMutationTimestamps[String(k)] = numV;
-            });
-          }
-          lastLocalMutationAt = Number(cached.updatedAt) || 0;
-          pendingCloudMutationTs = Number(cached.pendingCloudMutationTs) || lastLocalMutationAt || 0;
-          lastConfirmedCloudUpdatedAt = Number(cached.lastConfirmedCloudUpdatedAt) || 0;
-          lastPushedPayloadSignature = String(cached.lastPushedPayloadSignature || '');
+          lastConfirmedOrPendingLocalTs = getEffectiveLocalMutationTs(cached);
+          lastLocalMutationAt = Math.max(lastLocalMutationAt, lastConfirmedOrPendingLocalTs);
 
           if (Array.isArray(cached.orders) && cached.orders.length > 0) {
-            orders = cached.orders.map(o => ensureOrderDates({ ...o }));
+            orders = mergeOrdersWithTimestamp(orders, cached.orders, false);
           }
           if (cached.roleEmailAssignments && typeof cached.roleEmailAssignments === 'object') {
             ROLE_PROFILES.forEach(r => {
@@ -5515,21 +6021,9 @@
       ROLE_PROFILES.forEach(r => {
         roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
       });
-      const normalizedOrders = orders.map(o => {
-        const item = ensureOrderDates({ ...o });
-        const idKey = String(item.id);
-        const stamp = Math.max(
-          Number(item.orderUpdatedAt) || 0,
-          Number(orderMutationTimestamps[idKey]) || 0,
-          Number(lastLocalMutationAt) || 1
-        );
-        item.orderUpdatedAt = stamp;
-        orderMutationTimestamps[idKey] = stamp;
-        return item;
-      });
+      const ts = Math.max(Date.now(), lastLocalMutationAt || 0, lastConfirmedOrPendingLocalTs || 0);
       return sanitizeForCloud({
-        orders: normalizedOrders,
-        orderMutationTimestamps,
+        orders: orders.map(o => ensureOrderDates({ ...o })),
         notes: notes.slice(0, 150),
         auditLogs: auditLogs.slice(0, 200),
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
@@ -5540,36 +6034,40 @@
         savedAccountEmail: currentAccountEmail || '',
         savedRoleKey: currentRoleKey || 'IZLEYICI',
         hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
-        pendingCloudMutationTs: Math.max(Number(pendingCloudMutationTs) || 0, Number(lastLocalMutationAt) || 0),
-        lastConfirmedCloudUpdatedAt: Number(lastConfirmedCloudUpdatedAt) || 0,
-        updatedAt: Math.max(Date.now(), Number(lastLocalMutationAt) || 0)
+        updatedAt: ts,
+        lastConfirmedOrPendingLocalTs: ts
       });
     }
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
-      const effectiveLocalUpdatedAt = getEffectiveLocalMutationTimestamp();
+      const effectiveLocalUpdatedAt = getEffectiveLocalMutationTs();
       const incomingSignature = computeStateSignature(data);
 
-      if (data.orderMutationTimestamps && typeof data.orderMutationTimestamps === 'object') {
-        Object.entries(data.orderMutationTimestamps).forEach(([k, v]) => {
-          const numV = Number(v) || 0;
-          if (numV > 0) {
-            orderMutationTimestamps[String(k)] = Math.max(Number(orderMutationTimestamps[String(k)]) || 0, numV);
-          }
-        });
-      }
-
+      // Daha eski bir yerel veya bulut anlık görüntüsü geldiğinde tam geri sarmayı engelle
       if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+        if (Array.isArray(data.orders) && data.orders.length > 0) {
+          isApplyingRemoteCloudSnapshot = true;
+          try {
+            orders = mergeOrdersWithTimestamp(orders, data.orders, true);
+            normalizeOrderNumbers();
+            if (document.getElementById('editModal')?.classList.contains('hidden')) {
+              refreshAllVisibleViewsFromCloud();
+            } else {
+              updateHeaderRoleUI();
+            }
+          } finally {
+            isApplyingRemoteCloudSnapshot = false;
+          }
+        }
         updateLiveSyncStatusUI('LIVE');
         return;
       }
-      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
-        if (remoteUpdatedAt > 0) {
-          lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-          lastConfirmedCloudUpdatedAt = Math.max(lastConfirmedCloudUpdatedAt, remoteUpdatedAt);
-        }
+
+      // Kendi gönderdiğimiz aynı imzalı veriyi gereksiz yere tekrar uygulayıp ekranı sarsma
+      if (!isApplyingRemoteCloudSnapshot && !includeSessionIdentity && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -5584,23 +6082,9 @@
 
       isApplyingRemoteCloudSnapshot = true;
       try {
-        if (remoteUpdatedAt > 0) {
-          lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-          lastConfirmedCloudUpdatedAt = Math.max(lastConfirmedCloudUpdatedAt, remoteUpdatedAt);
-        }
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          const hasPendingLocalMutations = effectiveLocalUpdatedAt > (Number(lastConfirmedCloudUpdatedAt) || 0);
-          orders = hasPendingLocalMutations
-            ? mergeOrdersByIndividualTimestamp(orders, data.orders)
-            : data.orders.map(o => ensureOrderDates({ ...o }));
-          orders.forEach(o => {
-            if (o && o.id !== undefined && o.id !== null) {
-              orderMutationTimestamps[String(o.id)] = Math.max(
-                Number(orderMutationTimestamps[String(o.id)]) || 0,
-                Number(o.orderUpdatedAt) || 0
-              );
-            }
-          });
+          orders = mergeOrdersWithTimestamp(orders, data.orders, effectiveLocalUpdatedAt > remoteUpdatedAt);
           normalizeOrderNumbers();
         }
         if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
@@ -5618,9 +6102,9 @@
           addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
           pruneExpiredAddedOrders();
         }
-        if (Array.isArray(data.notes)) notes = data.notes;
-        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
-        if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
+        if (Array.isArray(data.notes) && (remoteUpdatedAt >= effectiveLocalUpdatedAt || !notes.length)) notes = data.notes;
+        if (Array.isArray(data.auditLogs) && (remoteUpdatedAt >= effectiveLocalUpdatedAt || !auditLogs.length)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.deletedOrdersTrash) && (remoteUpdatedAt >= effectiveLocalUpdatedAt || !deletedOrdersTrash.length)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
         if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
@@ -5639,6 +6123,14 @@
           }
         }
 
+        const mergedSnapshot = {
+          ...data,
+          orders,
+          updatedAt: Math.max(remoteUpdatedAt || Date.now(), effectiveLocalUpdatedAt),
+          lastConfirmedOrPendingLocalTs: Math.max(effectiveLocalUpdatedAt, remoteUpdatedAt || 0)
+        };
+        safeWriteLocalCache(mergedSnapshot);
+
         if (document.getElementById('editModal')?.classList.contains('hidden')) {
           refreshAllVisibleViewsFromCloud();
         } else {
@@ -5655,13 +6147,15 @@
         clearTimeout(cloudPushDebounceTimer);
         cloudPushDebounceTimer = null;
       }
-      const ts = Math.max(Date.now(), lastLocalMutationAt || 0, pendingCloudMutationTs || 0);
+      const ts = Math.max(Date.now(), lastLocalMutationAt || 0, lastConfirmedOrPendingLocalTs || 0);
       lastLocalMutationAt = ts;
-      pendingCloudMutationTs = ts;
-      orders.forEach(o => touchOrderMutationTimestamp(o, ts));
+      lastConfirmedOrPendingLocalTs = ts;
+      orders.forEach(o => {
+        if (o && typeof o === 'object') ensureOrderDates(o);
+      });
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = ts;
-      payload.pendingCloudMutationTs = ts;
+      payload.lastConfirmedOrPendingLocalTs = ts;
       lastPushedPayloadSignature = computeStateSignature(payload);
       lastPushedAtMs = ts;
       safeWriteLocalCache(payload);
@@ -5677,14 +6171,19 @@
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
 
-      lastLocalMutationAt = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1);
-      pendingCloudMutationTs = lastLocalMutationAt;
-      orders.forEach(o => touchOrderMutationTimestamp(o, lastLocalMutationAt));
+      const ts = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1);
+      lastLocalMutationAt = ts;
+      lastConfirmedOrPendingLocalTs = ts;
+      if (editingOrderId !== null) {
+        const activeEdited = orders.find(o => o.id === editingOrderId);
+        if (activeEdited) touchOrderMutationTimestamp(activeEdited, ts);
+      }
+
       const payload = buildSyncSnapshotPayload();
-      payload.updatedAt = lastLocalMutationAt;
-      payload.pendingCloudMutationTs = lastLocalMutationAt;
+      payload.updatedAt = ts;
+      payload.lastConfirmedOrPendingLocalTs = ts;
       lastPushedPayloadSignature = computeStateSignature(payload);
-      lastPushedAtMs = lastLocalMutationAt;
+      lastPushedAtMs = ts;
       safeWriteLocalCache(payload);
 
       try {
@@ -5711,16 +6210,14 @@
         return;
       }
       isCloudPushInFlight = true;
-      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0, pendingCloudMutationTs || 0);
-      pendingCloudMutationTs = pushTimestamp;
+      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0, lastConfirmedOrPendingLocalTs || 0);
+      lastLocalMutationAt = pushTimestamp;
+      lastConfirmedOrPendingLocalTs = pushTimestamp;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = pushTimestamp;
-      payload.pendingCloudMutationTs = pushTimestamp;
+      payload.lastConfirmedOrPendingLocalTs = pushTimestamp;
       const sig = computeStateSignature(payload);
       if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp) {
-        if (pendingCloudMutationTs <= pushTimestamp) pendingCloudMutationTs = 0;
-        lastConfirmedCloudUpdatedAt = Math.max(lastConfirmedCloudUpdatedAt, pushTimestamp);
-        safeWriteLocalCache(payload);
         isCloudPushInFlight = false;
         updateLiveSyncStatusUI('LIVE');
         return;
@@ -5753,15 +6250,8 @@
         const { doc, setDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         await setDoc(unifiedDocRef, payload, { merge: true });
-        lastConfirmedCloudUpdatedAt = Math.max(lastConfirmedCloudUpdatedAt, pushTimestamp);
-        if (lastLocalMutationAt <= pushTimestamp) {
-          pendingCloudMutationTs = 0;
-        }
-        safeWriteLocalCache({
-          ...payload,
-          lastConfirmedCloudUpdatedAt,
-          pendingCloudMutationTs
-        });
+        lastConfirmedOrPendingLocalTs = Math.max(lastConfirmedOrPendingLocalTs, pushTimestamp);
+        safeWriteLocalCache({ ...payload, lastConfirmedOrPendingLocalTs });
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -5818,7 +6308,7 @@
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         const unifiedSnap = await getDoc(unifiedDocRef).catch(() => null);
         const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
-        const effectiveLocalTs = getEffectiveLocalMutationTimestamp();
+        const localTs = getEffectiveLocalMutationTs();
 
         if (!hasUnifiedDoc && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
@@ -5826,14 +6316,12 @@
         } else if (hasUnifiedDoc) {
           const remoteData = unifiedSnap.data();
           const remoteTs = Number(remoteData?.updatedAt) || 0;
-          if (effectiveLocalTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
-            orders = mergeOrdersByIndividualTimestamp(orders, remoteData.orders);
+          if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
+            orders = mergeOrdersWithTimestamp(orders, remoteData.orders, true);
             normalizeOrderNumbers();
             await pushAllStateToCloud();
-          } else if (remoteTs >= effectiveLocalTs) {
+          } else {
             applySyncSnapshotPayload(remoteData, false);
-          } else if (Array.isArray(orders) && orders.length > 0) {
-            await pushAllStateToCloud();
           }
         }
 
@@ -5845,13 +6333,19 @@
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
           const remoteTs = Number(snapData.updatedAt) || 0;
-          const localTs = getEffectiveLocalMutationTimestamp();
-          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
+          const activeLocalTs = getEffectiveLocalMutationTs();
+          if (isCloudPushInFlight || hasQueuedCloudPush) {
             return;
           }
-          if (remoteTs >= localTs) {
-            applySyncSnapshotPayload(snapData, false);
+          if (activeLocalTs > 0 && remoteTs > 0 && remoteTs < activeLocalTs) {
+            orders = mergeOrdersWithTimestamp(orders, snapData.orders, true);
+            normalizeOrderNumbers();
+            if (document.getElementById('editModal')?.classList.contains('hidden')) {
+              refreshAllVisibleViewsFromCloud();
+            }
+            return;
           }
+          applySyncSnapshotPayload(snapData, false);
         }, () => {});
 
         updateLiveSyncStatusUI('LIVE');
@@ -5888,21 +6382,20 @@
           flushStatePersistenceNow();
         } else if (document.visibilityState === 'visible') {
           const latestCached = safeReadLocalCache();
-          const localTs = getEffectiveLocalMutationTimestamp();
-          if (latestCached && Object.keys(latestCached).length > 0 && (Number(latestCached.updatedAt) || 0) >= localTs) {
-            applySyncSnapshotPayload(latestCached, false);
-          }
+          const localTs = getEffectiveLocalMutationTs(latestCached);
+          if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
           if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
             const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
             window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
               if (!snap || !snap.exists()) return;
-              const snapData = snap.data() || {};
-              const remoteTs = Number(snapData.updatedAt) || 0;
-              const currentLocalTs = getEffectiveLocalMutationTimestamp();
-              if (remoteTs >= currentLocalTs) {
-                applySyncSnapshotPayload(snapData, false);
-              } else if (currentLocalTs > 0 && Array.isArray(orders) && orders.length > 0) {
+              const remoteSnapData = snap.data() || {};
+              const remoteTs = Number(remoteSnapData.updatedAt) || 0;
+              if (localTs > remoteTs) {
+                orders = mergeOrdersWithTimestamp(orders, remoteSnapData.orders, true);
+                normalizeOrderNumbers();
                 pushAllStateToCloud();
+              } else if (remoteTs >= localTs) {
+                applySyncSnapshotPayload(remoteSnapData, false);
               }
             }).catch(() => {});
           }
