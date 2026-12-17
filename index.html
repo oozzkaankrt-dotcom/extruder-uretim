@@ -587,23 +587,6 @@
       }
     }
 
-    /* 4 saniyelik buğulu bekleme katmanı ve dönen yüklenme halkası */
-    @keyframes blurSpinnerSpin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-
-    #actionBlurOverlay {
-      backdrop-filter: blur(8px) saturate(110%);
-      -webkit-backdrop-filter: blur(8px) saturate(110%);
-      background-color: rgba(220, 228, 224, 0.56);
-    }
-
-    #actionBlurSpinner {
-      animation: blurSpinnerSpin 0.85s linear infinite !important;
-      will-change: transform;
-    }
-
     #tab-tamamlanan .completed-num-order,
     #tab-tamamlanan .completed-num-prod,
     #tab-tamamlanan .completed-num-rem {
@@ -758,14 +741,6 @@
   <div id="toast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all">
     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
     <span id="toast-msg">Kaydedildi</span>
-  </div>
-
-  <!-- 4 SANİYELİK BUĞULU YÜKLENİYOR KATMANI -->
-  <div id="actionBlurOverlay" role="alertdialog" aria-live="assertive" aria-busy="true" class="fixed inset-0 z-[80] hidden items-center justify-center px-6 select-none">
-    <div class="bg-white/92 border border-emerald-700/25 rounded-3xl px-6 py-5 shadow-2xl flex flex-col items-center gap-3 max-w-xs w-full text-center">
-      <div id="actionBlurSpinner" class="w-10 h-10 rounded-full border-[3.5px] border-emerald-900/15 border-t-[#146C53]"></div>
-      <div id="actionBlurLabel" class="text-xs font-extrabold tracking-wide text-slate-900">Yükleniyor...</div>
-    </div>
   </div>
 
   <!-- MAIN CONTAINER -->
@@ -1711,9 +1686,6 @@
     let expiredAuditCleanupTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
-    let actionBlurTimer = null;
-    let wasBackgrounded = false;
-    const ACTION_BLUR_DURATION_MS = 4000;
 
     let pointerDragState = null;
     let pointerHoldDragTimer = null;
@@ -1736,6 +1708,8 @@
     let cloudListenerUnsubscribe = null;
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
+    let stateRevisionCounter = 0;
+    let lastAppliedRevision = 0;
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -1811,33 +1785,6 @@
         toastEl.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
-      } catch (e) {}
-    }
-
-    /* Belirtilen işlemlerde ekranı 4 saniye buğulayıp dönen yükleniyor simgesini gösterir */
-    function triggerTimedBlurOverlay(customMessage = '') {
-      try {
-        const overlayEl = document.getElementById('actionBlurOverlay');
-        const labelEl = document.getElementById('actionBlurLabel');
-        if (!overlayEl) return;
-
-        if (labelEl) {
-          labelEl.textContent = customMessage || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
-        }
-
-        overlayEl.classList.remove('hidden');
-        overlayEl.classList.add('flex');
-
-        if (actionBlurTimer) {
-          clearTimeout(actionBlurTimer);
-          actionBlurTimer = null;
-        }
-
-        actionBlurTimer = setTimeout(() => {
-          actionBlurTimer = null;
-          overlayEl.classList.add('hidden');
-          overlayEl.classList.remove('flex');
-        }, ACTION_BLUR_DURATION_MS);
       } catch (e) {}
     }
 
@@ -2560,18 +2507,6 @@
       if (p.isBlockedByAnotherActiveOperator) return false;
       if (p.isManagement || p.isTechnician) return true;
       return Boolean(p.isOperator && p.mappedOperator && p.mappedOperator === opName);
-    }
-
-    function canOperateOrderByGmail(order) {
-      if (!order) return false;
-      const wStatus = getWorkStatus(order);
-      if (wStatus === 'FINISHED' || order.closed) {
-        return canRestartOrderByGmail();
-      }
-      if (isCurrentUserAwaitingGmailAssignment()) return false;
-      const p = getUserPermissions();
-      if (p.isBlockedByAnotherActiveOperator) return false;
-      return Boolean(p.isManagement || p.isTechnician || p.isOperator);
     }
 
     function guardAction(actionType = '') {
@@ -3652,9 +3587,7 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
-      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       showToast(`${createdCount} adet iş emri oluşturuldu`);
-      triggerTimedBlurOverlay();
     }
 
     function createNewOrder() {
@@ -3704,10 +3637,9 @@
       normalizeOrderNumbers();
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
-      saveStateToStorage();
       recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
+      saveStateToStorage();
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
-      triggerTimedBlurOverlay();
     }
 
     function isOrderStartedForKgInput(order) {
@@ -3737,14 +3669,13 @@
       const order = orders.find(o => o.id === id);
       if (!order) return;
 
-      const isFinishedOrder = Boolean(order.closed || getWorkStatus(order) === 'FINISHED');
       const perms = getUserPermissions();
       editingOrderId = id;
       isEditingMetricsMode = false;
       pendingFinishDecisionOrderId = null;
       hideLowRemainingFinishChoice();
 
-      const isOrderRunning = !isFinishedOrder && getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive);
+      const isOrderRunning = getWorkStatus(order) === 'RUNNING' && Boolean(order.shiftActive);
       const activeOp = isOrderRunning ? getActiveOperatorName(order) : null;
 
       pendingModalShift = {
@@ -3756,7 +3687,7 @@
 
       const canEditOrDeleteByGmail = canEditOrDeleteOrderByGmail();
       const canRestartByGmail = canRestartOrderByGmail();
-      const canOpenSelectMenu = canEditOrDeleteByGmail || (isFinishedOrder && canRestartByGmail);
+      const canOpenSelectMenu = canEditOrDeleteByGmail || canRestartByGmail;
       closeEditModalSelectMenu();
 
       const selectMenuBtn = document.getElementById('editModalSelectMenuBtn');
@@ -3777,10 +3708,9 @@
 
       const restartOrderBtn = document.getElementById('restartOrderModalBtn');
       if (restartOrderBtn) {
-        const allowRestartBtn = isFinishedOrder ? canRestartByGmail : canEditOrDeleteByGmail;
-        restartOrderBtn.disabled = !allowRestartBtn;
-        restartOrderBtn.classList.toggle('opacity-50', !allowRestartBtn);
-        restartOrderBtn.classList.toggle('cursor-not-allowed', !allowRestartBtn);
+        restartOrderBtn.disabled = !canRestartByGmail;
+        restartOrderBtn.classList.toggle('opacity-50', !canRestartByGmail);
+        restartOrderBtn.classList.toggle('cursor-not-allowed', !canRestartByGmail);
       }
 
       const wStatus = getWorkStatus(order);
@@ -4211,7 +4141,6 @@
         return;
       }
 
-      const wasFinishedOrder = Boolean(order.closed || getWorkStatus(order) === 'FINISHED');
       const nowClock = formatClockTime();
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
@@ -4229,7 +4158,7 @@
 
       order.closed = false;
       order.completedDate = null;
-      order.restartedFromCompleted = wasFinishedOrder;
+      order.restartedFromCompleted = false;
       order.workStatus = 'RUNNING';
       order.shiftActive = true;
       order.activeOperator = op;
@@ -4242,12 +4171,11 @@
       hideLowRemainingFinishChoice();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      recordAuditLog('SHIFT_START', wasFinishedOrder ? 'Bitmiş iş emri yeniden başlatıldı' : 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
+      recordAuditLog('SHIFT_START', 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       flushStatePersistenceNow();
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
-      triggerTimedBlurOverlay();
     }
 
     function endOperatorShift() {
@@ -4454,7 +4382,6 @@
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
-      triggerTimedBlurOverlay();
     }
 
     function deleteEditingOrder() {
@@ -4710,7 +4637,6 @@
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
       saveStateToStorage();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
-      triggerTimedBlurOverlay();
       return true;
     }
 
@@ -4978,7 +4904,6 @@
       refreshActiveMenus();
       saveStateToStorage();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
-      triggerTimedBlurOverlay();
     }
 
     document.addEventListener('click', (e) => {
@@ -5256,23 +5181,7 @@
       const idx = orders.findIndex(o => o.id === id);
       if (idx === -1) return;
 
-      const perms = getUserPermissions();
-      if (perms.isBlockedByAnotherActiveOperator || isCurrentUserAwaitingGmailAssignment()) {
-        showToast('Şu an başka bir aktif operatör çalışıyor veya Gmail ataması bekleniyor');
-        renderCompletedOrders();
-        return;
-      }
-
-      const anotherRunning = getCurrentlyRunningOrder(orders[idx].id);
-      if (anotherRunning) {
-        showToast(t('active_order_running_warning', anotherRunning.orderNo || anotherRunning.id));
-        renderCompletedOrders();
-        return;
-      }
-
-      const defaultOp = (perms.isOperator && perms.mappedOperator && OPERATORS.includes(perms.mappedOperator))
-        ? perms.mappedOperator
-        : getShiftPickerOperator(orders[idx]);
+      const defaultOp = getShiftPickerOperator(orders[idx]);
       if (!canStartShiftForOperator(defaultOp)) {
         const gmailOp = getGmailMatchedOperator();
         showToast(gmailOp
@@ -5289,32 +5198,28 @@
       orders[idx].completedDate = null;
       orders[idx].restartedFromCompleted = true;
       orders[idx].lastActionDateTime = formatDateTimeNow();
-      orders[idx].workStatus = 'RUNNING';
-      orders[idx].shiftActive = true;
-      orders[idx].activeOperator = defaultOp;
-      orders[idx].orderStartTime = nowClock;
-      orders[idx].orderEndTime = null;
-      orders[idx].shiftSession = { operator: defaultOp, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
+      orders[idx].workStatus = 'IDLE';
+      orders[idx].shiftActive = false;
+      orders[idx].activeOperator = null;
+      orders[idx].shiftSession = { operator: defaultOp, status: 'IDLE', startedAt: nowClock, endedAt: null };
 
       const [restartedOrder] = orders.splice(idx, 1);
       orders.unshift(restartedOrder);
 
-      normalizeOrderNumbers();
-      const activeRestarted = orders.find(o => !o.closed && !o.cancelled && o.id === restartedOrder.id);
-      if (activeRestarted) {
-        activeRestarted.restartedFromCompleted = true;
-        activeRestarted.workStatus = 'RUNNING';
-        activeRestarted.shiftActive = true;
-        activeRestarted.activeOperator = defaultOp;
-        activeRestarted.shiftSession = { operator: defaultOp, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
+      normalizeOrderNumbers(restartedOrder.id, 1);
+      const firstActiveOrder = orders.find(o => !o.closed && !o.cancelled && o.id === restartedOrder.id);
+      if (firstActiveOrder) {
+        firstActiveOrder.orderNo = 1;
+        firstActiveOrder.restartedFromCompleted = true;
+        firstActiveOrder.workStatus = 'IDLE';
+        firstActiveOrder.shiftActive = false;
+        firstActiveOrder.activeOperator = null;
       }
       renderOrders();
       renderCompletedOrders();
       saveStateToStorage();
-      flushStatePersistenceNow();
-      recordAuditLog('RESTART_ORDER', 'İş emri yeniden başlatıldı', `${defaultOp} · Saat: ${nowClock}`, activeRestarted || orders[idx], 0, defaultOp);
-      showToast(`${defaultOp} için iş emri yeniden başlatıldı (${nowClock})`);
-      triggerTimedBlurOverlay();
+      recordAuditLog('RESTART_ORDER', 'İş emri yeniden başlatıldı', `Saat: ${nowClock}`, firstActiveOrder || orders[idx]);
+      showToast(`#${firstActiveOrder ? firstActiveOrder.orderNo : 1} iş emri bekleyen emirlerin 1. sırasına alındı`);
     }
 
     function renderCompletedOrders() {
@@ -5883,6 +5788,8 @@
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
           if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
           pruneExpiredAuditLogs(Date.now());
+          stateRevisionCounter = Math.max(stateRevisionCounter, Number(cached.rev) || 0, Number(cached.updatedAt) || 0);
+          lastAppliedRevision = Math.max(lastAppliedRevision, stateRevisionCounter);
 
           if (typeof cached.savedAccountEmail === 'string' && cached.savedAccountEmail.trim()) {
             currentAccountEmail = cached.savedAccountEmail.trim().toLowerCase();
@@ -6011,6 +5918,7 @@
         if (!payloadObj || typeof payloadObj !== 'object') return '';
         const copy = { ...payloadObj };
         delete copy.updatedAt;
+        delete copy.rev;
         return JSON.stringify(copy);
       } catch (e) {
         return '';
@@ -6022,6 +5930,8 @@
       ROLE_PROFILES.forEach(r => {
         roleEmailAssignments[r.key] = Array.isArray(r.emails) ? [...r.emails] : [];
       });
+      const currentRev = Math.max(stateRevisionCounter, lastAppliedRevision, Date.now());
+      stateRevisionCounter = currentRev;
       return sanitizeForCloud({
         orders,
         notes: notes.slice(0, 150),
@@ -6034,44 +5944,61 @@
         savedAccountEmail: currentAccountEmail || '',
         savedRoleKey: currentRoleKey || 'IZLEYICI',
         hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
-        updatedAt: Date.now()
+        rev: currentRev,
+        updatedAt: currentRev
       });
     }
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
       if (!data || typeof data !== 'object') return;
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
-      const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
+      const remoteRev = Math.max(Number(data.rev) || 0, remoteUpdatedAt);
+      const localCached = safeReadLocalCache() || {};
+      const localCachedUpdatedAt = Number(localCached.updatedAt) || 0;
+      const localCachedRev = Math.max(Number(localCached.rev) || 0, localCachedUpdatedAt);
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt, lastPushedAtMs);
+      const effectiveLocalRev = Math.max(localCachedRev, stateRevisionCounter, lastAppliedRevision, effectiveLocalUpdatedAt);
       const incomingSignature = computeStateSignature(data);
-
-      // Yerel değişiklik veya son bulut yazımı daha yeniyse eski uzaktan anlık görüntünün üzerine yazmayı engelle
-      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-
-      // Kendi gönderdiğimiz anlık görüntünün echo dönüşünde gereksiz yeniden render yapmayı önle
-      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && remoteUpdatedAt <= lastPushedAtMs && (Date.now() - lastPushedAtMs) < 120000) {
-        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
 
       if (isCloudPushInFlight || hasQueuedCloudPush) {
         updateLiveSyncStatusUI('SYNCING');
         return;
       }
 
-      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+      if (!isApplyingRemoteCloudSnapshot && effectiveLocalRev > 0 && remoteRev > 0 && remoteRev < effectiveLocalRev) {
+        if (incomingSignature && incomingSignature !== lastPushedPayloadSignature) {
+          const nextRev = effectiveLocalRev + 1;
+          stateRevisionCounter = nextRev;
+          lastAppliedRevision = nextRev;
+        } else {
+          updateLiveSyncStatusUI('LIVE');
+          return;
+        }
+      }
+
+      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt && (!incomingSignature || incomingSignature === lastPushedPayloadSignature)) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
+      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        if (remoteRev > 0) lastAppliedRevision = Math.max(lastAppliedRevision, remoteRev);
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+
+      if (remoteRev > 0 && remoteRev === lastAppliedRevision && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
 
       isApplyingRemoteCloudSnapshot = true;
       try {
-        if (remoteUpdatedAt > 0) {
-          lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        if (remoteRev > 0) {
+          lastAppliedRevision = Math.max(lastAppliedRevision, remoteRev);
+          stateRevisionCounter = Math.max(stateRevisionCounter, remoteRev);
         }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders.map(o => ensureOrderDates({ ...o }));
@@ -6113,15 +6040,6 @@
           }
         }
 
-        // Buluttan gelen güncel veriyi yerel önbellekle hizalayarak arka plandan dönüşlerde eski verinin üstüne yazılmasını önle
-        if (remoteUpdatedAt > 0) {
-          const syncedCacheObj = {
-            ...buildSyncSnapshotPayload(),
-            updatedAt: remoteUpdatedAt
-          };
-          safeWriteLocalCache(syncedCacheObj);
-        }
-
         if (document.getElementById('editModal')?.classList.contains('hidden')) {
           refreshAllVisibleViewsFromCloud();
         } else {
@@ -6138,9 +6056,12 @@
         clearTimeout(cloudPushDebounceTimer);
         cloudPushDebounceTimer = null;
       }
-      const ts = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1, (lastAppliedCloudUpdatedAt || 0) + 1);
+      const ts = Math.max(Date.now(), lastLocalMutationAt || 0, (stateRevisionCounter || 0) + 1);
       lastLocalMutationAt = ts;
+      stateRevisionCounter = ts;
+      lastAppliedRevision = Math.max(lastAppliedRevision, ts);
       const payload = buildSyncSnapshotPayload();
+      payload.rev = ts;
       payload.updatedAt = ts;
       lastPushedPayloadSignature = computeStateSignature(payload);
       lastPushedAtMs = ts;
@@ -6149,7 +6070,7 @@
         if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
       } catch (e) {}
       if (cloudSyncDb && cloudSyncUser) {
-        pushAllStateToCloud(true);
+        pushAllStateToCloud();
       }
     }
 
@@ -6157,11 +6078,15 @@
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
 
-      lastLocalMutationAt = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1, (lastAppliedCloudUpdatedAt || 0) + 1);
+      const ts = Math.max(Date.now(), (stateRevisionCounter || 0) + 1);
+      lastLocalMutationAt = ts;
+      stateRevisionCounter = ts;
+      lastAppliedRevision = Math.max(lastAppliedRevision, ts);
       const payload = buildSyncSnapshotPayload();
-      payload.updatedAt = lastLocalMutationAt;
+      payload.rev = ts;
+      payload.updatedAt = ts;
       lastPushedPayloadSignature = computeStateSignature(payload);
-      lastPushedAtMs = lastLocalMutationAt;
+      lastPushedAtMs = ts;
       safeWriteLocalCache(payload);
 
       try {
@@ -6181,26 +6106,25 @@
       }
     }
 
-    async function pushAllStateToCloud(forcePush = false) {
+    async function pushAllStateToCloud() {
       if (isApplyingRemoteCloudSnapshot) return;
       if (isCloudPushInFlight) {
         hasQueuedCloudPush = true;
         return;
       }
       isCloudPushInFlight = true;
-      const pushTimestamp = Math.max(Date.now(), (lastLocalMutationAt || 0), (lastPushedAtMs || 0) + 1);
-      lastLocalMutationAt = pushTimestamp;
+      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0, stateRevisionCounter || 0);
+      stateRevisionCounter = pushTimestamp;
+      lastAppliedRevision = Math.max(lastAppliedRevision, pushTimestamp);
       const payload = buildSyncSnapshotPayload();
+      payload.rev = pushTimestamp;
       payload.updatedAt = pushTimestamp;
       const sig = computeStateSignature(payload);
-
-      // Zorunlu gönderim (forcePush) veya yeni updatedAt durumunda imza nedeniyle yazmayı geciktirme
-      if (!forcePush && sig && sig === lastPushedPayloadSignature && lastPushedAtMs > 0 && lastAppliedCloudUpdatedAt >= lastPushedAtMs && (Date.now() - lastPushedAtMs) < 5000) {
+      if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp) {
         isCloudPushInFlight = false;
         updateLiveSyncStatusUI('LIVE');
         return;
       }
-
       lastPushedPayloadSignature = sig;
       lastPushedAtMs = pushTimestamp;
       safeWriteLocalCache(payload);
@@ -6229,7 +6153,6 @@
         const { doc, setDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         await setDoc(unifiedDocRef, payload, { merge: true });
-        lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, pushTimestamp);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -6244,7 +6167,7 @@
           if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
           cloudPushDebounceTimer = setTimeout(() => {
             cloudPushDebounceTimer = null;
-            pushAllStateToCloud(true);
+            pushAllStateToCloud();
           }, 180);
         }
       }
@@ -6329,57 +6252,42 @@
     }
 
     function initApp() {
-      applyTranslations();
-      loadStateFromStorage();
       initBrowserTabRealtimeSync();
-      startPeriodicAuditExpirationCheck();
+      loadStateFromStorage();
+      updateLiveSyncStatusUI('CONNECTING');
+      applyTranslations();
+      updateHeaderRoleUI();
+      renderOrders();
       switchTab('emirler');
+      startPeriodicAuditExpirationCheck();
       initRealtimeCloudSync();
 
-      document.addEventListener('visibilitychange', async () => {
+      if (!String(currentAccountEmail || '').trim()) {
+        openGmailOnboardingModal(false);
+      } else {
+        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
+      }
+
+      document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          wasBackgrounded = true;
-          saveStateToStorage();
-          if (cloudSyncDb && cloudSyncUser) await pushAllStateToCloud(true);
+          safeWriteLocalCache(buildSyncSnapshotPayload());
         } else if (document.visibilityState === 'visible') {
-          if (wasBackgrounded) {
-            wasBackgrounded = false;
-            triggerTimedBlurOverlay();
-          }
-
-          let handledFromCloud = false;
           const latestCached = safeReadLocalCache();
-          const localCachedTs = Math.max(Number(latestCached?.updatedAt) || 0, Number(lastLocalMutationAt) || 0, Number(lastPushedAtMs) || 0);
-
-          // Görünürlük geri geldiğinde önce buluttaki en güncel updatedAt zaman damgasını çek ve karşılaştır
-          if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
-            try {
-              const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-              const snap = await window.__fsMod.getDoc(unifiedDocRef);
-              if (snap && snap.exists()) {
-                const remoteData = snap.data() || {};
-                const remoteTs = Number(remoteData.updatedAt) || 0;
-                if (remoteTs >= localCachedTs) {
-                  applySyncSnapshotPayload(remoteData, false);
-                  handledFromCloud = true;
-                } else if (localCachedTs > remoteTs) {
-                  await pushAllStateToCloud(true);
-                  handledFromCloud = true;
-                }
-              }
-            } catch (e) {}
-          }
-
-          // Buluttan veri çekilemediyse veya yerel değişiklik daha yeniyse yerel önbelleği uygula
-          if (!handledFromCloud && latestCached && Object.keys(latestCached).length > 0) {
+          const cachedRev = Math.max(Number(latestCached?.rev) || 0, Number(latestCached?.updatedAt) || 0);
+          if (latestCached && Object.keys(latestCached).length > 0 && cachedRev >= Math.max(stateRevisionCounter, lastAppliedRevision)) {
             applySyncSnapshotPayload(latestCached, false);
           }
-
+          if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
+            const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+            window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
+              if (snap && snap.exists()) applySyncSnapshotPayload(snap.data(), false);
+            }).catch(() => {});
+          }
           runPeriodicAuditExpirationCheck();
         }
       });
 
-      window.addEventListener('pagehide', () => saveStateToStorage());
+      window.addEventListener('pagehide', () => safeWriteLocalCache(buildSyncSnapshotPayload()));
       window.addEventListener('online', () => {
         if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         else initRealtimeCloudSync();
