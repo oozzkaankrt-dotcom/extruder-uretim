@@ -5738,8 +5738,12 @@
       localSessionCache = { ...localSessionCache, ...payload };
       try {
         if (window.localStorage) {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localSessionCache));
-          const activeMail = String(localSessionCache.savedAccountEmail || currentAccountEmail || '').trim().toLowerCase();
+          const sharedPayload = { ...localSessionCache };
+          delete sharedPayload.savedAccountEmail;
+          delete sharedPayload.savedRoleKey;
+          delete sharedPayload.hasCompletedInitialGmailRegistration;
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedPayload));
+          const activeMail = String(currentAccountEmail || '').trim().toLowerCase();
           if (activeMail) {
             window.localStorage.setItem(GMAIL_SESSION_STORAGE_KEY, JSON.stringify({
               savedAccountEmail: activeMail,
@@ -5941,9 +5945,6 @@
         registeredGmailAccounts,
         pendingGmailAssignments,
         addedOrderTimestamps,
-        savedAccountEmail: currentAccountEmail || '',
-        savedRoleKey: currentRoleKey || 'IZLEYICI',
-        hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
         rev: currentRev,
         updatedAt: currentRev
       });
@@ -6024,7 +6025,7 @@
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
-        if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim()) {
+        if (includeSessionIdentity && typeof data.savedAccountEmail === 'string' && data.savedAccountEmail.trim() && !currentAccountEmail) {
           currentAccountEmail = data.savedAccountEmail.trim().toLowerCase();
           hasCompletedInitialGmailRegistration = true;
         }
