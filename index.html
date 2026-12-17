@@ -587,7 +587,7 @@
       }
     }
 
-    /* 3 saniyelik buğulu bekleme katmanı ve dönen yüklenme halkası */
+    /* 4 saniyelik buğulu bekleme katmanı ve dönen yüklenme halkası */
     @keyframes blurSpinnerSpin {
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
@@ -760,7 +760,7 @@
     <span id="toast-msg">Kaydedildi</span>
   </div>
 
-  <!-- 3 SANİYELİK BUĞULU YÜKLENİYOR KATMANI -->
+  <!-- 4 SANİYELİK BUĞULU YÜKLENİYOR KATMANI -->
   <div id="actionBlurOverlay" role="alertdialog" aria-live="assertive" aria-busy="true" class="fixed inset-0 z-[80] hidden items-center justify-center px-6 select-none">
     <div class="bg-white/92 border border-emerald-700/25 rounded-3xl px-6 py-5 shadow-2xl flex flex-col items-center gap-3 max-w-xs w-full text-center">
       <div id="actionBlurSpinner" class="w-10 h-10 rounded-full border-[3.5px] border-emerald-900/15 border-t-[#146C53]"></div>
@@ -1618,7 +1618,6 @@
     const GMAIL_SESSION_STORAGE_KEY = 'extruder_gmail_session_v1';
     const FIXED_SHARED_APP_ID = 'extruder-1';
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
-    const SHARED_ORDERS_COLLECTION_NAME = 'extruder_orders';
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -1713,11 +1712,9 @@
     let scrollCollapseRaf = null;
     let toastTimer = null;
     let actionBlurTimer = null;
-    const ACTION_BLUR_DURATION_MS = 3000;
+    const ACTION_BLUR_DURATION_MS = 4000;
     let isActionBlurActive = false;
     let isSyncBlurLocked = false;
-    let finishBufferUntilMs = 0;
-    let finishBufferCountdownTimer = null;
 
     let pointerDragState = null;
     let pointerHoldDragTimer = null;
@@ -1738,8 +1735,6 @@
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
     let cloudListenerUnsubscribe = null;
-    let perOrderListenerUnsubscribe = null;
-    let isPerOrderDocSnapshotApplying = false;
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
     let isVisibilityRefreshInProgress = false;
@@ -1821,54 +1816,14 @@
       } catch (e) {}
     }
 
-    /* Kısa tampon kilit: iş emri veya vardiya bitince 3 saniye buğulu bekler ve yeni emir açmayı geçici kilitler */
-    function isFinishBufferLocked() {
-      return Date.now() < finishBufferUntilMs || Boolean(isCloudPushInFlight || hasQueuedCloudPush);
-    }
-
-    function getFinishBufferLabelText() {
-      const remainingSec = Math.max(1, Math.ceil((finishBufferUntilMs - Date.now()) / 1000));
-      if (currentLang === 'ar') {
-        return `جارٍ الحفظ... (${remainingSec} ث)`;
-      }
-      return `Kaydediliyor · Yeni emir kilidi (${remainingSec} sn)`;
-    }
-
-    function activateShortFinishBufferLock(durationMs = ACTION_BLUR_DURATION_MS) {
-      try {
-        finishBufferUntilMs = Math.max(finishBufferUntilMs, Date.now() + durationMs);
-        isActionBlurActive = true;
-        renderBlurOverlayState(getFinishBufferLabelText());
-
-        if (finishBufferCountdownTimer) {
-          clearInterval(finishBufferCountdownTimer);
-          finishBufferCountdownTimer = null;
-        }
-        finishBufferCountdownTimer = setInterval(() => {
-          const remMs = finishBufferUntilMs - Date.now();
-          if (remMs <= 0 && !isCloudPushInFlight && !hasQueuedCloudPush) {
-            clearInterval(finishBufferCountdownTimer);
-            finishBufferCountdownTimer = null;
-            finishBufferUntilMs = 0;
-            isActionBlurActive = false;
-            renderBlurOverlayState();
-            return;
-          }
-          if (isActionBlurActive) {
-            renderBlurOverlayState(getFinishBufferLabelText());
-          }
-        }, 250);
-      } catch (e) {}
-    }
-
-    /* Belirtilen işlemlerde ekranı buğulayıp dönen yükleniyor simgesini gösterir */
+    /* Belirtilen işlemlerde ekranı 4 saniye buğulayıp dönen yükleniyor simgesini gösterir */
     function renderBlurOverlayState(customMessage = '') {
       try {
         const overlayEl = document.getElementById('actionBlurOverlay');
         const labelEl = document.getElementById('actionBlurLabel');
         if (!overlayEl) return;
 
-        const shouldShow = isActionBlurActive || isSyncBlurLocked || (Date.now() < finishBufferUntilMs);
+        const shouldShow = isActionBlurActive || isSyncBlurLocked;
         if (!shouldShow) {
           overlayEl.classList.add('hidden');
           overlayEl.classList.remove('flex');
@@ -1876,9 +1831,7 @@
         }
 
         if (labelEl) {
-          labelEl.textContent = customMessage
-            || (Date.now() < finishBufferUntilMs ? getFinishBufferLabelText() : '')
-            || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+          labelEl.textContent = customMessage || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
         }
 
         overlayEl.classList.remove('hidden');
@@ -1898,9 +1851,7 @@
 
         actionBlurTimer = setTimeout(() => {
           actionBlurTimer = null;
-          if (Date.now() >= finishBufferUntilMs) {
-            isActionBlurActive = false;
-          }
+          isActionBlurActive = false;
           renderBlurOverlayState();
         }, ACTION_BLUR_DURATION_MS);
       } catch (e) {}
@@ -2628,10 +2579,6 @@
     }
 
     function guardAction(actionType = '') {
-      if (actionType === 'CREATE_ORDER' && isFinishBufferLocked()) {
-        showToast(getFinishBufferLabelText());
-        return false;
-      }
       if (isCurrentUserAwaitingGmailAssignment()) {
         showToast('İsim ataması yapılana kadar salt okunur İzleyici modundasınız');
         return false;
@@ -2685,7 +2632,7 @@
           : 'inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition';
       }
       if (todayDateText) todayDateText.textContent = formatTodayDate();
-      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT' || isFinishBufferLocked());
+      if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
         noteOwnerEl.textContent = `${displayName}${mailText}`;
@@ -3356,8 +3303,6 @@
               : getProd(order);
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
             saveStateToStorage();
-            flushStatePersistenceNow();
-            activateShortFinishBufferLock();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
         }
@@ -3594,11 +3539,6 @@
     }
 
     function openNewOrderModal() {
-      if (isFinishBufferLocked()) {
-        showToast(getFinishBufferLabelText());
-        renderBlurOverlayState(getFinishBufferLabelText());
-        return;
-      }
       if (!guardAction('CREATE_ORDER')) return;
       ['newArticle', 'newArtive', 'newTon', 'bulkOrderPasteInput'].forEach(id => {
         const el = document.getElementById(id);
@@ -3716,6 +3656,7 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
+      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       showToast(`${createdCount} adet iş emri oluşturuldu`);
       triggerTimedBlurOverlay();
     }
@@ -4138,6 +4079,7 @@
       draftOperatorKgValues[activeCfg.field] = nextOperatorKg;
       draftOperatorKgExpressions[activeCfg.field] = combinedExpr;
 
+      // Operatör kutusundan girilen değeri doğrudan siparişe ve kalıcı depolamaya işle
       if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
         order.operatorKgExpressions = {};
       }
@@ -4449,8 +4391,6 @@
         : getProd(order);
       recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
       saveStateToStorage();
-      flushStatePersistenceNow();
-      activateShortFinishBufferLock();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
 
@@ -4527,8 +4467,8 @@
       recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
       saveStateToStorage();
       flushStatePersistenceNow();
-      activateShortFinishBufferLock();
       showToast(t('shift_ended_toast', op, nowClock));
+      triggerTimedBlurOverlay();
     }
 
     function deleteEditingOrder() {
@@ -6062,7 +6002,6 @@
         isSyncBlurLocked = true;
         renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
       }
-      updateHeaderRoleUI();
     }
 
     function sanitizeForCloud(obj) {
@@ -6125,6 +6064,19 @@
         return;
       }
       if (!forceFreshServerSync && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+      if (isCloudPushInFlight || hasQueuedCloudPush) {
+        updateLiveSyncStatusUI('SYNCING');
+        return;
+      }
+      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6231,104 +6183,6 @@
       }
     }
 
-    function getOrderDocId(orderObj) {
-      const rawId = orderObj && (orderObj.id ?? orderObj.orderId);
-      const cleaned = String(rawId ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
-      return cleaned ? `order_${cleaned}` : `order_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    }
-
-    async function syncPerOrderDocumentsToCloud(fsMod, payload, pushTimestamp) {
-      if (!cloudSyncDb || !cloudSyncUser || !fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.setDoc !== 'function') {
-        return;
-      }
-      const { doc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } = fsMod;
-      const orderList = Array.isArray(payload.orders) ? payload.orders : [];
-      const activeDocIds = new Set();
-
-      const writePromises = orderList.map((ord) => {
-        const docId = getOrderDocId(ord);
-        activeDocIds.add(docId);
-        const orderDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', SHARED_ORDERS_COLLECTION_NAME, docId);
-        const cleanOrder = sanitizeForCloud({
-          ...ord,
-          _docId: docId,
-          updatedAt: pushTimestamp
-        });
-        if (typeof serverTimestamp === 'function') {
-          cleanOrder.serverUpdatedAt = serverTimestamp();
-        }
-        return setDoc(orderDocRef, cleanOrder, { merge: true }).catch(() => null);
-      });
-
-      await Promise.all(writePromises);
-
-      if (typeof collection === 'function' && typeof getDocs === 'function' && typeof deleteDoc === 'function') {
-        try {
-          const ordersColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', SHARED_ORDERS_COLLECTION_NAME);
-          const existingSnap = await getDocs(ordersColRef);
-          const staleDeletes = [];
-          existingSnap.forEach((snapItem) => {
-            if (!activeDocIds.has(snapItem.id)) {
-              staleDeletes.push(deleteDoc(snapItem.ref).catch(() => null));
-            }
-          });
-          if (staleDeletes.length > 0) {
-            await Promise.all(staleDeletes);
-          }
-        } catch (e) {}
-      }
-    }
-
-    function mergeIncomingSingleOrderDoc(remoteOrderRaw) {
-      if (!remoteOrderRaw || typeof remoteOrderRaw !== 'object') return false;
-      if (isCloudPushInFlight || hasQueuedCloudPush || isPerOrderDocSnapshotApplying) return false;
-      const incomingId = Number(remoteOrderRaw.id);
-      if (!Number.isFinite(incomingId)) return false;
-
-      const remoteUpdatedAt = (remoteOrderRaw.serverUpdatedAt && typeof remoteOrderRaw.serverUpdatedAt.toMillis === 'function')
-        ? remoteOrderRaw.serverUpdatedAt.toMillis()
-        : (Number(remoteOrderRaw.updatedAt) || 0);
-      const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
-      if (localTs > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < localTs) {
-        return false;
-      }
-
-      isPerOrderDocSnapshotApplying = true;
-      try {
-        const sanitizedOrder = ensureOrderDates({ ...remoteOrderRaw });
-        delete sanitizedOrder._docId;
-        delete sanitizedOrder.serverUpdatedAt;
-
-        const existingIdx = orders.findIndex(o => Number(o.id) === incomingId);
-        if (existingIdx !== -1) {
-          const prevStr = JSON.stringify({ ...orders[existingIdx], updatedAt: undefined });
-          const nextStr = JSON.stringify({ ...sanitizedOrder, updatedAt: undefined });
-          if (prevStr === nextStr) return false;
-          orders[existingIdx] = sanitizedOrder;
-        } else {
-          orders.push(sanitizedOrder);
-        }
-
-        normalizeOrderNumbers();
-        const cacheCopy = safeReadLocalCache();
-        safeWriteLocalCache({
-          ...cacheCopy,
-          orders,
-          updatedAt: Math.max(Number(cacheCopy?.updatedAt) || 0, remoteUpdatedAt || Date.now())
-        });
-
-        if (document.getElementById('editModal')?.classList.contains('hidden')) {
-          refreshAllVisibleViewsFromCloud();
-        } else if (editingOrderId === incomingId) {
-          updateModalCalculatedTotals();
-          updateModalShiftBanner();
-        }
-        return true;
-      } finally {
-        isPerOrderDocSnapshotApplying = false;
-      }
-    }
-
     async function pushAllStateToCloud() {
       if (isApplyingRemoteCloudSnapshot) return;
       if (isCloudPushInFlight) {
@@ -6375,166 +6229,94 @@
         const cloudWritePayload = typeof serverTimestamp === 'function'
           ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp() }
           : payload;
-        await Promise.all([
-          setDoc(unifiedDocRef, cloudWritePayload, { merge: true }),
-          syncPerOrderDocumentsToCloud(fsMod, payload, pushTimestamp)
-        ]);
+        await setDoc(unifiedDocRef, cloudWritePayload, { merge: true });
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
           updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
-        } else {
-          updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
+          return;
         }
+        updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
       } finally {
         isCloudPushInFlight = false;
-        renderBlurOverlayState();
         if (hasQueuedCloudPush) {
           hasQueuedCloudPush = false;
-          setTimeout(() => {
-            if (!isApplyingRemoteCloudSnapshot) pushAllStateToCloud();
-          }, 50);
+          if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
+          cloudPushDebounceTimer = setTimeout(() => {
+            cloudPushDebounceTimer = null;
+            pushAllStateToCloud();
+          }, 180);
         }
       }
     }
 
     async function initRealtimeCloudSync() {
-      const fbConfig = resolveFirebaseConfig();
-      cloudAppId = resolveSharedAppId();
-      initBrowserTabRealtimeSync();
-
-      if (!fbConfig || !fbConfig.apiKey || !fbConfig.projectId) {
-        updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
-        return;
-      }
-
-      if (navigator && navigator.onLine === false) {
-        updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
-      } else {
-        updateLiveSyncStatusUI('CONNECTING');
-      }
-
+      updateLiveSyncStatusUI('CONNECTING');
       try {
-        const [appMod, authMod, fsMod] = await Promise.all([
-          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
-          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
-          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
-        ]);
+        const firebaseConfig = resolveFirebaseConfig();
+        if (!firebaseConfig) {
+          updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
+          return;
+        }
 
+        cloudAppId = resolveSharedAppId();
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]);
         window.__fsMod = fsMod;
 
-        const { initializeApp, getApps, getApp } = appMod;
-        const { getAuth, signInAnonymously, onAuthStateChanged } = authMod;
-        const { getFirestore, doc, onSnapshot, getDoc, collection, getDocs } = fsMod;
+        const fbApp = appMod.initializeApp(firebaseConfig);
+        cloudSyncAuth = authMod.getAuth(fbApp);
+        cloudSyncDb = fsMod.getFirestore(fbApp);
 
-        const firebaseApp = getApps().length ? getApp() : initializeApp(fbConfig);
-        cloudSyncAuth = getAuth(firebaseApp);
-        cloudSyncDb = getFirestore(firebaseApp);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await authMod.signInWithCustomToken(cloudSyncAuth, __initial_auth_token);
+        } else {
+          await authMod.signInAnonymously(cloudSyncAuth);
+        }
+        cloudSyncUser = cloudSyncAuth.currentUser;
+        if (!cloudSyncUser) {
+          updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
+          return;
+        }
 
+        const { doc, onSnapshot, getDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        const ordersColRef = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', SHARED_ORDERS_COLLECTION_NAME);
+        const unifiedSnap = await getDoc(unifiedDocRef).catch(() => null);
+        const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
 
-        const bindRealtimeListeners = async () => {
-          const [unifiedSnap, perOrderSnap] = await Promise.all([
-            getDoc(unifiedDocRef).catch(() => null),
-            getDocs(ordersColRef).catch(() => null)
-          ]);
-
-          const perOrderList = [];
-          if (perOrderSnap && !perOrderSnap.empty) {
-            perOrderSnap.forEach((docItem) => {
-              const rawOrd = docItem.data();
-              if (rawOrd && typeof rawOrd === 'object') {
-                const cleanedOrd = { ...rawOrd };
-                delete cleanedOrd._docId;
-                delete cleanedOrd.serverUpdatedAt;
-                perOrderList.push(cleanedOrd);
-              }
-            });
-          }
-
-          const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
-          const hasPerOrderDocs = perOrderList.length > 0;
-
-          if (!hasUnifiedDoc && !hasPerOrderDocs && !cloudInitializedOnce) {
-            cloudInitializedOnce = true;
+        if (!hasUnifiedDoc && !cloudInitializedOnce) {
+          cloudInitializedOnce = true;
+          await pushAllStateToCloud();
+        } else if (hasUnifiedDoc) {
+          const remoteData = unifiedSnap.data();
+          const remoteTs = Number(remoteData?.updatedAt) || 0;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
+          if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
             await pushAllStateToCloud();
           } else {
-            const baseRemoteData = hasUnifiedDoc ? unifiedSnap.data() : {};
-            const mergedRemoteData = hasPerOrderDocs
-              ? { ...baseRemoteData, orders: perOrderList }
-              : baseRemoteData;
-            const remoteTs = Number(mergedRemoteData?.updatedAt) || 0;
-            const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
-            if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
-              await pushAllStateToCloud();
-            } else {
-              applySyncSnapshotPayload(mergedRemoteData, false);
-              if (!hasPerOrderDocs && Array.isArray(orders) && orders.length > 0) {
-                await syncPerOrderDocumentsToCloud(fsMod, { orders }, remoteTs || Date.now());
-              }
-            }
+            applySyncSnapshotPayload(remoteData, false);
           }
-
-          if (typeof cloudListenerUnsubscribe === 'function') {
-            try { cloudListenerUnsubscribe(); } catch (e) {}
-          }
-          if (typeof perOrderListenerUnsubscribe === 'function') {
-            try { perOrderListenerUnsubscribe(); } catch (e) {}
-          }
-
-          cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
-            if (!docSnap.exists()) return;
-            const snapData = docSnap.data() || {};
-            const remoteTs = Number(snapData.updatedAt) || 0;
-            const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
-            if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
-              return;
-            }
-            const metadataOnlySnap = { ...snapData };
-            delete metadataOnlySnap.orders;
-            applySyncSnapshotPayload(metadataOnlySnap, false);
-          }, () => {});
-
-          perOrderListenerUnsubscribe = onSnapshot(ordersColRef, (colSnap) => {
-            if (!colSnap || isCloudPushInFlight || hasQueuedCloudPush) return;
-            let changedAny = false;
-            colSnap.docChanges().forEach((chg) => {
-              if (chg.type === 'added' || ch.type === 'modified') {
-                if (mergeIncomingSingleOrderDoc(chg.doc.data())) changedAny = true;
-              } else if (chg.type === 'removed') {
-                const removedId = Number(chg.doc.data()?.id);
-                if (Number.isFinite(removedId) && !isPerOrderDocSnapshotApplying) {
-                  const beforeLen = orders.length;
-                  orders = orders.filter(o => Number(o.id) !== removedId);
-                  if (orders.length !== beforeLen) {
-                    changedAny = true;
-                    normalizeOrderNumbers();
-                  }
-                }
-              }
-            });
-            if (changedAny && document.getElementById('editModal')?.classList.contains('hidden')) {
-              refreshAllVisibleViewsFromCloud();
-            }
-          }, () => {});
-
-          updateLiveSyncStatusUI('LIVE');
-        };
-
-        onAuthStateChanged(cloudSyncAuth, async (user) => {
-          if (user) {
-            cloudSyncUser = user;
-            await bindRealtimeListeners();
-          }
-        });
-
-        if (!cloudSyncAuth.currentUser) {
-          await signInAnonymously(cloudSyncAuth);
-        } else {
-          cloudSyncUser = cloudSyncAuth.currentUser;
-          await bindRealtimeListeners();
         }
+
+        if (typeof cloudListenerUnsubscribe === 'function') {
+          try { cloudListenerUnsubscribe(); } catch (e) {}
+        }
+
+        cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
+          if (!docSnap.exists()) return;
+          const snapData = docSnap.data() || {};
+          const remoteTs = Number(snapData.updatedAt) || 0;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
+          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
+            return;
+          }
+          applySyncSnapshotPayload(snapData, false);
+        }, () => {});
+
+        updateLiveSyncStatusUI('LIVE');
       } catch (e) {
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
@@ -6581,9 +6363,7 @@
               clearTimeout(actionBlurTimer);
               actionBlurTimer = null;
             }
-            if (Date.now() >= finishBufferUntilMs) {
-              isActionBlurActive = false;
-            }
+            isActionBlurActive = false;
             renderBlurOverlayState();
           };
 
