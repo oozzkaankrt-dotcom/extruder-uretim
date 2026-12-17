@@ -1137,7 +1137,7 @@
         <div id="interimLotInputBox" class="hidden pt-1">
           <div class="p-2.5 rounded-xl bg-white/95 border border-cyan-300 shadow-xs space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <label for="interimLotKgInput" class="text-[10.5px] font-extrabold text-cyan-950">Ara Hedef / Lot Miktarı (KG)</label>
+              <label for="interimLotKgInput" data-i18n="interim_lot_label" class="text-[10.5px] font-extrabold text-cyan-950">Ara Hedef / Lot Miktarı (KG)</label>
               <button type="button" onclick="cancelInterimLotInput()" class="text-[11px] font-bold text-slate-400 hover:text-rose-600 leading-none px-1">×</button>
             </div>
             <div class="flex items-center gap-1.5">
@@ -1145,7 +1145,7 @@
                 oninput="updateInterimLotHint()"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();saveInterimLotAmount();}else if(event.key==='Escape'){cancelInterimLotInput();}"
                 class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-cyan-300 focus:border-cyan-600 rounded-lg text-xs font-black text-slate-900 tabular-nums" />
-              <button type="button" onclick="saveInterimLotAmount()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-[11px] font-extrabold shrink-0 transition">Kaydet</button>
+              <button type="button" onclick="saveInterimLotAmount()" data-i18n="save_btn" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-[11px] font-extrabold shrink-0 transition">Kaydet</button>
             </div>
             <div id="interimLotHintText" class="text-[9.5px] font-semibold text-slate-500 tabular-nums"></div>
           </div>
@@ -1182,7 +1182,7 @@
         <div id="operatorBelowKgEditRow" class="hidden items-center gap-1.5 px-1 py-1 bg-amber-50/90 border border-amber-300 rounded-xl">
           <input id="operatorBelowKgEditInput" type="text" inputmode="decimal"
             onkeydown="if(event.key==='Enter'){event.preventDefault();applyOperatorBelowKgEdit();}else if(event.key==='Escape'){cancelOperatorBelowKgEdit();}"
-            placeholder="500+200 veya 700"
+            data-i18n-placeholder="below_kg_edit_ph" placeholder="500+200 veya 700"
             class="flex-1 min-w-0 px-2.5 py-1 bg-white border border-amber-300 focus:border-[#146C53] rounded-lg text-xs font-bold text-slate-900 tabular-nums" />
           <button type="button" onclick="applyOperatorBelowKgEdit()" data-i18n="save_btn" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10.5px] font-extrabold shrink-0 transition">Kaydet</button>
           <button type="button" onclick="cancelOperatorBelowKgEdit()" data-i18n="cancel_btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
@@ -1274,7 +1274,7 @@
           <h3 data-i18n="account_modal_title" class="text-sm font-extrabold text-slate-900">Hesap &amp; Gmail Rol Atamaları</h3>
           <p data-i18n="account_modal_sub" class="text-[10.5px] text-slate-500">Giriş yapan hesapları yönetin ve operatör ataması yapın.</p>
         </div>
-        <button type="button" onclick="closeModal('accountModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
+        <button type="button" onclick="closeModal('accountModal')" data-i18n-aria-label="close_btn" aria-label="Kapat" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
           </svg>
@@ -1298,7 +1298,7 @@
           <button type="button" onclick="toggleBulkOrderPastePanel()" data-i18n="bulk_paste_btn" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0F5C45] border border-emerald-200 text-[10.5px] font-extrabold transition">
             Toplu Yapıştır
           </button>
-          <button type="button" onclick="closeModal('newOrderModal')" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
+          <button type="button" onclick="closeModal('newOrderModal')" data-i18n-aria-label="close_btn" aria-label="Kapat" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
             </svg>
@@ -1308,7 +1308,7 @@
 
       <div id="bulkOrderPastePanel" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
         <label for="bulkOrderPasteInput" data-i18n="bulk_paste_label" class="block text-[10.5px] font-bold text-slate-700">Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)</label>
-        <textarea id="bulkOrderPasteInput" rows="4" placeholder="BARQUETTE PLASTIQUE...	BOBINE SF-PET 340 760...	12.500"
+        <textarea id="bulkOrderPasteInput" rows="4" data-i18n-placeholder="bulk_paste_ph" placeholder="BARQUETTE PLASTIQUE...	BOBINE SF-PET 340 760...	12.500"
           class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900"></textarea>
         <button type="button" onclick="createOrdersFromBulkPaste()" data-i18n="add_pasted_rows_btn" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition">
           Yapıştırılan Satırları Ekle
@@ -1393,6 +1393,7 @@
         account_modal_sub: 'Giriş yapan hesapları yönetin ve operatör ataması yapın.',
         bulk_paste_btn: 'Toplu Yapıştır',
         bulk_paste_label: 'Excel / Liste Satırlarını Yapıştırın (Ürün · Bobin · KG)',
+        bulk_paste_ph: 'BARQUETTE PLASTIQUE...\tBOBINE SF-PET 340 760...\t12.500',
         add_pasted_rows_btn: 'Yapıştırılan Satırları Ekle',
         sync_connecting: 'Bağlanıyor',
         sync_live: 'Canlı',
@@ -1453,6 +1454,8 @@
         article_label: 'ARTICLE THERMOFM (Ürün Adı)',
         artive_label: 'ARTIVE (Bobin / Levha Kodu)',
         ton_label: 'Hedef Tonaj (TON - KG)',
+        interim_lot_label: 'Ara Hedef / Lot Miktarı (KG)',
+        below_kg_edit_ph: '500+200 veya 700',
         create_order_btn: 'Emri Oluştur',
         overall_completion: 'Genel Dönem Gerçekleşmesi',
         notes_unit: (n) => `${n} not`,
@@ -1527,6 +1530,7 @@
         account_modal_sub: 'إدارة الحسابات المسجلة وتعيين المشغلين.',
         bulk_paste_btn: 'لصق جماعي',
         bulk_paste_label: 'الصق أسطر Excel / القائمة (المنتج · البوبين · كغ)',
+        bulk_paste_ph: 'BARQUETTE PLASTIQUE...\tBOBINE SF-PET 340 760...\t12.500',
         add_pasted_rows_btn: 'إضافة الأسطر الملصقة',
         sync_connecting: 'جارٍ الاتصال',
         sync_live: 'مباشر',
@@ -1587,6 +1591,8 @@
         article_label: 'اسم المنتج (ARTICLE THERMOFM)',
         artive_label: 'كود البوبين / اللوح (ARTIVE)',
         ton_label: 'الوزن المستهدف (TON - كغ)',
+        interim_lot_label: 'الهدف المرحلي / كمية الدفعة (كغ)',
+        below_kg_edit_ph: '500+200 أو 700',
         create_order_btn: 'إنشاء الأمر',
         overall_completion: 'نسبة الإنجاز الإجمالية للفترة',
         notes_unit: (n) => `${n} ملاحظة`,
@@ -1608,6 +1614,69 @@
         shift_no_operator_info: 'اختر مربع مشغل لبدء الوردية'
       }
     };
+
+    const ARABIC_TRANSLATION_MAP = {
+      'Üretim başladı': 'بدأ الإنتاج',
+      'Üretim bitti': 'انتهى الإنتاج',
+      'İş emri bitişi': 'نهاية أمر العمل',
+      'Devam ediyor': 'قيد التشغيل',
+      'Başlangıç saati': 'وقت البدء',
+      'Başlangıç': 'البدء',
+      'Bitiş saati': 'وقت الانتهاء',
+      'Bitiş': 'الانتهاء',
+      'İş emri KG girişi': 'إدخال كغ لأمر الإنتاج',
+      'Üretim KG güncellendi': 'تم تحديث كغ الإنتاج',
+      'Sipariş KG güncellendi': 'تم تحديث كغ الطلبية',
+      'İş emri bitenler listesine gitti': 'انتقل أمر الإنتاج إلى قائمة المكتملة',
+      'Yeni iş emri eklendi': 'تمت إضافة أمر إنتاج جديد',
+      'Toplu yapıştır ile iş emri eklendi': 'تمت إضافة أوامر إنتاج باللصق الجماعي',
+      'İş emri sırası değiştirildi': 'تم تغيير ترتيب أمر الإنتاج',
+      'İş emri çöp kutusuna taşındı': 'تم نقل أمر الإنتاج إلى سلة المهملات',
+      'İş emri çöp kutusundan geri alındı': 'تمت استعادة أمر الإنتاج من سلة المهملات',
+      'Ara lot hedefi güncellendi': 'تم تحديث هدف الدفعة المرحلية',
+      'Ara lot temizlendi': 'تم مسح الدفعة المرحلية',
+      'Vardiya notu eklendi': 'تمت إضافة ملاحظة الوردية',
+      'Vardiya notu silindi': 'تم حذف ملاحظة الوردية',
+      'Toplam': 'الإجمالي',
+      'Hedef': 'الهدف',
+      'Sipariş': 'الطلبية',
+      'Yeni sıra': 'الترتيب الجديد',
+      'Saat': 'الساعة'
+    };
+
+    const TURKISH_TRANSLATION_MAP = Object.fromEntries(
+      Object.entries(ARABIC_TRANSLATION_MAP).map(([trText, arText]) => [arText, trText])
+    );
+
+    function translateDynamicTextByLang(rawText, targetLang = currentLang) {
+      let out = String(rawText || '');
+      if (!out) return '';
+      const dict = targetLang === 'ar' ? ARABIC_TRANSLATION_MAP : TURKISH_TRANSLATION_MAP;
+      Object.entries(dict).forEach(([fromStr, toStr]) => {
+        if (!fromStr) return;
+        out = out.split(fromStr).join(toStr);
+      });
+      if (targetLang === 'ar') {
+        out = out.replace(/(\b[\d.,]+)\s*KG\b/gi, '$1 كغ');
+      } else {
+        out = out.replace(/(\b[\d.,]+)\s*كغ/g, '$1 KG');
+      }
+      return out;
+    }
+
+    function getLocalizedNoteText(noteItem, targetLang = currentLang) {
+      if (!noteItem || typeof noteItem !== 'object') return '';
+      const baseText = String(noteItem.text || '');
+      if (!noteItem.lang) {
+        return translateDynamicTextByLang(baseText, targetLang);
+      }
+      if (noteItem.lang === targetLang) {
+        return baseText;
+      }
+      if (targetLang === 'ar' && noteItem.textAr) return String(noteItem.textAr);
+      if (targetLang === 'tr' && noteItem.textTr) return String(noteItem.textTr);
+      return translateDynamicTextByLang(baseText, targetLang);
+    }
 
     const OPERATORS = ['İSA', 'MUHİDDİN', 'KADDUR', 'MUHAMMED'];
     const GMAIL_ADMIN_EMAIL = 'oozzkaankrt@gmail.com';
@@ -5646,7 +5715,7 @@
               ${perms.canDeleteNote ? `<button type="button" onclick="deleteNote(${idx})" class="text-[10px] font-bold text-rose-600 hover:underline">${t('delete_note_btn')}</button>` : ''}
             </div>
           </div>
-          <p class="text-xs font-medium text-slate-800 leading-relaxed">${escapeHtml(n.text)}</p>
+          <p class="text-xs font-medium text-slate-800 leading-relaxed">${escapeHtml(getLocalizedNoteText(n, currentLang))}</p>
         </div>`).join('');
     }
 
@@ -5661,6 +5730,9 @@
         author: String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR'),
         authorEmail: String(currentAccountEmail || '').trim().toLowerCase(),
         text,
+        lang: currentLang,
+        textTr: currentLang === 'tr' ? text : translateDynamicTextByLang(text, 'tr'),
+        textAr: currentLang === 'ar' ? text : translateDynamicTextByLang(text, 'ar'),
         time: formatDateTimeNow()
       });
       if (inputEl) inputEl.value = '';
@@ -5725,6 +5797,10 @@
         const key = el.getAttribute('data-i18n-placeholder');
         if (key) el.setAttribute('placeholder', t(key));
       });
+      document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+        const key = el.getAttribute('data-i18n-aria-label');
+        if (key) el.setAttribute('aria-label', t(key));
+      });
       const langLabel = document.getElementById('langToggleLabel');
       if (langLabel) langLabel.textContent = currentLang === 'tr' ? '🇩🇿' : '🇹🇷';
       document.documentElement.setAttribute('lang', currentLang);
@@ -5738,6 +5814,16 @@
 
     function toggleLanguage() {
       currentLang = currentLang === 'tr' ? 'ar' : 'tr';
+      if (Array.isArray(auditLogs) && auditLogs.length > 0) {
+        auditLogs = auditLogs.map(entry => {
+          if (!entry || typeof entry !== 'object') return entry;
+          return {
+            ...entry,
+            title: translateDynamicTextByLang(entry.title, currentLang),
+            detail: translateDynamicTextByLang(entry.detail, currentLang)
+          };
+        });
+      }
       applyTranslations();
       refreshAllVisibleViewsFromCloud();
       if (!document.getElementById('accountModal')?.classList.contains('hidden')) openAccountModal();
