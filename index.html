@@ -1737,6 +1737,7 @@
     let cloudListenerUnsubscribe = null;
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
+    let isVisibilityRefreshInProgress = false;
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -6039,14 +6040,30 @@
       });
     }
 
-    function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
+    function applySyncSnapshotPayload(data, includeSessionIdentity = false, forceFreshServerSync = false) {
       if (!data || typeof data !== 'object') return;
-      const remoteUpdatedAt = Number(data.updatedAt) || 0;
+      const rawUpdatedAt = data.updatedAt;
+      const remoteUpdatedAt = (rawUpdatedAt && typeof rawUpdatedAt.toMillis === 'function')
+        ? rawUpdatedAt.toMillis()
+        : (Number(rawUpdatedAt) || 0);
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt, lastPushedAtMs);
       const incomingSignature = computeStateSignature(data);
 
-      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+      if (!forceFreshServerSync && (isCloudPushInFlight || hasQueuedCloudPush)) {
+        updateLiveSyncStatusUI('SYNCING');
+        return;
+      }
+      if (!forceFreshServerSync && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6207,9 +6224,12 @@
 
       updateLiveSyncStatusUI('SYNCING');
       try {
-        const { doc, setDoc } = fsMod;
+        const { doc, setDoc, serverTimestamp } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        await setDoc(unifiedDocRef, payload, { merge: true });
+        const cloudWritePayload = typeof serverTimestamp === 'function'
+          ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp() }
+          : payload;
+        await setDoc(unifiedDocRef, cloudWritePayload, { merge: true });
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -6332,14 +6352,56 @@
           saveStateToStorage();
           if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         } else if (document.visibilityState === 'visible') {
-          const latestCached = safeReadLocalCache();
-          if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
+          if (isVisibilityRefreshInProgress) return;
+          isVisibilityRefreshInProgress = true;
+          const blurMsg = currentLang === 'ar' ? 'جارٍ التحديث من الخادم...' : 'Sunucudan güncel veri çekiliyor...';
+          triggerTimedBlurOverlay(blurMsg);
+
+          const finishVisibilityRefresh = () => {
+            isVisibilityRefreshInProgress = false;
+            if (actionBlurTimer) {
+              clearTimeout(actionBlurTimer);
+              actionBlurTimer = null;
+            }
+            isActionBlurActive = false;
+            renderBlurOverlayState();
+          };
+
           if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
             const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-            window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
-              if (snap && snap.exists()) applySyncSnapshotPayload(snap.data(), false);
-            }).catch(() => {});
+            const getDocPromise = typeof window.__fsMod.getDocFromServer === 'function'
+              ? window.__fsMod.getDocFromServer(unifiedDocRef).catch(() => window.__fsMod.getDoc(unifiedDocRef))
+              : window.__fsMod.getDoc(unifiedDocRef);
+
+            getDocPromise
+              .then((snap) => {
+                if (snap && snap.exists()) {
+                  const freshData = snap.data() || {};
+                  const serverMs = (freshData.serverUpdatedAt && typeof freshData.serverUpdatedAt.toMillis === 'function')
+                    ? freshData.serverUpdatedAt.toMillis()
+                    : (Number(freshData.updatedAt) || Date.now());
+                  lastLocalMutationAt = 0;
+                  lastPushedAtMs = 0;
+                  lastPushedPayloadSignature = '';
+                  applySyncSnapshotPayload({ ...freshData, updatedAt: serverMs }, false, true);
+                } else {
+                  const latestCached = safeReadLocalCache();
+                  if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+                }
+              })
+              .catch(() => {
+                const latestCached = safeReadLocalCache();
+                if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+              })
+              .finally(() => {
+                setTimeout(finishVisibilityRefresh, 650);
+              });
+          } else {
+            const latestCached = safeReadLocalCache();
+            if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+            setTimeout(finishVisibilityRefresh, 650);
           }
+
           runPeriodicAuditExpirationCheck();
         }
       });
