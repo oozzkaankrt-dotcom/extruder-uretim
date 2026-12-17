@@ -371,7 +371,6 @@
       text-overflow: ellipsis;
     }
 
-    /* Kilo değerleri boyutunu dengeler */
     #tab-emirler .pending-num-order-3d,
     #tab-emirler .pending-num-prod-3d,
     #tab-emirler .pending-num-rem-warn-3d,
@@ -382,7 +381,6 @@
       letter-spacing: -0.01em;
     }
 
-    /* Çalışan iş emri kartındaki başlık ve rakamları uygun büyüklükte tutar */
     #tab-emirler .order-card-3d-running .running-metric-label,
     #tab-emirler .order-card-3d-running-ended .running-metric-label {
       font-size: 9.5px;
@@ -587,7 +585,6 @@
       }
     }
 
-    /* 4 saniyelik buğulu bekleme katmanı ve dönen yüklenme halkası */
     @keyframes blurSpinnerSpin {
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
@@ -1203,7 +1200,7 @@
             </select>
           </div>
           <div class="relative flex-1 min-w-0">
-            <input id="activeOperatorKgInput" type="text" enterkeyhint="done" autocomplete="on" autocorrect="on" autocapitalize="sentences" spellcheck="true" placeholder="0"
+            <input id="activeOperatorKgInput" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="0"
               onpointerdown="prepareKeyboardFocusForOperatorInput(this, event)"
               onfocus="onSingleOperatorInputFocus(this)"
               onblur="onSingleOperatorInputBlur(this)"
@@ -1816,7 +1813,6 @@
       } catch (e) {}
     }
 
-    /* Belirtilen işlemlerde ekranı 4 saniye buğulayıp dönen yükleniyor simgesini gösterir */
     function renderBlurOverlayState(customMessage = '') {
       try {
         const overlayEl = document.getElementById('actionBlurOverlay');
@@ -3201,16 +3197,12 @@
       showToast(`${activeCfg.name} kilosu güncellendi`);
     }
 
-    function updateOperatorAdditionTapeDisplay(activeCfg, liveInputExpr = null) {
+    /* Üst bantta yalnızca önceki kaydedilmiş ifadeleri gösterir; anlık yazılan rakama '+' eklemez */
+    function updateOperatorAdditionTapeDisplay(activeCfg, liveInputExpr = '') {
       const belowProdEl = document.getElementById('operatorProducedKgBelowDisplay');
       if (!belowProdEl) return;
 
       const order = orders.find(o => o.id === editingOrderId);
-      const isShiftEnded = Boolean(
-        (pendingModalShift && pendingModalShift.status === 'ENDED') ||
-        (order && order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive)
-      );
-
       if (!activeCfg) {
         belowProdEl.textContent = '';
         belowProdEl.classList.add('hidden');
@@ -3218,27 +3210,11 @@
       }
 
       const savedExpr = sanitizeKgExpression(
-        (order && order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field])
-          || draftOperatorKgExpressions[activeCfg.field]
-          || ''
+        (order && order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || ''
       ).replace(/\++$/, '');
-      const opTotalKg = Number(draftOperatorKgValues[activeCfg.field]) || 0;
-      const rawActiveExpr = liveInputExpr !== null
-        ? sanitizeKgExpression(liveInputExpr)
-        : sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || '');
 
-      let displayText = '';
-      if (isShiftEnded) {
-        displayText = savedExpr || rawActiveExpr.replace(/\++$/, '') || (opTotalKg > 0 ? String(opTotalKg) : '');
-      } else if (rawActiveExpr.includes('+')) {
-        const parts = rawActiveExpr.split('+').filter(Boolean);
-        displayText = parts.length > 0 ? `${parts.join('+')}+` : '';
-      } else if (savedExpr) {
-        displayText = savedExpr;
-      }
-
-      belowProdEl.textContent = displayText;
-      belowProdEl.classList.toggle('hidden', !displayText);
+      belowProdEl.textContent = savedExpr;
+      belowProdEl.classList.toggle('hidden', !savedExpr);
     }
 
     function closeEditModalSelectMenu() {
@@ -3656,7 +3632,6 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
-      recordAuditLog('CREATE_ORDER', 'Toplu yapıştır ile iş emri eklendi', `Hedef: ${fmt(item.ton)} KG`, newOrder);
       showToast(`${createdCount} adet iş emri oluşturuldu`);
       triggerTimedBlurOverlay();
     }
@@ -3891,30 +3866,13 @@
 
       if (singleKgInput) {
         const canEditSelected = Boolean(activeCfg) && canOperatorEnterKgOnOrder(order, activeCfg.name);
-        const isShiftEnded = Boolean(
-          !orderStarted ||
-          (pendingModalShift && pendingModalShift.status === 'ENDED') ||
-          (order && order.shiftSession && order.shiftSession.status === 'ENDED' && !order.shiftActive)
-        );
         singleKgInput.readOnly = !canEditSelected;
         singleKgInput.disabled = !canEditSelected;
         singleKgInput.placeholder = canEditSelected
           ? '0'
           : (orderStarted && shiftOwnerOp ? `İzleyici (${shiftOwnerOp} aktif)` : '0');
         if (document.activeElement !== singleKgInput) {
-          if (!canEditSelected || isShiftEnded) {
-            singleKgInput.value = '';
-          } else {
-            const pendingExpr = activeCfg ? sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || '').replace(/\++$/, '') : '';
-            const savedExpr = activeCfg && order ? sanitizeKgExpression(getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '') : '';
-            if (pendingExpr && pendingExpr !== savedExpr) {
-              singleKgInput.value = (savedExpr && pendingExpr.startsWith(`${savedExpr}+`))
-                ? pendingExpr.slice(savedExpr.length + 1)
-                : pendingExpr;
-            } else {
-              singleKgInput.value = '';
-            }
-          }
+          singleKgInput.value = '';
         }
         singleKgInput.setAttribute('aria-disabled', String(!canEditSelected));
         singleKgInput.classList.toggle('bg-slate-100', !canEditSelected);
@@ -3922,7 +3880,7 @@
         singleKgInput.classList.toggle('cursor-not-allowed', !canEditSelected);
       }
 
-      updateOperatorAdditionTapeDisplay(activeCfg);
+      updateOperatorAdditionTapeDisplay(activeCfg, singleKgInput ? singleKgInput.value : '');
 
       OPERATOR_INPUT_CONFIG.forEach(cfg => {
         const cardEl = document.getElementById(cfg.statCardId);
@@ -4037,19 +3995,15 @@
       const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
       if (activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
-        const cleanedExpr = sanitizeKgExpression(inputEl.value).replace(/\++$/, '');
-        const prevSavedExpr = sanitizeKgExpression(getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '');
-        const prevSavedNum = Number(order[activeCfg.field]) || 0;
-        if (cleanedExpr) {
-          const mergedExpr = prevSavedExpr ? `${prevSavedExpr}+${cleanedExpr}` : cleanedExpr;
-          draftOperatorKgValues[activeCfg.field] = parseKgInput(mergedExpr);
-          draftOperatorKgExpressions[activeCfg.field] = mergedExpr;
-          inputEl.value = cleanedExpr;
-        } else {
-          draftOperatorKgValues[activeCfg.field] = prevSavedNum;
-          draftOperatorKgExpressions[activeCfg.field] = prevSavedExpr;
-          inputEl.value = '';
-        }
+        const currentExpr = sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '');
+        const currentNum = currentExpr ? parseKgInput(currentExpr) : (Number(draftOperatorKgValues[activeCfg.field]) || Number(order[activeCfg.field]) || 0);
+        draftOperatorKgValues[activeCfg.field] = currentNum;
+        draftOperatorKgExpressions[activeCfg.field] = currentExpr || (currentNum > 0 ? String(currentNum) : '');
+        order[activeCfg.field] = currentNum;
+        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
+        order.operatorKgExpressions[activeCfg.field] = draftOperatorKgExpressions[activeCfg.field];
+        inputEl.value = '';
+        saveStateToStorage({ skipBackgroundRender: true });
       } else {
         inputEl.value = '';
       }
@@ -4057,6 +4011,7 @@
       updateModalCalculatedTotals();
     }
 
+    /* Kullanıcının yazdığı rakamı '+' eklemeden doğrudan kutuda tutar ve toplamı anlık hesaplar */
     function onSingleOperatorKgInput(inputEl) {
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
@@ -4069,25 +4024,27 @@
         updateModalCalculatedTotals();
         return;
       }
+
       const cleanedExpr = sanitizeKgExpression(inputEl.value);
-      if (inputEl.value !== cleanedExpr) inputEl.value = cleanedExpr;
-      const prevSavedExpr = sanitizeKgExpression((order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || '').replace(/\++$/, '');
+      if (inputEl.value !== cleanedExpr) {
+        inputEl.value = cleanedExpr;
+      }
+
+      const prevSavedExpr = sanitizeKgExpression(
+        (order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || ''
+      ).replace(/\++$/, '');
       const cleanCurrent = cleanedExpr.replace(/\++$/, '');
-      const combinedExpr = prevSavedExpr ? (cleanCurrent ? `${prevSavedExpr}+${cleanCurrent}` : prevSavedExpr) : cleanCurrent;
-      const nextOperatorKg = parseKgInput(combinedExpr);
+      const nextOperatorKg = (prevSavedExpr ? parseKgInput(prevSavedExpr) : 0) + parseKgInput(cleanCurrent);
 
       draftOperatorKgValues[activeCfg.field] = nextOperatorKg;
-      draftOperatorKgExpressions[activeCfg.field] = combinedExpr;
+      draftOperatorKgExpressions[activeCfg.field] = prevSavedExpr
+        ? (cleanCurrent ? `${prevSavedExpr}+${cleanCurrent}` : prevSavedExpr)
+        : cleanCurrent;
 
-      // Operatör kutusundan girilen değeri doğrudan siparişe ve kalıcı depolamaya işle
-      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-        order.operatorKgExpressions = {};
-      }
       order[activeCfg.field] = nextOperatorKg;
-      order.operatorKgExpressions[activeCfg.field] = combinedExpr;
       order.lastActionDateTime = formatDateTimeNow();
 
-      updateOperatorAdditionTapeDisplay(activeCfg, combinedExpr);
+      updateOperatorAdditionTapeDisplay(activeCfg, cleanedExpr);
       updateModalCalculatedTotals();
       saveStateToStorage({ skipBackgroundRender: true });
     }
@@ -4302,7 +4259,7 @@
 
           const statValEl = document.getElementById(targetCfg.statValId);
           if (statValEl) statValEl.textContent = fmt(effectiveTotal);
-          updateOperatorAdditionTapeDisplay(targetCfg, effectiveExpr);
+          updateOperatorAdditionTapeDisplay(targetCfg, '');
           updateModalCalculatedTotals();
         }
 
@@ -6064,19 +6021,6 @@
         return;
       }
       if (!forceFreshServerSync && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
-        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (isCloudPushInFlight || hasQueuedCloudPush) {
-        updateLiveSyncStatusUI('SYNCING');
-        return;
-      }
-      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
