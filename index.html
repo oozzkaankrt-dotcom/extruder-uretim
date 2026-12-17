@@ -1778,7 +1778,7 @@
     let scrollCollapseRaf = null;
     let toastTimer = null;
     let actionBlurTimer = null;
-    const ACTION_BLUR_DURATION_MS = 4000;
+    const ACTION_BLUR_DURATION_MS = 5000;
     let isActionBlurActive = false;
     let isSyncBlurLocked = false;
 
@@ -4750,7 +4750,6 @@
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
       saveStateToStorage();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
-      triggerTimedBlurOverlay();
       return true;
     }
 
@@ -5018,7 +5017,6 @@
       refreshActiveMenus();
       saveStateToStorage();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
-      triggerTimedBlurOverlay();
     }
 
     document.addEventListener('click', (e) => {
@@ -6387,14 +6385,19 @@
           const blurMsg = currentLang === 'ar' ? 'جارٍ التحديث من الخادم...' : 'Sunucudan güncel veri çekiliyor...';
           triggerTimedBlurOverlay(blurMsg);
 
+          const visibilityStartMs = Date.now();
           const finishVisibilityRefresh = () => {
-            isVisibilityRefreshInProgress = false;
-            if (actionBlurTimer) {
-              clearTimeout(actionBlurTimer);
-              actionBlurTimer = null;
-            }
-            isActionBlurActive = false;
-            renderBlurOverlayState();
+            const elapsed = Date.now() - visibilityStartMs;
+            const remaining = Math.max(0, ACTION_BLUR_DURATION_MS - elapsed);
+            setTimeout(() => {
+              isVisibilityRefreshInProgress = false;
+              if (actionBlurTimer) {
+                clearTimeout(actionBlurTimer);
+                actionBlurTimer = null;
+              }
+              isActionBlurActive = false;
+              renderBlurOverlayState();
+            }, remaining);
           };
 
           if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
@@ -6424,12 +6427,12 @@
                 if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
               })
               .finally(() => {
-                setTimeout(finishVisibilityRefresh, 650);
+                finishVisibilityRefresh();
               });
           } else {
             const latestCached = safeReadLocalCache();
             if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
-            setTimeout(finishVisibilityRefresh, 650);
+            finishVisibilityRefresh();
           }
 
           runPeriodicAuditExpirationCheck();
