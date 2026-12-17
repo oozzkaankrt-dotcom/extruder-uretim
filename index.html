@@ -1699,32 +1699,91 @@
     let isApplyingRemoteCloudSnapshot = false;
     let cloudInitializedOnce = false;
     let lastLocalMutationAt = 0;
-    let lastAppliedCloudUpdatedAt = 0;
     let lastConfirmedOrPendingLocalTs = 0;
-    let broadcastChannelSync = null;
-    let localSessionCache = {};
-    let cloudPushDebounceTimer = null;
+    let lastPushedAtMs = 0;
+    let lastPushedPayloadSignature = '';
+    let lastAppliedCloudUpdatedAt = 0;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
+    let cloudPushDebounceTimer = null;
     let cloudListenerUnsubscribe = null;
-    let lastPushedPayloadSignature = '';
-    let lastPushedAtMs = 0;
+    let broadcastChannelSync = null;
+    let localSessionCache = {};
 
-    const t = (key, ...args) => {
-      const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
-      return typeof val === 'function' ? val(...args) : val;
+    // Resolve localized string or template function by key with Turkish fallback
+    function t(key, ...args) {
+      try {
+        const dict = I18N[currentLang] || I18N.tr || {};
+        const fallbackDict = I18N.tr || {};
+        const entry = Object.prototype.hasOwnProperty.call(dict, key)
+          ? dict[key]
+          : fallbackDict[key];
+        if (typeof entry === 'function') return entry(...args);
+        if (typeof entry === 'string') return entry;
+        return String(key || '');
+      } catch (e) {
+        return String(key || '');
+      }
+    }
+
+    // Format numeric values with Turkish thousand/decimal separators (Excel-style)
+    function fmt(num) {
+      const val = Number(num);
+      if (!Number.isFinite(val)) return '0';
+      const rounded = Math.round(val * 1000) / 1000;
+      const hasDecimals = Math.abs(rounded % 1) > 0.0001;
+      try {
+        return rounded.toLocaleString('tr-TR', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: hasDecimals ? 3 : 0
+        });
+      } catch (e) {
+        return String(rounded);
+      }
+    }
+
+    const getProd = (o) => {
+      if (!o || typeof o !== 'object') return 0;
+      const sum = (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
+      return Math.round(sum * 1000) / 1000;
     };
+    const getTon = (o) => Math.max(0, Math.round((Number(o && o.ton) || 0) * 1000) / 1000);
+    const getRest = (o) => Math.round((getTon(o) - getProd(o)) * 1000) / 1000;
 
-    const fmt = (num) => {
-      const n = Number(num || 0);
-      if (!Number.isFinite(n)) return '0';
-      const parts = String(n).split('.');
-      const intPart = Number(parts[0] || 0).toLocaleString('en-US').replace(/,/g, '.');
-      return parts[1] ? `${intPart}.${parts[1]}` : intPart;
-    };
+    // Excel hücre formül motoru: her satırda hücreleri normalize eder, ÜRETİM ve KALAN'ı otomatik türetir
+    function evaluateExcelOrderFormula(order, ts = Date.now()) {
+      if (!order || typeof order !== 'object') return order;
+      const opFields = ['isa', 'muhiddin', 'kaddur', 'muhammed'];
+      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+        order.operatorKgExpressions = {};
+      }
+      opFields.forEach((field) => {
+        const expr = sanitizeKgExpression(order.operatorKgExpressions[field] || '').replace(/\++$/, '');
+        const parsedFromExpr = expr ? parseKgInput(expr) : null;
+        const rawVal = Math.max(0, Math.round((Number(order[field]) || 0) * 1000) / 1000);
+        const cellVal = parsedFromExpr !== null && parsedFromExpr > 0 ? parsedFromExpr : rawVal;
+        order[field] = cellVal;
+        order.operatorKgExpressions[field] = expr || (cellVal > 0 ? String(cellVal) : '');
+      });
+      order.ton = getTon(order);
+      const calculatedProd = getProd(order);
+      const calculatedRest = Math.round((order.ton - calculatedProd) * 1000) / 1000;
+      order.excelCells = {
+        siparis: order.ton,
+        uretim: calculatedProd,
+        kalan: calculatedRest,
+        formulaProd: '=SUM(ISA:MUHAMMED)',
+        formulaRest: '=SIPARIS-URETIM'
+      };
+      const prevTs = Number(order.orderUpdatedAt) || 0;
+      const nextTs = Number(ts) || Date.now();
+      order.orderUpdatedAt = Math.max(prevTs, nextTs);
+      return order;
+    }
 
-    const getProd = (o) => (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
-    const getRest = (o) => (Number(o.ton) || 0) - getProd(o);
+    function syncOrderExcelRow(order, ts = Date.now()) {
+      return evaluateExcelOrderFormula(order, ts);
+    }
 
     const OPERATOR_COLOR_MAP = {
       İSA: '#0072B2',
@@ -2906,6 +2965,7 @@
       if (!Number.isFinite(Number(order.orderUpdatedAt)) || Number(order.orderUpdatedAt) <= 0) {
         order.orderUpdatedAt = Number(order.createdAtMs) > 0 ? Number(order.createdAtMs) : Date.now();
       }
+      syncOrderExcelRow(order, order.orderUpdatedAt);
       if (!order.lastActionDateTime) {
         order.lastActionDateTime = `${order.completedDate || order.createdDate || todayStr} 08:00`;
       }
@@ -5728,18 +5788,16 @@
     function touchOrderMutationTimestamp(order, ts = Date.now()) {
       if (!order || typeof order !== 'object') return ts;
       const effectiveTs = Math.max(Number(ts) || Date.now(), (Number(order.orderUpdatedAt) || 0) + 1);
-      order.orderUpdatedAt = effectiveTs;
+      evaluateExcelOrderFormula(order, effectiveTs);
       return effectiveTs;
     }
 
+    // Excel satır birleştirme (Sheet Merge): her satır kendi en yeni orderUpdatedAt hücresiyle kazanır
     function mergeOrdersWithTimestamp(localList, remoteList, preferLocalOnTie = true) {
       const localArr = Array.isArray(localList) ? localList.map(o => ensureOrderDates({ ...o })) : [];
       const remoteArr = Array.isArray(remoteList) ? remoteList.map(o => ensureOrderDates({ ...o })) : [];
-      if (!remoteArr.length) return localArr;
-      if (!localArr.length) return remoteArr;
-
-      const localById = new Map();
-      localArr.forEach(o => localById.set(String(o.id), o));
+      if (!remoteArr.length) return localArr.map(o => evaluateExcelOrderFormula(o, Number(o.orderUpdatedAt) || Date.now()));
+      if (!localArr.length) return remoteArr.map(o => evaluateExcelOrderFormula(o, Number(o.orderUpdatedAt) || Date.now()));
 
       const remoteById = new Map();
       remoteArr.forEach(o => remoteById.set(String(o.id), o));
@@ -5747,30 +5805,30 @@
       const merged = [];
       const seenIds = new Set();
 
-      // Yerel sırayı koruyarak her emir için bireysel orderUpdatedAt karşılaştırması yap
+      // Yerel satır sırasını koruyarak her emir satırı için en güncel hücre durumunu seç
       localArr.forEach(localOrd => {
         const key = String(localOrd.id);
         seenIds.add(key);
         const remOrd = remoteById.get(key);
         if (!remOrd) {
-          merged.push(localOrd);
+          merged.push(evaluateExcelOrderFormula(localOrd, Number(localOrd.orderUpdatedAt) || Date.now()));
           return;
         }
         const localTs = Number(localOrd.orderUpdatedAt) || 0;
         const remoteTs = Number(remOrd.orderUpdatedAt) || 0;
-        if (remoteTs > localTs || (!preferLocalOnTie && remoteTs === localTs)) {
-          merged.push({ ...remOrd, orderUpdatedAt: Math.max(remoteTs, localTs) });
-        } else {
-          merged.push({ ...localOrd, orderUpdatedAt: Math.max(localTs, remoteTs) });
-        }
+        const winTs = Math.max(localTs, remoteTs);
+        const chosen = (remoteTs > localTs || (!preferLocalOnTie && remoteTs === localTs))
+          ? { ...remOrd }
+          : { ...localOrd };
+        merged.push(evaluateExcelOrderFormula(chosen, winTs));
       });
 
-      // Bulutta yeni eklenmiş emirleri dahil et
+      // Uzak sayfada yeni eklenmiş satırları Excel formülleriyle tabloya ekle
       remoteArr.forEach(remOrd => {
         const key = String(remOrd.id);
         if (seenIds.has(key)) return;
         seenIds.add(key);
-        merged.push(remOrd);
+        merged.push(evaluateExcelOrderFormula(remOrd, Number(remOrd.orderUpdatedAt) || Date.now()));
       });
 
       return merged;
@@ -6045,7 +6103,7 @@
       const effectiveLocalUpdatedAt = getEffectiveLocalMutationTs();
       const incomingSignature = computeStateSignature(data);
 
-      // Daha eski bir yerel veya bulut anlık görüntüsü geldiğinde tam geri sarmayı engelle
+      // Daha eski bir anlık görüntü geldiğinde bile satır bazlı en yeni hücreleri koruyarak birleştir
       if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           isApplyingRemoteCloudSnapshot = true;
