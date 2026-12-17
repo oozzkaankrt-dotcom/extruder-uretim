@@ -144,6 +144,117 @@
       opacity: 1 !important;
       will-change: auto !important;
     }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Rafine UI/UX sayfa ve sekme geçiş animasyonları (60fps GPU-composited) */
+    :root {
+      --ux-ease-out: cubic-bezier(0.2, 0.85, 0.28, 1);
+      --ux-ease-spring: cubic-bezier(0.25, 1.15, 0.45, 1);
+      --ux-page-duration: 320ms;
+      --ux-shift-distance: 22px;
+    }
+
+    @keyframes tabEnterFromRight {
+      0% {
+        opacity: 0;
+        transform: translate3d(var(--ux-shift-distance), 8px, 0) scale(0.992);
+      }
+      60% {
+        opacity: 0.94;
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabEnterFromLeft {
+      0% {
+        opacity: 0;
+        transform: translate3d(calc(var(--ux-shift-distance) * -1), 8px, 0) scale(0.992);
+      }
+      60% {
+        opacity: 0.94;
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabEnterFade {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.994);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes tabContentStagger {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .tab-page-enter-right {
+      animation: tabEnterFromRight var(--ux-page-duration) var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
+
+    .tab-page-enter-left {
+      animation: tabEnterFromLeft var(--ux-page-duration) var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
+
+    .tab-page-enter-fade {
+      animation: tabEnterFade 260ms var(--ux-ease-out) both;
+      will-change: transform, opacity;
+    }
+
+    .tab-page-enter-right > *,
+    .tab-page-enter-left > *,
+    .tab-page-enter-fade > * {
+      animation: tabContentStagger 360ms var(--ux-ease-out) both;
+    }
+
+    .tab-page-enter-right > *:nth-child(2),
+    .tab-page-enter-left > *:nth-child(2),
+    .tab-page-enter-fade > *:nth-child(2) {
+      animation-delay: 45ms;
+    }
+
+    .tab-page-enter-right > *:nth-child(3),
+    .tab-page-enter-left > *:nth-child(3),
+    .tab-page-enter-fade > *:nth-child(3) {
+      animation-delay: 85ms;
+    }
+
+    .nav-btn {
+      transition: transform 220ms var(--ux-ease-out), background-color 220ms ease, color 220ms ease, box-shadow 240ms ease, border-color 220ms ease;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.95);
+    }
+
+    .nav-icon-wrap {
+      transition: transform 300ms var(--ux-ease-spring), background-color 220ms ease, border-color 220ms ease, box-shadow 240ms ease, color 200ms ease;
+    }
+
+    .nav-btn-active .nav-icon-wrap {
+      transform: translateY(-2px) scale(1.05);
+    }
 
     /* Alt navigasyon ikon ve etiket çerçeve stilleri */
     #bottomNavBar .nav-icon-wrap {
@@ -174,6 +285,7 @@
       border-radius: 9999px;
       border: 1px solid #DCE4E0;
       background-color: #F8FAFC;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
     }
 
     #bottomNavBar .nav-btn:hover .nav-label-chip {
@@ -185,6 +297,39 @@
       border: 1px solid #0F5C45;
       background-color: #ECFDF5;
       box-shadow: 0 1px 3px rgba(20, 108, 83, 0.14);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tab-page-enter-right,
+      .tab-page-enter-left,
+      .tab-page-enter-fade,
+      .bottom-sheet-enter,
+      .order-card-expand-enter {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    /* Dokunulan iş emri kartının içinden/konumundan genişleyerek açılan pencere animasyonu */
+    .order-card-expand-enter {
+      transform-origin: var(--expand-origin-x, 50%) var(--expand-origin-y, 50%);
+      animation: expandFromOrderCard 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform, opacity, border-radius;
+    }
+    @keyframes expandFromOrderCard {
+      0% {
+        opacity: 0.12;
+        border-radius: 18px;
+        transform: translate(var(--expand-offset-x, 0px), var(--expand-offset-y, 0px)) scale(var(--expand-scale-x, 0.88), var(--expand-scale-y, 0.22));
+      }
+      65% {
+        opacity: 0.96;
+      }
+      100% {
+        opacity: 1;
+        border-radius: 24px;
+        transform: translate(0px, 0px) scale(1, 1);
+      }
     }
 
     select {
@@ -348,12 +493,12 @@
       transition: none !important;
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(odd) {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F6F9FC 58%, #EEF3F8 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.06);
+      background: linear-gradient(180deg, #FFFFFF 0%, #F1F6FA 58%, #E4ECF4 100%);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 2px rgba(15, 23, 42, 0.08);
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:nth-of-type(even) {
-      background: linear-gradient(180deg, #E2EBF4 0%, #CFDCE9 58%, #BFCFDF 100%);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.78), inset 0 -1.5px 2px rgba(15, 23, 42, 0.14);
+      background: linear-gradient(180deg, #F4F8FC 0%, #E3ECF5 58%, #D4E1EE 100%);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1.5px 2px rgba(15, 23, 42, 0.1);
     }
     #tab-emirler .pending-rows-stack .pending-zebra-row:active {
       transform: none !important;
@@ -375,33 +520,25 @@
       background: linear-gradient(180deg, #167A5E 0%, #146C53 55%, #0D4E3B 100%);
       border-bottom: 1.5px solid #064E3B;
       color: #ECFDF5;
-      text-shadow: none;
+      text-shadow: 0 1px 1px rgba(6, 78, 59, 0.65);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
     #tab-emirler .pending-excel-footer-3d {
       background: linear-gradient(180deg, #E2F3EA 0%, #CBE8D9 100%);
       border-top: 1.5px solid #0F5C45;
       color: #064E3B;
-      text-shadow: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
     #tab-emirler .pending-row-divider + .pending-row-divider {
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid #6BA88A;
     }
     #tab-emirler .pending-v-grid {
-      border-width: 1px !important;
-      border-color: #334155 !important;
+      border-width: 0.75px !important;
+      border-color: rgba(15, 92, 69, 0.52) !important;
     }
     #tab-emirler .pending-v-grid-header {
-      border-width: 1px !important;
-      border-color: rgba(255, 255, 255, 0.45) !important;
-    }
-    #tab-emirler .pending-excel-cell {
-      border-left: 1px solid #334155;
-      border-right: 1px solid #334155;
-    }
-    #tab-emirler .pending-excel-stack-grid {
-      border-collapse: collapse;
+      border-width: 0.75px !important;
+      border-color: rgba(236, 253, 245, 0.42) !important;
     }
     #tab-emirler .excel-drag-row {
       user-select: none;
@@ -443,9 +580,9 @@
       display: block;
       font-size: clamp(8.5px, 2.25vw, 11px);
       line-height: 1.32;
-      font-weight: 700;
+      font-weight: 800;
       color: #0F172A;
-      letter-spacing: 0.01em;
+      letter-spacing: -0.025em;
       text-shadow: none;
       white-space: nowrap;
       overflow-x: auto;
@@ -458,98 +595,7 @@
       display: block;
       width: 100%;
       max-width: 100%;
-      font-size: clamp(7.2px, 1.5vw, 8.4px);
-      line-height: 1.18;
-      font-weight: 500;
-      color: #334155;
-      letter-spacing: normal;
-      text-shadow: none;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: clip;
-    }
-    #tab-emirler .pending-article-sub::-webkit-scrollbar {
-      display: none;
-    }
-    #tab-emirler .coil-dim-highlight {
-      display: inline-block;
-      font-weight: 800;
-      font-size: 1.08em;
-      line-height: inherit;
-      padding: 0 2px;
-      letter-spacing: 0.02em;
-      vertical-align: baseline;
-      color: #0F172A;
-      background: transparent;
-      border-bottom: none;
-      border-radius: 0;
-      box-shadow: none;
-      text-shadow: none;
-    }
-    #tab-emirler .emirler-card-text-clip {
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    #tab-emirler .emirler-header-3d {
-      color: #0F172A;
-      text-shadow: none;
-      letter-spacing: normal;
-    }
-    #tab-emirler .emirler-sub-3d {
-      color: #475569;
-      text-shadow: none;
-    }
-    #tab-emirler .emirler-search-3d {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
-      border: 1px solid #CBD5E1;
-      border-bottom-width: 2px;
-      border-bottom-color: #94A3B8;
-      box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
-    }
-    #tab-emirler .pending-label-3d {
-      color: #475569;
-      font-weight: 700;
-      text-shadow: none;
-    }
-    #tab-emirler .pending-num-order-3d {
-      display: inline;
-      color: #0F172A;
-      font-weight: 700;
-      text-shadow: none;
-      transform: none;
-    }
-    #tab-emirler .pending-num-prod-3d {
-      display: inline;
-      color: #1D4ED8;
-      font-weight: 700;
-      text-shadow: none;
-      transform: none;
-    }
-    #tab-emirler .pending-num-rem-warn-3d {
-      display: inline;
-      color: #DC2626;
-      font-weight: 700;
-      text-shadow: none;
-      transform: none;
-    }
-    #tab-emirler .pending-num-rem-neg-3d {
-      display: inline;
-      color: #DC2626;
-      font-weight: 700;
-      text-shadow: none;
-      transform: none;
-    }
-    #tab-emirler .pending-coil-highlight::-webkit-scrollbar {
-      display: none;
-    }
-    #tab-emirler .pending-article-sub {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      font-size: clamp(7.2px, 1.5vw, 8.4px);
+      font-size: clamp(7px, 1.65vw, 8.5px);
       line-height: 1.18;
       font-weight: 600;
       color: #334155;
@@ -607,42 +653,34 @@
     #tab-emirler .pending-num-order-3d {
       display: inline-block;
       color: #0F172A;
-      font-family: 'Inter', 'Cairo', sans-serif;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
+      font-weight: 800;
       text-shadow: none;
-      transform: none;
+      transform: scaleX(0.95) scaleY(1.03);
+      transform-origin: center center;
     }
     #tab-emirler .pending-num-prod-3d {
       display: inline-block;
       color: #1D4ED8;
-      font-family: 'Inter', 'Cairo', sans-serif;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
+      font-weight: 800;
       text-shadow: none;
-      transform: none;
+      transform: scaleX(0.95) scaleY(1.04);
+      transform-origin: center center;
     }
     #tab-emirler .pending-num-rem-warn-3d {
       display: inline-block;
       color: #DC2626;
-      font-family: 'Inter', 'Cairo', sans-serif;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
+      font-weight: 800;
       text-shadow: none;
-      transform: none;
+      transform: scaleX(0.95) scaleY(1.04);
+      transform-origin: center center;
     }
     #tab-emirler .pending-num-rem-neg-3d {
       display: inline-block;
       color: #DC2626;
-      font-family: 'Inter', 'Cairo', sans-serif;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
+      font-weight: 800;
       text-shadow: none;
-      transform: none;
+      transform: scaleX(0.95) scaleY(1.04);
+      transform-origin: center center;
     }
     #tab-tamamlanan .completed-coil-full {
       display: block;
@@ -687,24 +725,10 @@
     }
     #tab-tamamlanan .completed-excel-header {
       background: linear-gradient(180deg, #DC2626 0%, #B91C1C 55%, #991B1B 100%);
-      border-bottom: 1.5px solid #334155;
+      border-bottom: 2px solid #7F1D1D;
       color: #FFF5F5;
       text-shadow: 0 1px 1px rgba(127, 29, 29, 0.55);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    }
-    #tab-tamamlanan .completed-excel-row {
-      border-bottom: 1px solid #475569;
-    }
-    #tab-tamamlanan .completed-excel-row:last-child {
-      border-bottom: none;
-    }
-    #tab-tamamlanan .completed-excel-cell-v {
-      border-left: 1px solid #475569;
-      border-right: 1px solid #475569;
-    }
-    #tab-tamamlanan .completed-excel-header-v {
-      border-left: 1px solid rgba(255, 255, 255, 0.35);
-      border-right: 1px solid rgba(255, 255, 255, 0.35);
     }
     #tab-tamamlanan .completed-excel-row:nth-of-type(odd) {
       background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
@@ -717,7 +741,7 @@
     }
     #tab-tamamlanan .completed-excel-footer {
       background: linear-gradient(180deg, #FEE2E2 0%, #FECACA 100%);
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid #F87171;
       color: #7F1D1D;
       text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
     }
@@ -846,10 +870,10 @@
 
     <div class="flex items-center gap-1.5 shrink-0">
       <!-- Canlı Senkronizasyon Durum Rozeti -->
-      <span id="liveSyncBadge" title="Canlı Çok Kullanıcılı Senkronizasyon Durumu" class="inline-flex items-center gap-1 bg-white/85 border border-[#B5C9C0] px-2 py-1 rounded-full text-[9.5px] font-extrabold text-slate-600 shadow-2xs transition">
-          <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="liveSyncText" data-i18n-dynamic="sync_connecting">Bağlanıyor</span>
-        </span>
+      <span id="liveSyncBadge" onclick="forceManualCloudRefresh()" title="Canlı Senkronizasyon Durumu · Yenilemek için dokunun" class="cursor-pointer inline-flex items-center gap-1 bg-white/85 border border-[#B5C9C0] px-2 py-1 rounded-full text-[9.5px] font-extrabold text-slate-600 shadow-2xs transition">
+        <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="liveSyncText" data-i18n-dynamic="sync_connecting">Bağlanıyor</span>
+      </span>
       <!-- Rol / Hesap Rozeti -->
       <button id="headerRoleBtn" type="button" onclick="openAccountModal()" title="Rol & Hesap Seçimi" class="inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition">
         <span class="w-1.5 h-1.5 rounded-full bg-[#146C53]"></span>
@@ -1288,7 +1312,7 @@
             placeholder="500+200 veya 700"
             class="flex-1 min-w-0 px-2.5 py-1 bg-white border border-amber-300 focus:border-[#146C53] rounded-lg text-xs font-bold text-slate-900 tabular-nums" />
           <button type="button" onclick="applyOperatorBelowKgEdit()" data-i18n="save_btn" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10.5px] font-extrabold shrink-0 transition">Kaydet</button>
-          <button type="button" onclick="cancelOperatorBelowKgEdit()" data-i18n="cancel_btn" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
+          <button type="button" onclick="cancelOperatorBelowKgEdit()" data-i18n="cancel_btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10.5px] font-bold shrink-0 transition">İptal</button>
         </div>
 
         <!-- Single Unified Operator Selector + KG Input Row -->
@@ -2022,30 +2046,6 @@
       } catch (e) {}
     }
 
-    function notifyNewWorkOrderAdded(order) {
-      const title = currentLang === 'ar' ? 'أمر إنتاج جديد' : 'Yeni İş Emri Eklendi';
-      const orderNoText = order && order.orderNo ? `#${order.orderNo}` : '';
-      const articleText = order && order.article ? String(order.article) : '';
-      const tonText = order && order.ton ? `${fmt(order.ton)} KG` : '';
-      const body = currentLang === 'ar'
-        ? `${orderNoText} - ${articleText} (${tonText})`.trim()
-        : `${orderNoText} · ${articleText} (${tonText})`.trim();
-
-      try {
-        if ('Notification' in window) {
-          if (Notification.permission === 'granted') {
-            new Notification(title, { body, tag: 'extruder-new-order' });
-          } else if (Notification.permission !== 'denied') {
-            Notification.requestPermission().then((perm) => {
-              if (perm === 'granted') {
-                new Notification(title, { body, tag: 'extruder-new-order' });
-              }
-            }).catch(() => {});
-          }
-        }
-      } catch (e) {}
-    }
-
     function formatClockTime() {
       const now = new Date();
       return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -2213,8 +2213,16 @@
         const el = document.getElementById(id);
         if (el) el.textContent = String(val);
       };
+      setTxt('auditLogCountBadge', hCount);
+      setTxt('trashBinCountBadge', tCount);
       setTxt('subTabHistoryCount', hCount);
       setTxt('subTabTrashCount', tCount);
+    }
+
+    function openAuditAndTrashView(subTab = 'HISTORY') {
+      activeAuditTrashSubTab = subTab === 'TRASH' ? 'TRASH' : 'HISTORY';
+      switchTab('gecmis-cop');
+      setAuditTrashSubTab(activeAuditTrashSubTab);
     }
 
     function setAuditTrashSubTab(subTab) {
@@ -3762,50 +3770,7 @@
       updateModalCalculatedTotals();
     }
 
-    function onManualMetricInput(metricType = '') {
-      const order = orders.find(o => o.id === editingOrderId);
-      if (!order) {
-        updateModalCalculatedTotals();
-        return;
-      }
-      if (metricType === 'TON') {
-        const inputEl = document.getElementById('manualTonInput');
-        if (inputEl && inputEl.value !== '') {
-          const parsedTon = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
-          order.ton = Math.round(parsedTon * 1000) / 1000;
-          order.lastActionDateTime = formatDateTimeNow();
-          updateModalCalculatedTotals();
-          saveStateToStorage({ skipBackgroundRender: true });
-          return;
-        }
-      } else if (metricType === 'PROD') {
-        const inputEl = document.getElementById('manualProdInput');
-        if (inputEl && inputEl.value !== '') {
-          const parsedProd = Math.max(0, parseFloat(String(inputEl.value).replace(',', '.')) || 0);
-          const roundedProd = Math.round(parsedProd * 1000) / 1000;
-          const activeOpName = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
-            ? pendingModalShift.operator
-            : (getActiveOperatorName(order) || 'İSA');
-          const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === activeOpName) || OPERATOR_INPUT_CONFIG[0];
-          const otherOpsTotal = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => {
-            if (cfg.field === targetCfg.field) return sum;
-            return sum + (Number(order[cfg.field]) || 0);
-          }, 0);
-          const adjustedOpKg = Math.max(0, Math.round((roundedProd - otherOpsTotal) * 1000) / 1000);
-          if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-            order.operatorKgExpressions = {};
-          }
-          order[targetCfg.field] = adjustedOpKg;
-          order.operatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
-          draftOperatorKgValues[targetCfg.field] = adjustedOpKg;
-          draftOperatorKgExpressions[targetCfg.field] = adjustedOpKg > 0 ? String(adjustedOpKg) : '';
-          order.lastActionDateTime = formatDateTimeNow();
-          syncModalOperatorRowsUI();
-          updateModalCalculatedTotals();
-          saveStateToStorage({ skipBackgroundRender: true });
-          return;
-        }
-      }
+    function onManualMetricInput() {
       updateModalCalculatedTotals();
     }
 
@@ -3840,7 +3805,6 @@
       const line = String(rawLine || '').trim();
       if (!line) return null;
 
-      // Önce sondaki sayısal KG değerini ayrıştır (örn: 10.147, 61.200, 60 000, 3,5 veya 25920)
       let working = line;
       let ton = 0;
       const trailingNumMatch = working.match(/(?:\t|\s{2,}|;\s*|\|\s*)(\d{1,3}(?:[.\s]\d{3})+|\d[\d.,]*)\s*(?:kg)?\s*$/i);
@@ -3849,10 +3813,7 @@
         working = working.slice(0, trailingNumMatch.index).trim();
       }
 
-      // Baştaki sıra numarasını temizle (örn: "31\tBARQUETTE..." veya "31 BARQUETTE...")
       working = working.replace(/^\s*\d{1,4}(?:\t|\s{2,}|\s+(?=[A-ZÇĞİÖŞÜa-zçğıöşü]))/u, '').trim();
-
-      // SILICONE ve sonrasını temizle
       working = working.replace(/\bSILICONE\b.*$/i, '').trim();
 
       const tabParts = working.split(/\t+/).map(p => p.trim()).filter(Boolean);
@@ -3888,7 +3849,6 @@
       const raw = String(rawNumStr ?? '').trim();
       if (!raw) return 0;
 
-      // Örnek: "60 000" veya "1 250 000" -> boşluklu binlik ayracı
       if (/^\d{1,3}(?:\s\d{3})+$/.test(raw)) {
         const cleanedSpacedInt = Number(raw.replace(/\s+/g, ''));
         return Number.isFinite(cleanedSpacedInt) && cleanedSpacedInt >= 0 ? cleanedSpacedInt : 0;
@@ -3896,19 +3856,16 @@
 
       const s = raw.replace(/\s+/g, '');
 
-      // Örnek: "10.147", "61.200", "3.420", "1.203" -> 3 haneli noktalı binlik/tam KG formatı
       if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) {
         const cleanedInt = Number(s.replace(/\./g, ''));
         return Number.isFinite(cleanedInt) && cleanedInt >= 0 ? cleanedInt : 0;
       }
 
-      // Tek nokta ve tam 3 basamak varsa (örn. "6.131") bunu 6131 tam KG olarak oku
       if (/^\d+\.\d{3}$/.test(s)) {
         const cleanedThreeDecimal = Number(s.replace('.', ''));
         return Number.isFinite(cleanedThreeDecimal) && cleanedThreeDecimal >= 0 ? cleanedThreeDecimal : 0;
       }
 
-      // Virgüllü veya ondalıklı ifadeler (örn. "3,5" -> 3.5)
       return parseKgInput(s);
     }
 
@@ -4055,7 +4012,6 @@
       const targetOp = String(opName || (pendingModalShift && pendingModalShift.operator) || shiftOwnerOp || '').trim();
       if (!targetOp || !OPERATORS.includes(targetOp)) return false;
 
-      // Çalışan iş emrinde yalnızca iş emrini başlatan çalışan operatör veri girişi yapabilir
       if (shiftOwnerOp && targetOp !== shiftOwnerOp) {
         return false;
       }
@@ -4112,22 +4068,18 @@
       if (editMetricsBtn) {
         editMetricsBtn.disabled = !canEditOrDeleteByGmail;
         editMetricsBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-        editMetricsBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
       }
       if (deleteOrderBtn) {
         deleteOrderBtn.disabled = !canEditOrDeleteByGmail;
         deleteOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-        deleteOrderBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
       }
       if (restartOrderBtn) {
         restartOrderBtn.disabled = !canRestartByGmail;
         restartOrderBtn.classList.toggle('opacity-50', !canRestartByGmail);
-        restartOrderBtn.classList.toggle('cursor-not-allowed', !canRestartByGmail);
       }
       if (finishOrderBtn) {
         finishOrderBtn.disabled = !canEditOrDeleteByGmail;
         finishOrderBtn.classList.toggle('opacity-50', !canEditOrDeleteByGmail);
-        finishOrderBtn.classList.toggle('cursor-not-allowed', !canEditOrDeleteByGmail);
       }
 
       const periodEl = document.getElementById('editModalPeriod');
@@ -4231,7 +4183,6 @@
 
     function syncModalOperatorRowsUI() {
       const order = orders.find(o => o.id === editingOrderId);
-      const perms = getUserPermissions();
       const orderStarted = isOrderStartedForKgInput(order);
       const shiftOwnerOp = getActiveShiftOwnerOperator(order);
       const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : '');
@@ -4741,7 +4692,7 @@
       }
     }
 
-    function showLowRemainingFinishChoice(remainingKg = 0) {
+    function showLowRemainingFinishChoice() {
       const order = orders.find(o => o.id === (pendingFinishDecisionOrderId ?? editingOrderId));
       if (order) {
         pendingFinishDecisionOrderId = order.id;
@@ -4822,7 +4773,6 @@
     }
 
     function performNormalOperatorShiftEnd(order, selectedOp, selectEl) {
-      const perms = getUserPermissions();
       const op = selectedOp || getShiftPickerOperator(order);
       const nowClock = formatClockTime();
       const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
@@ -4914,78 +4864,12 @@
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      if (enteredShiftKg > 0) {
+      if (enteredShiftKg > 0 && targetCfg) {
         recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
       }
       recordAuditLog('SHIFT_END', 'İş emri bitişi', `${op} · Bitiş saati: ${nowClock}`, order, 0, op);
       saveStateToStorage();
       showToast(t('shift_ended_toast', op, nowClock));
-    }
-
-    function saveOrderEdits() {
-      const order = orders.find(o => o.id === editingOrderId);
-      if (!order) {
-        closeModal('editModal');
-        return;
-      }
-
-      const perms = getUserPermissions();
-      if (perms.isBlockedByAnotherActiveOperator) {
-        showToast(`Aktif iş emrinde ${perms.activeRunningOperator} çalışıyor · Şu an İzleyici modundasınız`);
-        return;
-      }
-      if (isEditingMetricsMode && canEditOrDeleteOrderByGmail()) {
-        const manualTon = parseFloat(document.getElementById('manualTonInput')?.value);
-        if (Number.isFinite(manualTon) && manualTon > 0) {
-          order.ton = Math.round(manualTon * 1000) / 1000;
-        }
-      }
-
-      if (perms.canEditKg) {
-        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
-          order.operatorKgExpressions = {};
-        }
-        OPERATOR_INPUT_CONFIG.forEach(cfg => {
-          const canEditThisOp = perms.isManagement || perms.isTechnician || (perms.mappedOperator === cfg.name);
-          if (!canEditThisOp) return;
-          const prevVal = Number(order[cfg.field]) || 0;
-          const numericVal = Number(draftOperatorKgValues[cfg.field]) || 0;
-          const cleanedExpr = sanitizeKgExpression(draftOperatorKgExpressions[cfg.field] || '').replace(/\++$/, '');
-          order[cfg.field] = numericVal;
-          order.operatorKgExpressions[cfg.field] = cleanedExpr || (numericVal > 0 ? String(numericVal) : '');
-          if (numericVal !== prevVal && numericVal > 0) {
-            const deltaKg = Math.max(0, Math.round((numericVal - prevVal) * 1000) / 1000);
-            recordAuditLog(
-              'KG_ENTRY',
-              'İş emri KG girişi',
-              `${cfg.name}: ${deltaKg > 0 ? `+${fmt(deltaKg)} KG · ` : ''}Toplam: ${fmt(numericVal)} KG`,
-              order,
-              deltaKg > 0 ? deltaKg : numericVal,
-              cfg.name
-            );
-          }
-        });
-      }
-
-      const seqInput = document.getElementById('editOrderNoInput');
-      if (seqInput && perms.canReorderOrders && getWorkStatus(order) !== 'RUNNING') {
-        const nextNo = parseInt(seqInput.value, 10);
-        if (Number.isFinite(nextNo) && nextNo >= 1) {
-          normalizeOrderNumbers(order.id, nextNo);
-        }
-      }
-
-      const savedTotalProd = getProd(order);
-      order.lastActionDateTime = formatDateTimeNow();
-      closeModal('editModal');
-      updateHeaderRoleUI();
-      renderOrders();
-      renderCompletedOrders();
-      if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
-      if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
-      if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
-      saveStateToStorage();
-      performNormalOperatorShiftEnd(order, selectedOp, selectEl);
     }
 
     function deleteEditingOrder() {
@@ -5374,7 +5258,6 @@
         if (idx !== -1) {
           const [moved] = active.splice(idx, 1);
           const targetIdx = Math.max(0, Math.min(active.filter(o => !runningOrder || o.id !== runningOrder.id).length, Math.floor(Number(desiredNo) || 1) - 1));
-          // Kullanıcı 1. sırayı değiştirdiyse eski "restartedFromCompleted" sabitlemesini kaldır ki #1 tek ve istenen emir olsun
           if (targetIdx === 0 || (restartedFirstOrder && moved.id !== restartedFirstOrder.id && targetIdx === 0)) {
             active.forEach(o => { o.restartedFromCompleted = false; });
             moved.restartedFromCompleted = false;
@@ -5403,7 +5286,6 @@
         active.splice(0, active.length, ...ordered);
       }
 
-      // Bekleyen emirler için #1'den başlayarak her emre benzersiz tek bir sıra numarası ver
       let seq = 1;
       active.forEach((o) => {
         if (getWorkStatus(o) === 'RUNNING') {
@@ -5725,7 +5607,7 @@
       applyExcelRowMove(sourceId, targetId, placeAfter);
     }
 
-    function handleOrderDragEnd(event) {
+    function handleOrderDragEnd() {
       draggedOrderId = null;
       clearDragHoverClasses();
     }
@@ -5935,7 +5817,7 @@
         if (isCompactListItem && !isExpanded) {
           const remNum3dClass = rest < 0 ? 'pending-num-rem-neg-3d' : 'pending-num-rem-warn-3d';
           const prodNum3dClass = rest <= 150 ? 'pending-num-rem-neg-3d' : 'pending-num-prod-3d';
-          const rowCellBorderClass = 'border-[#334155]';
+          const rowCellBorderClass = 'border-[#B7DEC9]';
           return `
           <div data-order-card-id="${o.id}"
             draggable="${canDragCard ? 'true' : 'false'}"
@@ -5948,7 +5830,7 @@
             onclick="if(!longPressTriggeredFlag){toggleIdleOrderDetailView(event, ${o.id});}"
             class="pending-row-divider pending-zebra-row excel-drag-row rounded-none p-0 cursor-grab active:cursor-grabbing transition min-h-[38px] sm:min-h-[42px] flex items-stretch">
             <div class="flex items-stretch w-full min-w-0">
-              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] bg-emerald-50/75">
+              <div onclick="event.stopPropagation()" class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid bg-emerald-50/75">
                 <div class="inline-flex items-center justify-center w-full h-full pending-seq-3d">
                   <input type="number" inputmode="numeric" min="1" value="${o.orderNo}"
                     onchange="updateOrderNumberInline(${o.id}, this.value)"
@@ -5957,7 +5839,7 @@
                 </div>
               </div>
 
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center border-r border-[#334155]">
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center">
                 <div class="flex items-center gap-1.5 min-w-0 w-full">
                   <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                   <div class="min-w-0 flex-1 overflow-hidden">
@@ -5968,13 +5850,13 @@
               </div>
 
               <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] tabular-nums">
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r ${rowCellBorderClass} pending-col-order-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-order-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight pending-num-order-3d whitespace-nowrap">${orderCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none border-r ${rowCellBorderClass} pending-col-prod-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-prod-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight ${prodNum3dClass} whitespace-nowrap">${prodCellText}</span>
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center leading-none pending-col-rem-3d min-w-0">
+                <div class="py-1 px-0.5 flex items-center justify-center leading-none ltr:border-l rtl:border-r ${rowCellBorderClass} pending-col-rem-3d min-w-0">
                   <span class="text-[8.5px] sm:text-[10px] tracking-tight ${remNum3dClass} whitespace-nowrap">${remCellText}</span>
                 </div>
               </div>
@@ -6068,12 +5950,12 @@
       const excelHeaderRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-header-3d text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
-            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid-header text-[7.5px]">#</div>
+            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate">ARTIVE / ARTICLE</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_order'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_prod'))}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid-header truncate">${escapeHtml(t('metric_rem'))}</span>
             </div>
           </div>`
         : '';
@@ -6081,12 +5963,12 @@
       const excelFooterRowHtml = remainingCardsHtml
         ? `
           <div class="flex items-stretch pending-excel-footer-3d text-[8px] sm:text-[9px] font-black tabular-nums select-none">
-            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-[#334155] text-[8px] text-[#0F5C45]">Σ</div>
-            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase border-r border-[#334155]">${escapeHtml(t('yearly_grand_total_short'))}</div>
+            <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center ltr:border-r rtl:border-l pending-v-grid text-[8px] text-[#0F5C45]">Σ</div>
+            <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#064E3B] uppercase">${escapeHtml(t('yearly_grand_total_short'))}</div>
             <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-              <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
-              <span class="py-1 px-0.5 flex items-center justify-center ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#064E3B] whitespace-nowrap">${fmt(remTotalOrderKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid text-[#1D4ED8] whitespace-nowrap">${fmt(remTotalProdKg)}</span>
+              <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r pending-v-grid ${remFooterDiffClass} whitespace-nowrap">${fmt(remTotalDiffKg)}</span>
             </div>
           </div>`
         : '';
@@ -6276,12 +6158,12 @@
           return `
             <div data-completed-card-id="${o.id}"
               onclick="toggleCompletedOrderExpand(event, ${o.id})"
-              class="completed-excel-row cursor-pointer transition flex items-stretch min-h-[36px] sm:min-h-[40px]">
-              <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#475569] bg-slate-100/70 text-[8.5px] sm:text-[9.5px] font-black text-slate-700 tabular-nums">
+              class="completed-excel-row border-b border-slate-200/90 last:border-b-0 cursor-pointer transition flex items-stretch min-h-[36px] sm:min-h-[40px]">
+              <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-slate-200/90 bg-slate-100/70 text-[8.5px] sm:text-[9.5px] font-black text-slate-700 tabular-nums">
                 ${rowIdx + 1}
               </div>
 
-              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center gap-1.5 border-r border-[#475569]">
+              <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 ring-1 ring-white"></span>
                 <div class="min-w-0 flex-1 overflow-hidden">
                   <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${escapeHtml(o.artive || '-')}</span>
@@ -6290,13 +6172,13 @@
               </div>
 
               <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] tabular-nums text-[8.5px] sm:text-[10px] font-extrabold">
-                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-slate-900 whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 text-slate-900 whitespace-nowrap">
                   ${fmt(o.ton)}
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center border-r border-[#475569] text-[#146C53] whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 text-[#146C53] whitespace-nowrap">
                   ${fmt(prod)}
                 </div>
-                <div class="py-1 px-0.5 flex items-center justify-center ${remNumClass} whitespace-nowrap">
+                <div class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-slate-200/90 ${remNumClass} whitespace-nowrap">
                   ${fmt(rest)}
                 </div>
               </div>
@@ -6404,26 +6286,26 @@
 
             <div class="completed-excel-sheet flex flex-col">
               <div class="flex items-stretch completed-excel-header text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-white/35">#</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/35">ARTIVE / ARTICLE</div>
+                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-red-950/35">#</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate">ARTIVE / ARTICLE</div>
                 <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_order'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/35 truncate">${escapeHtml(t('metric_prod'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_order'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_prod'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-red-950/35 truncate">${escapeHtml(t('metric_rem'))}</span>
                 </div>
               </div>
 
-              <div class="divide-y divide-[#475569]">
+              <div class="divide-y divide-slate-200/90">
                 ${cardsHtml}
               </div>
 
               <div class="flex items-stretch completed-excel-footer text-[8.5px] sm:text-[9.5px] font-black tabular-nums select-none">
-                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[8.5px]">Σ</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase border-r border-[#334155]">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
+                <div class="w-[22px] sm:w-[26px] shrink-0 py-1 px-0.5 flex items-center justify-center ltr:border-r rtl:border-l border-rose-300 text-[8.5px]">Σ</div>
+                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate uppercase">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[124px] sm:w-[154px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-slate-900 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-[#334155] text-[#146C53] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center ${footerDiffClass} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 text-slate-900 whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 text-[#146C53] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center ltr:border-l rtl:border-r border-rose-300 ${footerDiffClass} whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
             </div>
@@ -6791,7 +6673,6 @@
 
     const STORAGE_KEY = 'extruder_app_state_v1';
     const GMAIL_SESSION_STORAGE_KEY = 'extruder_gmail_session_v1';
-    // APK ve Web'in aynı bulut veritabanına bağlanması için sabit proje ayarları:
     const FIXED_SHARED_APP_ID = 'extruder-1';
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
     const FALLBACK_FIREBASE_CONFIG = {
@@ -6810,7 +6691,6 @@
     let isApplyingRemoteCloudSnapshot = false;
     let cloudCollectionsUnsubscribers = [];
     let cloudInitializedOnce = false;
-    let hasRemoteCloudDataLoaded = false;
     let lastLocalMutationAt = 0;
     let lastAppliedCloudUpdatedAt = 0;
     let broadcastChannelSync = null;
@@ -6820,17 +6700,11 @@
     let hasQueuedCloudPush = false;
     let ordersSearchDebounceTimer = null;
     let completedSearchDebounceTimer = null;
-    let isCompletedTabDirty = true;
 
     function refreshAllVisibleViewsFromCloud() {
       updateHeaderRoleUI();
       if (!document.getElementById('tab-emirler')?.classList.contains('hidden')) renderOrders();
-      if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) {
-        renderCompletedOrders();
-        isCompletedTabDirty = false;
-      } else {
-        isCompletedTabDirty = true;
-      }
+      if (!document.getElementById('tab-tamamlanan')?.classList.contains('hidden')) renderCompletedOrders();
       if (!document.getElementById('tab-ozet')?.classList.contains('hidden')) renderSummary('ALL');
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       if (!document.getElementById('tab-raporlar')?.classList.contains('hidden')) renderReports();
@@ -7028,22 +6902,22 @@
       if (!badgeEl || !dotEl || !textEl) return;
 
       if (state === 'LIVE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
+        badgeEl.className = 'cursor-pointer inline-flex items-center gap-1 bg-emerald-50/95 border border-emerald-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-[#0F5C45] shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_live');
         textEl.textContent = customLabel || t('sync_live');
       } else if (state === 'SYNCING') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
+        badgeEl.className = 'cursor-pointer inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
         textEl.textContent = customLabel || t('sync_syncing');
       } else if (state === 'OFFLINE') {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
+        badgeEl.className = 'cursor-pointer inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
       } else {
-        badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
+        badgeEl.className = 'cursor-pointer inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
         textEl.textContent = customLabel || t('sync_connecting');
@@ -7075,20 +6949,19 @@
       });
     }
 
-    function applySyncSnapshotPayload(data, includeSessionIdentity = false) {
+    function applySyncSnapshotPayload(data, includeSessionIdentity = false, forceRemoteOverride = false) {
       if (!data || typeof data !== 'object') return;
 
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
       const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt);
 
-      // Yerel değişiklik buluttaki anlık görüntüden daha yeniyse eski uzaktan verinin üzerine yazmasını engelle
-      if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
+      if (!forceRemoteOverride && !isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
 
-      if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+      if (!forceRemoteOverride && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -7097,6 +6970,9 @@
       try {
         if (remoteUpdatedAt > 0) {
           lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        }
+        if (forceRemoteOverride && remoteUpdatedAt > 0) {
+          lastLocalMutationAt = remoteUpdatedAt;
         }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders.map(o => ensureOrderDates({ ...o }));
@@ -7140,6 +7016,11 @@
             document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
           }
         }
+
+        const syncedSnapshot = buildSyncSnapshotPayload();
+        syncedSnapshot.updatedAt = remoteUpdatedAt || Date.now();
+        safeWriteLocalCache(syncedSnapshot);
+
         const isEditModalOpen = !document.getElementById('editModal')?.classList.contains('hidden');
         if (!isEditModalOpen) {
           refreshAllVisibleViewsFromCloud();
@@ -7289,6 +7170,67 @@
       }
     }
 
+    async function forceManualCloudRefresh() {
+      updateLiveSyncStatusUI('SYNCING', 'Yenileniyor');
+      if (!cloudSyncDb || !cloudSyncUser) {
+        await initRealtimeCloudSync();
+        return;
+      }
+      const fsMod = window.__fsMod;
+      if (!fsMod || typeof fsMod.doc !== 'function' || typeof fsMod.getDoc !== 'function') {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
+      try {
+        const { doc, getDoc, collection, getDocs } = fsMod;
+        const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+        const metaDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
+        const listsDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
+        const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
+
+        const [unifiedSnap, metaSnap, listsSnap, ordersSnap] = await Promise.all([
+          getDoc(unifiedDocRef).catch(() => null),
+          getDoc(metaDocRef).catch(() => null),
+          getDoc(listsDocRef).catch(() => null),
+          getDocs(ordersCol).catch(() => null)
+        ]);
+
+        const combined = {};
+        if (unifiedSnap && unifiedSnap.exists()) {
+          Object.assign(combined, unifiedSnap.data() || {});
+        }
+        if (metaSnap && metaSnap.exists()) {
+          Object.assign(combined, metaSnap.data() || {});
+        }
+        if (listsSnap && listsSnap.exists()) {
+          Object.assign(combined, listsSnap.data() || {});
+        }
+        if (ordersSnap && !ordersSnap.empty) {
+          const colOrders = [];
+          ordersSnap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d && typeof d === 'object') {
+              const { _syncUpdatedAt, ...cleanOrd } = d;
+              colOrders.push(ensureOrderDates(cleanOrd));
+            }
+          });
+          if (colOrders.length > 0 && (!Array.isArray(combined.orders) || combined.orders.length === 0)) {
+            combined.orders = colOrders;
+          }
+        }
+
+        if (Object.keys(combined).length > 0) {
+          combined.updatedAt = Number(combined.updatedAt) || Date.now();
+          applySyncSnapshotPayload(combined, false, true);
+          showToast('Bulut verileri güncellendi');
+        } else {
+          updateLiveSyncStatusUI('LIVE');
+        }
+      } catch (e) {
+        updateLiveSyncStatusUI('LIVE');
+      }
+    }
+
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
       try {
@@ -7307,13 +7249,14 @@
         ]);
         window.__fsMod = fsMod;
 
-        const fbApp = appMod.initializeApp(firebaseConfig);
+        const existingApps = typeof appMod.getApps === 'function' ? appMod.getApps() : [];
+        const fbApp = existingApps.length > 0 ? existingApps[0] : appMod.initializeApp(firebaseConfig);
         cloudSyncAuth = authMod.getAuth(fbApp);
         cloudSyncDb = fsMod.getFirestore(fbApp);
 
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await authMod.signInWithCustomToken(cloudSyncAuth, __initial_auth_token);
-        } else {
+        } else if (!cloudSyncAuth.currentUser) {
           await authMod.signInAnonymously(cloudSyncAuth);
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
@@ -7329,22 +7272,41 @@
           return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
         };
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+        const metaDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
+        const listsDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
         const ordersCol = collection(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_orders');
-        const [unifiedSnap, initialSnap] = await Promise.all([
+
+        const [unifiedSnap, metaSnap, listsSnap, initialSnap] = await Promise.all([
           getDoc(unifiedDocRef).catch((err) => isPermissionDeniedError(err) ? null : null),
+          getDoc(metaDocRef).catch((err) => isPermissionDeniedError(err) ? null : null),
+          getDoc(listsDocRef).catch((err) => isPermissionDeniedError(err) ? null : null),
           getDocs(ordersCol).catch((err) => isPermissionDeniedError(err) ? null : null)
         ]);
 
-        const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
+        const mergedRemoteInitial = {};
+        if (unifiedSnap && unifiedSnap.exists()) {
+          Object.assign(mergedRemoteInitial, unifiedSnap.data() || {});
+        }
+        if (metaSnap && metaSnap.exists()) {
+          Object.assign(mergedRemoteInitial, metaSnap.data() || {});
+        }
+        if (listsSnap && listsSnap.exists()) {
+          Object.assign(mergedRemoteInitial, listsSnap.data() || {});
+        }
+
+        const hasUnifiedDoc = Boolean(Array.isArray(mergedRemoteInitial.orders) && mergedRemoteInitial.orders.length > 0);
         const hasOrdersCol = Boolean(initialSnap && !initialSnap.empty);
 
         if (!hasUnifiedDoc && !hasOrdersCol && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
         } else {
-          hasRemoteCloudDataLoaded = true;
+          const remoteTs = Number(mergedRemoteInitial.updatedAt) || 0;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
+          const shouldForceRemoteOnStart = remoteTs > 0 && (localTs === 0 || remoteTs >= localTs);
+
           if (hasUnifiedDoc) {
-            applySyncSnapshotPayload(unifiedSnap.data(), false);
+            applySyncSnapshotPayload(mergedRemoteInitial, false, shouldForceRemoteOnStart);
           } else if (hasOrdersCol) {
             const remoteInitialOrders = [];
             initialSnap.forEach((docSnap) => {
@@ -7355,28 +7317,22 @@
               }
             });
             if (remoteInitialOrders.length > 0) {
-              isApplyingRemoteCloudSnapshot = true;
-              try {
-                orders = remoteInitialOrders;
-                normalizeOrderNumbers();
-                safeWriteLocalCache(buildSyncSnapshotPayload());
-                refreshAllVisibleViewsFromCloud();
-              } finally {
-                isApplyingRemoteCloudSnapshot = false;
-              }
+              applySyncSnapshotPayload({ ...mergedRemoteInitial, orders: remoteInitialOrders, updatedAt: remoteTs || Date.now() }, false, shouldForceRemoteOnStart);
             }
           }
+        }
+
+        if (Array.isArray(cloudCollectionsUnsubscribers) && cloudCollectionsUnsubscribers.length > 0) {
+          cloudCollectionsUnsubscribers.forEach(unsub => {
+            try { if (typeof unsub === 'function') unsub(); } catch (e) {}
+          });
+          cloudCollectionsUnsubscribers = [];
         }
 
         const unsubUnified = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
-          const remoteTs = Number(snapData.updatedAt) || 0;
-          if (isCloudPushInFlight && remoteTs < Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0)) {
-            return;
-          }
-          hasRemoteCloudDataLoaded = true;
-          applySyncSnapshotPayload(snapData, false);
+          applySyncSnapshotPayload(snapData, false, false);
         }, () => {});
 
         const unsubOrders = onSnapshot(ordersCol, (snapshot) => {
@@ -7384,97 +7340,39 @@
           if (isCloudPushInFlight) return;
           const cachedTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
           let maxOrderSyncTs = 0;
+          const remoteOrders = [];
           snapshot.forEach((docSnap) => {
             const d = docSnap.data();
-            const ts = Number(d?._syncUpdatedAt) || 0;
-            if (ts > maxOrderSyncTs) maxOrderSyncTs = ts;
-          });
-          if (cachedTs > 0 && maxOrderSyncTs > 0 && maxOrderSyncTs < cachedTs) {
-            return;
-          }
-
-          isApplyingRemoteCloudSnapshot = true;
-          try {
-            const remoteOrders = [];
-            snapshot.forEach((docSnap) => {
-              const data = docSnap.data();
-              if (data && typeof data === 'object') {
-                const { _syncUpdatedAt, ...cleanOrder } = data;
-                remoteOrders.push(ensureOrderDates(cleanOrder));
-              }
-            });
-            if (remoteOrders.length > 0) {
-              hasRemoteCloudDataLoaded = true;
-              if (maxOrderSyncTs > 0) {
-                lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, maxOrderSyncTs);
-              }
-              orders = remoteOrders;
-              normalizeOrderNumbers();
-              safeWriteLocalCache({ ...buildSyncSnapshotPayload(), updatedAt: Math.max(cachedTs, maxOrderSyncTs || Date.now()) });
-              refreshAllVisibleViewsFromCloud();
+            if (d && typeof d === 'object') {
+              const ts = Number(d?._syncUpdatedAt) || 0;
+              if (ts > maxOrderSyncTs) maxOrderSyncTs = ts;
+              const { _syncUpdatedAt, ...cleanOrder } = d;
+              remoteOrders.push(ensureOrderDates(cleanOrder));
             }
-            updateLiveSyncStatusUI('LIVE');
-          } finally {
-            isApplyingRemoteCloudSnapshot = false;
+          });
+          if (remoteOrders.length > 0) {
+            if (cachedTs > 0 && maxOrderSyncTs > 0 && maxOrderSyncTs < cachedTs) {
+              return;
+            }
+            applySyncSnapshotPayload({
+              orders: remoteOrders,
+              updatedAt: maxOrderSyncTs || Date.now()
+            }, false, false);
           }
         }, () => {
           updateLiveSyncStatusUI('LIVE');
         });
 
-        const metaDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_config');
         const unsubMeta = onSnapshot(metaDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
-          isApplyingRemoteCloudSnapshot = true;
-          try {
-            const data = docSnap.data() || {};
-            if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
-              ROLE_PROFILES.forEach(r => {
-                if (Array.isArray(data.roleEmailAssignments[r.key])) {
-                  r.emails = [...data.roleEmailAssignments[r.key]];
-                }
-              });
-            }
-            if (Array.isArray(data.registeredGmailAccounts)) {
-              registeredGmailAccounts = data.registeredGmailAccounts
-                .map(em => String(em || '').trim().toLowerCase())
-                .filter(Boolean);
-            }
-            if (Array.isArray(data.pendingGmailAssignments)) {
-              pendingGmailAssignments = data.pendingGmailAssignments.filter(item => item && item.email);
-            }
-            if (currentAccountEmail && isGmailAssignedToAnyRole(currentAccountEmail)) {
-              const assignedProf = getActiveRoleProfile();
-              currentRoleKey = assignedProf.key;
-              draftRoleKey = assignedProf.key;
-              pendingGmailAssignments = pendingGmailAssignments.filter(item => item.email !== currentAccountEmail);
-              document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
-            }
-            if (Array.isArray(data.addedOrderTimestamps)) {
-              addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
-              pruneExpiredAddedOrders();
-            }
-            safeWriteLocalCache(buildSyncSnapshotPayload());
-            refreshAllVisibleViewsFromCloud();
-          } finally {
-            isApplyingRemoteCloudSnapshot = false;
-          }
+          const data = docSnap.data() || {};
+          applySyncSnapshotPayload(data, false, false);
         }, () => {});
 
-        const listsDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_meta', 'shared_lists');
         const unsubLists = onSnapshot(listsDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
-          isApplyingRemoteCloudSnapshot = true;
-          try {
-            const data = docSnap.data() || {};
-            if (Array.isArray(data.notes)) notes = data.notes;
-            if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
-            if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
-            pruneExpiredAuditLogs(Date.now());
-            safeWriteLocalCache(buildSyncSnapshotPayload());
-            refreshAllVisibleViewsFromCloud();
-          } finally {
-            isApplyingRemoteCloudSnapshot = false;
-          }
+          const data = docSnap.data() || {};
+          applySyncSnapshotPayload(data, false, false);
         }, () => {});
 
         cloudCollectionsUnsubscribers = [unsubUnified, unsubOrders, unsubMeta, unsubLists];
@@ -7497,7 +7395,6 @@
       applyTranslations();
       updateHeaderRoleUI();
       renderOrders();
-      isCompletedTabDirty = true;
       switchTab('emirler');
       startPeriodicAuditExpirationCheck();
       initRealtimeCloudSync();
@@ -7515,6 +7412,11 @@
           const latestCached = safeReadLocalCache();
           if (latestCached && Object.keys(latestCached).length > 0) {
             applySyncSnapshotPayload(latestCached, false);
+          }
+          if (cloudSyncDb && cloudSyncUser) {
+            forceManualCloudRefresh();
+          } else {
+            initRealtimeCloudSync();
           }
           runPeriodicAuditExpirationCheck();
         }
