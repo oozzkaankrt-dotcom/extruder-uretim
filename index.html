@@ -4057,16 +4057,29 @@
       const prevSavedExpr = sanitizeKgExpression((order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || '').replace(/\++$/, '');
       const cleanCurrent = cleanedExpr.replace(/\++$/, '');
       const combinedExpr = prevSavedExpr ? (cleanCurrent ? `${prevSavedExpr}+${cleanCurrent}` : prevSavedExpr) : cleanCurrent;
-      draftOperatorKgValues[activeCfg.field] = parseKgInput(combinedExpr);
+      const nextOperatorKg = parseKgInput(combinedExpr);
+
+      draftOperatorKgValues[activeCfg.field] = nextOperatorKg;
       draftOperatorKgExpressions[activeCfg.field] = combinedExpr;
+
+      // Operatör kutusundan girilen değeri doğrudan siparişe ve kalıcı depolamaya işle
+      if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') {
+        order.operatorKgExpressions = {};
+      }
+      order[activeCfg.field] = nextOperatorKg;
+      order.operatorKgExpressions[activeCfg.field] = combinedExpr;
+      order.lastActionDateTime = formatDateTimeNow();
+
       updateOperatorAdditionTapeDisplay(activeCfg, combinedExpr);
       updateModalCalculatedTotals();
+      saveStateToStorage({ skipBackgroundRender: true });
     }
 
     function confirmSingleOperatorInput() {
       const inputEl = document.getElementById('activeOperatorKgInput');
       if (inputEl) {
         onSingleOperatorInputBlur(inputEl);
+        flushStatePersistenceNow();
         inputEl.blur();
       }
     }
