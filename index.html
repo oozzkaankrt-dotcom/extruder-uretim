@@ -1712,6 +1712,7 @@
     let scrollCollapseRaf = null;
     let toastTimer = null;
     let actionBlurTimer = null;
+    let wasBackgrounded = false;
     const ACTION_BLUR_DURATION_MS = 4000;
 
     let pointerDragState = null;
@@ -6009,19 +6010,24 @@
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt, lastPushedAtMs);
       const incomingSignature = computeStateSignature(data);
 
+      // Yerel değişiklik veya son bulut yazımı daha yeniyse eski uzaktan anlık görüntünün üzerine yazmayı engelle
       if (!isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
-      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
+
+      // Kendi gönderdiğimiz anlık görüntünün echo dönüşünde gereksiz yeniden render yapmayı önle
+      if (!isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && remoteUpdatedAt <= lastPushedAtMs && (Date.now() - lastPushedAtMs) < 120000) {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         updateLiveSyncStatusUI('LIVE');
         return;
       }
+
       if (isCloudPushInFlight || hasQueuedCloudPush) {
         updateLiveSyncStatusUI('SYNCING');
         return;
       }
+
       if (remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
         updateLiveSyncStatusUI('LIVE');
         return;
@@ -6029,7 +6035,9 @@
 
       isApplyingRemoteCloudSnapshot = true;
       try {
-        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        if (remoteUpdatedAt > 0) {
+          lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
+        }
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           orders = data.orders.map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
@@ -6070,6 +6078,15 @@
           }
         }
 
+        // Buluttan gelen güncel veriyi yerel önbellekle hizalayarak arka plandan dönüşlerde eski verinin üstüne yazılmasını önle
+        if (remoteUpdatedAt > 0) {
+          const syncedCacheObj = {
+            ...buildSyncSnapshotPayload(),
+            updatedAt: remoteUpdatedAt
+          };
+          safeWriteLocalCache(syncedCacheObj);
+        }
+
         if (document.getElementById('editModal')?.classList.contains('hidden')) {
           refreshAllVisibleViewsFromCloud();
         } else {
@@ -6086,7 +6103,7 @@
         clearTimeout(cloudPushDebounceTimer);
         cloudPushDebounceTimer = null;
       }
-      const ts = Math.max(Date.now(), lastLocalMutationAt || 0);
+      const ts = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1, (lastAppliedCloudUpdatedAt || 0) + 1);
       lastLocalMutationAt = ts;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = ts;
@@ -6097,7 +6114,7 @@
         if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
       } catch (e) {}
       if (cloudSyncDb && cloudSyncUser) {
-        pushAllStateToCloud();
+        pushAllStateToCloud(true);
       }
     }
 
@@ -6105,7 +6122,7 @@
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
 
-      lastLocalMutationAt = Date.now();
+      lastLocalMutationAt = Math.max(Date.now(), (lastLocalMutationAt || 0) + 1, (lastAppliedCloudUpdatedAt || 0) + 1);
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = lastLocalMutationAt;
       lastPushedPayloadSignature = computeStateSignature(payload);
@@ -6129,22 +6146,26 @@
       }
     }
 
-    async function pushAllStateToCloud() {
+    async function pushAllStateToCloud(forcePush = false) {
       if (isApplyingRemoteCloudSnapshot) return;
       if (isCloudPushInFlight) {
         hasQueuedCloudPush = true;
         return;
       }
       isCloudPushInFlight = true;
-      const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0);
+      const pushTimestamp = Math.max(Date.now(), (lastLocalMutationAt || 0), (lastPushedAtMs || 0) + 1);
+      lastLocalMutationAt = pushTimestamp;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = pushTimestamp;
       const sig = computeStateSignature(payload);
-      if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp) {
+
+      // Zorunlu gönderim (forcePush) veya yeni updatedAt durumunda imza nedeniyle yazmayı geciktirme
+      if (!forcePush && sig && sig === lastPushedPayloadSignature && lastPushedAtMs > 0 && lastAppliedCloudUpdatedAt >= lastPushedAtMs && (Date.now() - lastPushedAtMs) < 5000) {
         isCloudPushInFlight = false;
         updateLiveSyncStatusUI('LIVE');
         return;
       }
+
       lastPushedPayloadSignature = sig;
       lastPushedAtMs = pushTimestamp;
       safeWriteLocalCache(payload);
@@ -6173,6 +6194,7 @@
         const { doc, setDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
         await setDoc(unifiedDocRef, payload, { merge: true });
+        lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, pushTimestamp);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -6187,7 +6209,7 @@
           if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
           cloudPushDebounceTimer = setTimeout(() => {
             cloudPushDebounceTimer = null;
-            pushAllStateToCloud();
+            pushAllStateToCloud(true);
           }, 180);
         }
       }
@@ -6272,44 +6294,52 @@
     }
 
     function initApp() {
-      initBrowserTabRealtimeSync();
-      loadStateFromStorage();
-      updateLiveSyncStatusUI('CONNECTING');
       applyTranslations();
-      updateHeaderRoleUI();
-      renderOrders();
-      switchTab('emirler');
+      loadStateFromStorage();
+      initBrowserTabRealtimeSync();
       startPeriodicAuditExpirationCheck();
+      switchTab('emirler');
       initRealtimeCloudSync();
 
-      if (!String(currentAccountEmail || '').trim()) {
-        openGmailOnboardingModal(false);
-      } else {
-        document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
-      }
-
-      triggerTimedBlurOverlay();
-
-      let wasBackgrounded = false;
-
-      document.addEventListener('visibilitychange', () => {
+      document.addEventListener('visibilitychange', async () => {
         if (document.visibilityState === 'hidden') {
           wasBackgrounded = true;
           saveStateToStorage();
-          if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+          if (cloudSyncDb && cloudSyncUser) await pushAllStateToCloud(true);
         } else if (document.visibilityState === 'visible') {
           if (wasBackgrounded) {
             wasBackgrounded = false;
             triggerTimedBlurOverlay();
           }
+
+          let handledFromCloud = false;
           const latestCached = safeReadLocalCache();
-          if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false);
+          const localCachedTs = Math.max(Number(latestCached?.updatedAt) || 0, Number(lastLocalMutationAt) || 0, Number(lastPushedAtMs) || 0);
+
+          // Görünürlük geri geldiğinde önce buluttaki en güncel updatedAt zaman damgasını çek ve karşılaştır
           if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
-            const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-            window.__fsMod.getDoc(unifiedDocRef).then((snap) => {
-              if (snap && snap.exists()) applySyncSnapshotPayload(snap.data(), false);
-            }).catch(() => {});
+            try {
+              const unifiedDocRef = window.__fsMod.doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
+              const snap = await window.__fsMod.getDoc(unifiedDocRef);
+              if (snap && snap.exists()) {
+                const remoteData = snap.data() || {};
+                const remoteTs = Number(remoteData.updatedAt) || 0;
+                if (remoteTs >= localCachedTs) {
+                  applySyncSnapshotPayload(remoteData, false);
+                  handledFromCloud = true;
+                } else if (localCachedTs > remoteTs) {
+                  await pushAllStateToCloud(true);
+                  handledFromCloud = true;
+                }
+              }
+            } catch (e) {}
           }
+
+          // Buluttan veri çekilemediyse veya yerel değişiklik daha yeniyse yerel önbelleği uygula
+          if (!handledFromCloud && latestCached && Object.keys(latestCached).length > 0) {
+            applySyncSnapshotPayload(latestCached, false);
+          }
+
           runPeriodicAuditExpirationCheck();
         }
       });
