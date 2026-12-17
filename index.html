@@ -1713,6 +1713,8 @@
     let toastTimer = null;
     let actionBlurTimer = null;
     const ACTION_BLUR_DURATION_MS = 4000;
+    let isActionBlurActive = false;
+    let isSyncBlurLocked = false;
 
     let pointerDragState = null;
     let pointerHoldDragTimer = null;
@@ -1814,11 +1816,18 @@
     }
 
     /* Belirtilen işlemlerde ekranı 4 saniye buğulayıp dönen yükleniyor simgesini gösterir */
-    function triggerTimedBlurOverlay(customMessage = '') {
+    function renderBlurOverlayState(customMessage = '') {
       try {
         const overlayEl = document.getElementById('actionBlurOverlay');
         const labelEl = document.getElementById('actionBlurLabel');
         if (!overlayEl) return;
+
+        const shouldShow = isActionBlurActive || isSyncBlurLocked;
+        if (!shouldShow) {
+          overlayEl.classList.add('hidden');
+          overlayEl.classList.remove('flex');
+          return;
+        }
 
         if (labelEl) {
           labelEl.textContent = customMessage || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
@@ -1826,6 +1835,13 @@
 
         overlayEl.classList.remove('hidden');
         overlayEl.classList.add('flex');
+      } catch (e) {}
+    }
+
+    function triggerTimedBlurOverlay(customMessage = '') {
+      try {
+        isActionBlurActive = true;
+        renderBlurOverlayState(customMessage);
 
         if (actionBlurTimer) {
           clearTimeout(actionBlurTimer);
@@ -1834,8 +1850,8 @@
 
         actionBlurTimer = setTimeout(() => {
           actionBlurTimer = null;
-          overlayEl.classList.add('hidden');
-          overlayEl.classList.remove('flex');
+          isActionBlurActive = false;
+          renderBlurOverlayState();
         }, ACTION_BLUR_DURATION_MS);
       } catch (e) {}
     }
@@ -5961,21 +5977,29 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_live');
         textEl.textContent = customLabel || t('sync_live');
+        isSyncBlurLocked = false;
+        renderBlurOverlayState();
       } else if (state === 'SYNCING') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-blue-50/95 border border-blue-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-blue-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-ping';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_syncing');
         textEl.textContent = customLabel || t('sync_syncing');
+        isSyncBlurLocked = false;
+        renderBlurOverlayState();
       } else if (state === 'OFFLINE') {
         badgeEl.className = 'inline-flex items-center gap-1 bg-rose-50/95 border border-rose-300 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-rose-700 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
+        isSyncBlurLocked = true;
+        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
         textEl.textContent = customLabel || t('sync_connecting');
+        isSyncBlurLocked = true;
+        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
       }
     }
 
