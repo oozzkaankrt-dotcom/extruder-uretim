@@ -4064,15 +4064,21 @@
       const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
       if (activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
-        const currentExpr = sanitizeKgExpression(draftOperatorKgExpressions[activeCfg.field] || getOrderOperatorExpression(order, activeCfg.field) || '').replace(/\++$/, '');
-        const currentNum = currentExpr ? parseKgInput(currentExpr) : (Number(draftOperatorKgValues[activeCfg.field]) || Number(order[activeCfg.field]) || 0);
-        draftOperatorKgValues[activeCfg.field] = currentNum;
-        draftOperatorKgExpressions[activeCfg.field] = currentExpr || (currentNum > 0 ? String(currentNum) : '');
-        order[activeCfg.field] = currentNum;
-        if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
-        order.operatorKgExpressions[activeCfg.field] = draftOperatorKgExpressions[activeCfg.field];
-        inputEl.value = '';
-        saveStateToStorage({ skipBackgroundRender: true });
+        // Sadece taslak önizlemeyi güncelle, BİTİŞ düğmesine basılmadan order nesnesine kaydetme
+        const cleanedExpr = sanitizeKgExpression(inputEl.value).replace(/\++$/, '');
+        const prevSavedExpr = sanitizeKgExpression(
+          (order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || ''
+        ).replace(/\++$/, '');
+        const prevSavedNum = Number(order[activeCfg.field]) || 0;
+        const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
+
+        if (cleanedExpr) {
+          draftOperatorKgValues[activeCfg.field] = (baseExpr ? parseKgInput(baseExpr) : 0) + parseKgInput(cleanedExpr);
+          draftOperatorKgExpressions[activeCfg.field] = baseExpr ? `${baseExpr}+${cleanedExpr}` : cleanedExpr;
+        } else {
+          draftOperatorKgValues[activeCfg.field] = prevSavedNum;
+          draftOperatorKgExpressions[activeCfg.field] = baseExpr;
+        }
       } else {
         inputEl.value = '';
       }
@@ -4080,7 +4086,7 @@
       updateModalCalculatedTotals();
     }
 
-    /* Kullanıcının yazdığı rakamı '+' eklemeden doğrudan kutuda tutar ve toplamı anlık hesaplar */
+    /* Kullanıcının yazdığı rakamı BİTİŞ düğmesine basılana kadar yalnızca taslakta tutar ve toplamı anlık hesaplar */
     function onSingleOperatorKgInput(inputEl) {
       if (!inputEl) return;
       const order = orders.find(o => o.id === editingOrderId);
@@ -4110,19 +4116,14 @@
         ? (cleanCurrent ? `${prevSavedExpr}+${cleanCurrent}` : prevSavedExpr)
         : cleanCurrent;
 
-      order[activeCfg.field] = nextOperatorKg;
-      order.lastActionDateTime = formatDateTimeNow();
-
       updateOperatorAdditionTapeDisplay(activeCfg, cleanedExpr);
       updateModalCalculatedTotals();
-      saveStateToStorage({ skipBackgroundRender: true });
     }
 
     function confirmSingleOperatorInput() {
       const inputEl = document.getElementById('activeOperatorKgInput');
       if (inputEl) {
-        onSingleOperatorInputBlur(inputEl);
-        flushStatePersistenceNow();
+        // Enter tuşuna basıldığında yalnızca klavyeyi kapat, kaydı BİTİŞ düğmesine bırak
         inputEl.blur();
       }
     }
