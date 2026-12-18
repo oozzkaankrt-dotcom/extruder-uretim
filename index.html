@@ -1809,6 +1809,38 @@
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
     let isVisibilityRefreshInProgress = false;
+    let activeShiftEpoch = 0;
+    let activeShiftOrderId = null;
+    let activeShiftOperatorName = '';
+    let lastEndedShiftSnapshot = null;
+
+    function getOrderShiftVersion(order) {
+      if (!order || typeof order !== 'object') return 0;
+      const v = Number(order.shiftVersion || (order.shiftSession && order.shiftSession.version) || 0);
+      return Number.isFinite(v) ? v : 0;
+    }
+
+    function shouldRejectStaleRemoteOrderShift(localOrder, remoteOrder) {
+      if (!localOrder || !remoteOrder) return false;
+      const localRunning = getWorkStatus(localOrder) === 'RUNNING' && Boolean(localOrder.shiftActive) && Boolean(getActiveOperatorName(localOrder));
+      const remoteRunning = getWorkStatus(remoteOrder) === 'RUNNING' && Boolean(remoteOrder.shiftActive) && Boolean(getActiveOperatorName(remoteOrder));
+      const localVer = getOrderShiftVersion(localOrder);
+      const remoteVer = getOrderShiftVersion(remoteOrder);
+
+      if (localRunning && !remoteRunning && localVer >= remoteVer) return true;
+      if (localVer > remoteVer) return true;
+
+      if (
+        lastEndedShiftSnapshot &&
+        Number(lastEndedShiftSnapshot.orderId) === Number(remoteOrder.id) &&
+        remoteRunning &&
+        (Date.now() - Number(lastEndedShiftSnapshot.endedAtMs || 0)) < 15000 &&
+        remoteVer <= Number(lastEndedShiftSnapshot.version || 0)
+      ) {
+        return true;
+      }
+      return false;
+    }
 
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
@@ -3386,7 +3418,12 @@
             order.activeOperator = null;
             order.orderEndTime = nowClock;
             order.lastActionDateTime = formatDateTimeNow();
-            order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
+            order.shiftVersion = Math.max(activeShiftEpoch, getOrderShiftVersion(order)) + 1;
+            activeShiftEpoch = order.shiftVersion;
+            activeShiftOrderId = null;
+            activeShiftOperatorName = '';
+            lastEndedShiftSnapshot = { orderId: order.id, version: order.shiftVersion, endedAtMs: Date.now() };
+            order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock, version: order.shiftVersion };
             closeModal('editModal');
             normalizeOrderNumbers();
             refreshAllVisibleViewsFromCloud();
@@ -3395,6 +3432,7 @@
               : getProd(order);
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
             saveStateToStorage();
+            flushStatePersistenceNow();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
           }
         }
@@ -4111,7 +4149,6 @@
       const selectedOp = shiftOwnerOp || (pendingModalShift ? pendingModalShift.operator : null);
       const activeCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
       if (activeCfg && canOperatorEnterKgOnOrder(order, activeCfg.name)) {
-        // Sadece taslak önizlemeyi güncelle, BİTİŞ düğmesine basılmadan order nesnesine kaydetme
         const cleanedExpr = sanitizeKgExpression(inputEl.value).replace(/\++$/, '');
         const prevSavedExpr = sanitizeKgExpression(
           (order.operatorKgExpressions && order.operatorKgExpressions[activeCfg.field]) || ''
@@ -4170,7 +4207,6 @@
     function confirmSingleOperatorInput() {
       const inputEl = document.getElementById('activeOperatorKgInput');
       if (inputEl) {
-        // Enter tuşuna basıldığında yalnızca klavyeyi kapat, kaydı BİTİŞ düğmesine bırak
         inputEl.blur();
       }
     }
@@ -4301,16 +4337,24 @@
       }
 
       const nowClock = formatClockTime();
+      const nextShiftVersion = Math.max(activeShiftEpoch, ...orders.map(o => getOrderShiftVersion(o))) + 1;
+      activeShiftEpoch = nextShiftVersion;
+      activeShiftOrderId = order.id;
+      activeShiftOperatorName = op;
+      lastEndedShiftSnapshot = null;
+
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
           o.workStatus = 'PAUSED';
           o.shiftActive = false;
           o.activeOperator = null;
+          o.shiftVersion = nextShiftVersion;
           o.shiftSession = {
             operator: (o.shiftSession && o.shiftSession.operator) || null,
             status: 'ENDED',
             startedAt: (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || null,
-            endedAt: nowClock
+            endedAt: nowClock,
+            version: nextShiftVersion
           };
         }
       });
@@ -4324,7 +4368,8 @@
       order.orderStartTime = nowClock;
       order.orderEndTime = null;
       order.lastActionDateTime = formatDateTimeNow();
-      order.shiftSession = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
+      order.shiftVersion = nextShiftVersion;
+      order.shiftSession = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null, version: nextShiftVersion };
       pendingModalShift = { operator: op, status: 'ACTIVE', startedAt: nowClock, endedAt: null };
 
       hideLowRemainingFinishChoice();
@@ -4447,6 +4492,11 @@
 
       const nowClock = formatClockTime();
       const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
+      const nextShiftVersion = Math.max(activeShiftEpoch, getOrderShiftVersion(order)) + 1;
+      activeShiftEpoch = nextShiftVersion;
+      activeShiftOrderId = null;
+      activeShiftOperatorName = '';
+      lastEndedShiftSnapshot = { orderId: order.id, version: nextShiftVersion, endedAtMs: Date.now() };
       order.closed = true;
       order.completedDate = formatTodayDate();
       order.restartedFromCompleted = false;
@@ -4455,7 +4505,8 @@
       order.activeOperator = null;
       order.orderEndTime = nowClock;
       order.lastActionDateTime = formatDateTimeNow();
-      order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock };
+      order.shiftVersion = nextShiftVersion;
+      order.shiftSession = { operator: selectedOp || null, status: 'ENDED', startedAt, endedAt: nowClock, version: nextShiftVersion };
 
       closeModal('editModal');
       normalizeOrderNumbers();
@@ -4465,6 +4516,7 @@
         : getProd(order);
       recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
     }
 
@@ -4508,6 +4560,12 @@
         order.interimLotKg = nextLotRem;
       }
 
+      const nextShiftVersion = Math.max(activeShiftEpoch, getOrderShiftVersion(order)) + 1;
+      activeShiftEpoch = nextShiftVersion;
+      activeShiftOrderId = null;
+      activeShiftOperatorName = '';
+      lastEndedShiftSnapshot = { orderId: order.id, version: nextShiftVersion, endedAtMs: Date.now() };
+
       order.closed = false;
       order.completedDate = null;
       order.workStatus = 'RUNNING';
@@ -4515,8 +4573,9 @@
       order.activeOperator = null;
       order.orderEndTime = nowClock;
       order.lastActionDateTime = formatDateTimeNow();
+      order.shiftVersion = nextShiftVersion;
       expandedIdleOrderId = null;
-      order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock };
+      order.shiftSession = { operator: op || null, status: 'ENDED', startedAt, endedAt: nowClock, version: nextShiftVersion };
       pendingModalShift = { operator: null, status: 'ENDED', startedAt, endedAt: nowClock };
 
       if (selectEl) selectEl.value = '';
@@ -5982,6 +6041,10 @@
           }
         }
         normalizeOrderNumbers();
+        const bootRunningOrder = getCurrentlyRunningOrder();
+        activeShiftEpoch = Math.max(0, ...orders.map(o => getOrderShiftVersion(o)));
+        activeShiftOrderId = bootRunningOrder ? bootRunningOrder.id : null;
+        activeShiftOperatorName = bootRunningOrder ? getActiveOperatorName(bootRunningOrder) : '';
       } catch (e) {
         orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
         normalizeOrderNumbers();
@@ -6125,6 +6188,9 @@
         savedAccountEmail: currentAccountEmail || '',
         savedRoleKey: currentRoleKey || 'IZLEYICI',
         hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
+        activeShiftEpoch,
+        activeShiftOrderId,
+        activeShiftOperatorName,
         updatedAt: Date.now()
       });
     }
@@ -6161,8 +6227,34 @@
       try {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          orders = data.orders.map(o => ensureOrderDates({ ...o }));
+          const localById = new Map(orders.map(o => [Number(o.id), o]));
+          const mergedOrders = data.orders.map(rawRemote => {
+            const remoteOrder = ensureOrderDates({ ...rawRemote });
+            const localOrder = localById.get(Number(remoteOrder.id));
+            if (localOrder && shouldRejectStaleRemoteOrderShift(localOrder, remoteOrder)) {
+              return ensureOrderDates({
+                ...remoteOrder,
+                workStatus: localOrder.workStatus,
+                shiftActive: localOrder.shiftActive,
+                activeOperator: localOrder.activeOperator,
+                orderStartTime: localOrder.orderStartTime,
+                orderEndTime: localOrder.orderEndTime,
+                shiftVersion: Math.max(getOrderShiftVersion(localOrder), getOrderShiftVersion(remoteOrder)),
+                shiftSession: localOrder.shiftSession ? { ...localOrder.shiftSession } : remoteOrder.shiftSession
+              });
+            }
+            return remoteOrder;
+          });
+          orders = mergedOrders;
           normalizeOrderNumbers();
+          const currentRunning = getCurrentlyRunningOrder();
+          activeShiftEpoch = Math.max(
+            activeShiftEpoch,
+            Number(data.activeShiftEpoch) || 0,
+            ...orders.map(o => getOrderShiftVersion(o))
+          );
+          activeShiftOrderId = currentRunning ? currentRunning.id : null;
+          activeShiftOperatorName = currentRunning ? getActiveOperatorName(currentRunning) : '';
         }
         if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
           ROLE_PROFILES.forEach(r => {
@@ -6461,10 +6553,17 @@
                   const serverMs = (freshData.serverUpdatedAt && typeof freshData.serverUpdatedAt.toMillis === 'function')
                     ? freshData.serverUpdatedAt.toMillis()
                     : (Number(freshData.updatedAt) || Date.now());
-                  lastLocalMutationAt = 0;
-                  lastPushedAtMs = 0;
-                  lastPushedPayloadSignature = '';
-                  applySyncSnapshotPayload({ ...freshData, updatedAt: serverMs }, false, true);
+                  const localRunningOrder = getCurrentlyRunningOrder();
+                  const localHasActiveShift = Boolean(
+                    localRunningOrder &&
+                    (Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 30000
+                  );
+                  if (!localHasActiveShift) {
+                    lastLocalMutationAt = 0;
+                    lastPushedAtMs = 0;
+                    lastPushedPayloadSignature = '';
+                  }
+                  applySyncSnapshotPayload({ ...freshData, updatedAt: serverMs }, false, !localHasActiveShift);
                 } else {
                   const latestCached = safeReadLocalCache();
                   if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
