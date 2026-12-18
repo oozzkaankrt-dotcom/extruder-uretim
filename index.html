@@ -1805,8 +1805,6 @@
     let cloudPushDebounceTimer = null;
     let isCloudPushInFlight = false;
     let hasQueuedCloudPush = false;
-    let shiftActionInFlight = false;
-    let hasPendingOfflineSync = false;
     let cloudListenerUnsubscribe = null;
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
@@ -4277,12 +4275,9 @@
     }
 
     function startOperatorShift() {
-      if (shiftActionInFlight) return;
       if (!guardAction('START_STOP_ORDER')) return;
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
-      shiftActionInFlight = true;
-      try {
 
       const activeRunningOrder = getCurrentlyRunningOrder(order.id);
       if (activeRunningOrder) {
@@ -4341,18 +4336,12 @@
       closeModal('editModal');
       showToast(t('shift_started_toast', op, nowClock));
       triggerTimedBlurOverlay();
-      } finally {
-        shiftActionInFlight = false;
-      }
     }
 
     function endOperatorShift() {
-      if (shiftActionInFlight) return;
       if (!guardAction('START_STOP_ORDER')) return;
       const order = orders.find(o => o.id === editingOrderId);
       if (!order) return;
-      shiftActionInFlight = true;
-      try {
 
       const anotherRunningOrder = getCurrentlyRunningOrder(order.id);
       if (anotherRunningOrder) {
@@ -4407,9 +4396,6 @@
         performNormalOperatorShiftEnd(order, selectedOp, selectEl);
       } finally {
         isEndingShiftInProgress = false;
-      }
-      } finally {
-        shiftActionInFlight = false;
       }
     }
 
@@ -6129,119 +6115,18 @@
       });
       return sanitizeForCloud({
         orders,
-        notes,
-        auditLogs,
-        deletedOrdersTrash,
-        addedOrderTimestamps,
+        notes: notes.slice(0, 150),
+        auditLogs: auditLogs.slice(0, 200),
+        deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
         roleEmailAssignments,
         registeredGmailAccounts,
         pendingGmailAssignments,
-        savedAccountEmail: currentAccountEmail,
-        savedRoleKey: currentRoleKey,
-        hasCompletedInitialGmailRegistration
+        addedOrderTimestamps,
+        savedAccountEmail: currentAccountEmail || '',
+        savedRoleKey: currentRoleKey || 'IZLEYICI',
+        hasCompletedInitialGmailRegistration: Boolean(hasCompletedInitialGmailRegistration),
+        updatedAt: Date.now()
       });
-    }
-
-    function mergeOperatorKgExpressionsSafe(localExpr, remoteExpr) {
-      const cleanLocal = sanitizeKgExpression(localExpr || '').replace(/\++$/, '');
-      const cleanRemote = sanitizeKgExpression(remoteExpr || '').replace(/\++$/, '');
-      if (!cleanRemote) return cleanLocal;
-      if (!cleanLocal || cleanLocal === cleanRemote) return cleanRemote;
-      if (cleanLocal.startsWith(cleanRemote + '+')) return cleanLocal;
-      if (cleanRemote.startsWith(cleanLocal + '+')) return cleanRemote;
-      const remoteParts = cleanRemote.split('+').filter(Boolean);
-      const localParts = cleanLocal.split('+').filter(Boolean);
-      const merged = [...remoteParts];
-      localParts.forEach(part => {
-        if (!merged.includes(part)) merged.push(part);
-      });
-      return merged.join('+');
-    }
-
-    function mergeOrderRecordsForPages(localOrder, remoteOrder) {
-      if (!localOrder) return ensureOrderDates({ ...remoteOrder });
-      if (!remoteOrder) return ensureOrderDates({ ...localOrder });
-
-      const localUpdated = Number(localOrder.updatedAtMs) || 0;
-      const remoteUpdated = Number(remoteOrder.updatedAtMs) || 0;
-      const localClosed = Boolean(localOrder.closed || localOrder.workStatus === 'FINISHED');
-      const remoteClosed = Boolean(remoteOrder.closed || remoteOrder.workStatus === 'FINISHED');
-      const localCancelled = Boolean(localOrder.cancelled || localOrder.workStatus === 'CANCELLED');
-      const remoteCancelled = Boolean(remoteOrder.cancelled || remoteOrder.workStatus === 'CANCELLED');
-
-      const base = remoteUpdated > localUpdated
-        ? ensureOrderDates({ ...localOrder, ...remoteOrder })
-        : ensureOrderDates({ ...remoteOrder, ...localOrder });
-
-      // Emirler ve Bitenler sayfaları için kapanma/iptal bayrağına öncelik ver
-      if (localCancelled || remoteCancelled) {
-        base.cancelled = true;
-        base.workStatus = 'CANCELLED';
-        base.shiftActive = false;
-        base.activeOperator = null;
-      } else if (localClosed || remoteClosed) {
-        if (!base.restartedFromCompleted) {
-          base.closed = true;
-          base.workStatus = 'FINISHED';
-          base.shiftActive = false;
-          base.activeOperator = null;
-          base.completedDate = localOrder.completedDate || remoteOrder.completedDate || base.completedDate || formatTodayDate();
-        }
-      }
-
-      // Operatör KG değerleri ve ifadelerini alan bazlı birleştir (veri ezmesini önle)
-      base.operatorKgExpressions = {
-        ...(remoteOrder.operatorKgExpressions || {}),
-        ...(localOrder.operatorKgExpressions || {})
-      };
-      OPERATOR_INPUT_CONFIG.forEach(cfg => {
-        const mergedExpr = mergeOperatorKgExpressionsSafe(
-          localOrder.operatorKgExpressions && localOrder.operatorKgExpressions[cfg.field],
-          remoteOrder.operatorKgExpressions && remoteOrder.operatorKgExpressions[cfg.field]
-        );
-        const localNum = Number(localOrder[cfg.field]) || 0;
-        const remoteNum = Number(remoteOrder[cfg.field]) || 0;
-        if (mergedExpr) {
-          base.operatorKgExpressions[cfg.field] = mergedExpr;
-          base[cfg.field] = Math.max(parseKgInput(mergedExpr), localNum, remoteNum);
-        } else {
-          base[cfg.field] = Math.max(localNum, remoteNum);
-        }
-      });
-
-      base.updatedAtMs = Math.max(localUpdated, remoteUpdated, Date.now());
-      return ensureOrderDates(base);
-    }
-
-    function mergeAuditLogsList(localList, remoteList) {
-      const map = new Map();
-      const ingest = (item) => {
-        if (!item || typeof item !== 'object') return;
-        const key = String(item.dedupKey || item.id || `${item.actionType}|${item.actor}|${item.time}|${item.title}`);
-        const prev = map.get(key);
-        const prevTs = prev ? (Number(prev.createdAtMs) || 0) : -1;
-        const nextTs = Number(item.createdAtMs) || 0;
-        if (!prev || nextTs >= prevTs) {
-          map.set(key, { ...prev, ...item, createdAtMs: Math.max(prevTs, nextTs, 0) });
-        }
-      };
-      (Array.isArray(remoteList) ? remoteList : []).forEach(ingest);
-      (Array.isArray(localList) ? localList : []).forEach(ingest);
-      return Array.from(map.values())
-        .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0))
-        .slice(0, 200);
-    }
-
-    function mergeNotesList(localList, remoteList) {
-      const map = new Map();
-      const ingest = (item) => {
-        if (!item || typeof item !== 'object') return;
-        const key = String(item.id || `${item.author || ''}|${item.time || ''}|${item.text || ''}`);
-        if (!map.has(key)) map.set(key, { ...item });
-      };
-      (Array.isArray(remoteList) ? remoteList : []).forEach(ingest);
-      (Array.isArray(localList) ? localList : []).forEach(ingest);
-      return Array.from(map.values()).slice(0, 200);
     }
 
     function applySyncSnapshotPayload(data, includeSessionIdentity = false, forceFreshServerSync = false) {
@@ -6276,22 +6161,7 @@
       try {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          const prevOrdersById = new Map(orders.map(o => [o.id, o]));
-          const remoteById = new Map(data.orders.map(o => [o.id, o]));
-          const mergedIds = new Set([...remoteById.keys(), ...prevOrdersById.keys()]);
-          const mergedOrders = [];
-          mergedIds.forEach(id => {
-            const remoteO = remoteById.get(id);
-            const localO = prevOrdersById.get(id);
-            if (remoteO && localO) {
-              mergedOrders.push(mergeOrderRecordsForPages(localO, remoteO));
-            } else if (remoteO) {
-              mergedOrders.push(ensureOrderDates({ ...remoteO }));
-            } else if (localO && hasPendingOfflineSync) {
-              mergedOrders.push(ensureOrderDates({ ...localO }));
-            }
-          });
-          orders = mergedOrders;
+          orders = data.orders.map(o => ensureOrderDates({ ...o }));
           normalizeOrderNumbers();
         }
         if (data.roleEmailAssignments && typeof data.roleEmailAssignments === 'object') {
@@ -6309,8 +6179,8 @@
           addedOrderTimestamps = data.addedOrderTimestamps.map(Number).filter(Number.isFinite);
           pruneExpiredAddedOrders();
         }
-        if (Array.isArray(data.notes)) notes = mergeNotesList(notes, data.notes);
-        if (Array.isArray(data.auditLogs)) auditLogs = mergeAuditLogsList(auditLogs, data.auditLogs);
+        if (Array.isArray(data.notes)) notes = data.notes;
+        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
@@ -6383,10 +6253,8 @@
           pushAllStateToCloud();
         }, opts && opts.skipBackgroundRender ? 250 : 80);
       } else if (navigator && navigator.onLine === false) {
-        hasPendingOfflineSync = true;
-        updateLiveSyncStatusUI('OFFLINE', 'Bekliyor');
+        updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
-        hasPendingOfflineSync = true;
         updateLiveSyncStatusUI('CONNECTING', 'Bağlanıyor');
       }
     }
@@ -6438,7 +6306,6 @@
           ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp() }
           : payload;
         await setDoc(unifiedDocRef, cloudWritePayload, { merge: true });
-        hasPendingOfflineSync = false;
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
@@ -6625,10 +6492,7 @@
         if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         else initRealtimeCloudSync();
       });
-      window.addEventListener('offline', () => {
-        hasPendingOfflineSync = true;
-        updateLiveSyncStatusUI('OFFLINE', 'Bekliyor');
-      });
+      window.addEventListener('offline', () => updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı'));
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
