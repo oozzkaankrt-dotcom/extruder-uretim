@@ -1783,7 +1783,7 @@
     let actionBlurRafId = null;
     let actionBlurStartMs = 0;
     let actionBlurCustomMessage = '';
-    const ACTION_BLUR_DURATION_MS = 5000;
+    const ACTION_BLUR_DURATION_MS = 6000;
     let isActionBlurActive = false;
     let isSyncBlurLocked = false;
 
@@ -1809,6 +1809,7 @@
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
     let isVisibilityRefreshInProgress = false;
+    let hasLocalMutationInThisSession = false;
     let activeShiftEpoch = 0;
     let activeShiftOrderId = null;
     let activeShiftOperatorName = '';
@@ -6327,6 +6328,7 @@
       pruneExpiredAddedOrders();
       if (isApplyingRemoteCloudSnapshot) return;
 
+      hasLocalMutationInThisSession = true;
       lastLocalMutationAt = Date.now();
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = lastLocalMutationAt;
@@ -6353,6 +6355,10 @@
 
     async function pushAllStateToCloud() {
       if (isApplyingRemoteCloudSnapshot) return;
+      if (!hasLocalMutationInThisSession && cloudInitializedOnce) {
+        updateLiveSyncStatusUI('LIVE');
+        return;
+      }
       if (isCloudPushInFlight) {
         hasQueuedCloudPush = true;
         return;
@@ -6452,20 +6458,28 @@
 
         const { doc, onSnapshot, getDoc } = fsMod;
         const unifiedDocRef = doc(cloudSyncDb, 'artifacts', cloudAppId, 'public', 'data', 'extruder_shared_state', SHARED_CLOUD_DOC_ID);
-        const unifiedSnap = await getDoc(unifiedDocRef).catch(() => null);
+        const getInitialDoc = typeof fsMod.getDocFromServer === 'function'
+          ? fsMod.getDocFromServer(unifiedDocRef).catch(() => getDoc(unifiedDocRef))
+          : getDoc(unifiedDocRef);
+        const unifiedSnap = await getInitialDoc.catch(() => null);
         const hasUnifiedDoc = Boolean(unifiedSnap && unifiedSnap.exists() && Array.isArray(unifiedSnap.data()?.orders) && unifiedSnap.data().orders.length > 0);
 
         if (!hasUnifiedDoc && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
+          hasLocalMutationInThisSession = true;
           await pushAllStateToCloud();
         } else if (hasUnifiedDoc) {
+          cloudInitializedOnce = true;
           const remoteData = unifiedSnap.data();
           const remoteTs = Number(remoteData?.updatedAt) || 0;
-          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
-          if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
+          const localTs = hasLocalMutationInThisSession ? Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0) : 0;
+          if (hasLocalMutationInThisSession && localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
             await pushAllStateToCloud();
           } else {
-            applySyncSnapshotPayload(remoteData, false);
+            lastLocalMutationAt = 0;
+            lastPushedAtMs = 0;
+            lastPushedPayloadSignature = '';
+            applySyncSnapshotPayload(remoteData, false, true);
           }
         }
 
@@ -6517,8 +6531,10 @@
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveStateToStorage();
-          if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+          if (hasLocalMutationInThisSession) {
+            saveStateToStorage();
+            if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+          }
         } else if (document.visibilityState === 'visible') {
           if (isVisibilityRefreshInProgress) return;
           isVisibilityRefreshInProgress = true;
