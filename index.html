@@ -2289,7 +2289,7 @@
     function isShiftOrKgAuditLog(entry) {
       if (!entry || typeof entry !== 'object') return false;
       const act = String(entry.actionType || '').toUpperCase();
-      if (['SHIFT_START', 'SHIFT_END', 'SHIFT_CYCLE_START', 'SHIFT_CYCLE_END', 'KG_ENTRY', 'MOVED_TO_COMPLETED'].includes(act)) {
+      if (['SHIFT_START', 'SHIFT_END', 'SHIFT_CYCLE_START', 'SHIFT_CYCLE_END', 'KG_ENTRY', 'MOVED_TO_COMPLETED', 'DAY_END_SUMMARY'].includes(act)) {
         return true;
       }
       return Boolean(entry.shiftGroupKey) || Boolean(entry.isOperatorActor);
@@ -2304,13 +2304,20 @@
       return `${y}-${m}-${day} (${d.getHours() < 6 ? '06:00-oncesi' : '06:00+'})`;
     }
 
+    function isNightShiftClock(clockStr) {
+      const m = String(clockStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return false;
+      const h = parseInt(m[1], 10);
+      return h >= 22 || h < 6;
+    }
+
     function compute24hShiftSummary(nowMs = Date.now()) {
       const cutoff = nowMs - TWENTY_FOUR_HOURS_MS;
       const totals = { İSA: 0, MUHİDDİN: 0, KADDUR: 0, MUHAMMED: 0 };
       let totalKg = 0;
 
       auditLogs.forEach(entry => {
-        if (!entry || !isShiftOrKgAuditLog(entry)) return;
+        if (!entry || !isShiftOrKgAuditLog(entry) || String(entry.actionType || '') === 'DAY_END_SUMMARY') return;
         const ts = parseAuditLogTimestampMs(entry);
         if (Number.isFinite(ts) && ts < cutoff) return;
         const actor = String(entry.actor || '').toLocaleUpperCase('tr-TR');
@@ -2324,17 +2331,55 @@
         }
       });
 
-      const now = new Date(nowMs);
-      const isMorningSummaryTrigger = now.getHours() === 6 && now.getMinutes() <= 30;
-      const hasEndedShiftInWindow = auditLogs.some(entry =>
-        entry && (entry.completedCycle || String(entry.actionType || '').includes('END') || String(entry.actionType || '') === 'MOVED_TO_COMPLETED')
-      );
+      const activeOperators = OPERATORS.filter(op => (totals[op] || 0) > 0);
+      return { totalKg, totals, activeOperators };
+    }
 
-      return {
-        totalKg,
-        totals,
-        showSummary: totalKg > 0 || isMorningSummaryTrigger || hasEndedShiftInWindow
-      };
+    function appendDayEndSummaryNotificationAfterShiftEnd(orderRef, actorName, endedClock, nowMs = Date.now()) {
+      try {
+        const actor = String(actorName || '').toLocaleUpperCase('tr-TR');
+        if (!OPERATORS.includes(actor)) return;
+        if (!isNightShiftClock(endedClock)) return;
+        if (getCurrentlyRunningOrder()) return;
+
+        const summary = compute24hShiftSummary(nowMs);
+        const activeOps = summary.activeOperators;
+        if (!activeOps.length && summary.totalKg <= 0) return;
+
+        const shiftKey = getShiftWindowKey(nowMs);
+        const summaryDedupKey = `DAY_END_SUMMARY|${shiftKey}`;
+        const opSummaryParts = activeOps.map(op => `${op}: ${fmt(summary.totals[op] || 0)} KG`);
+        const totalLabel = currentLang === 'ar' ? 'الإجمالي' : 'Toplam';
+        const titleText = currentLang === 'ar' ? 'ملخص نهاية اليوم' : 'Gün sonu özeti';
+        const detailText = `${opSummaryParts.join(' · ')} · ${totalLabel}: ${fmt(summary.totalKg)} KG`;
+        const orderLabel = extractCoilDimensionsFromOrder(orderRef);
+
+        const existingIdx = auditLogs.findIndex(item => item && item.dedupKey === summaryDedupKey);
+        const summaryEntry = {
+          id: (existingIdx !== -1 && auditLogs[existingIdx].id) || `day-end-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+          dedupKey: summaryDedupKey,
+          actionType: 'DAY_END_SUMMARY',
+          title: titleText,
+          detail: detailText,
+          orderLabel,
+          actor,
+          actorEmail: String(currentAccountEmail || '').trim().toLowerCase(),
+          isOperatorActor: false,
+          time: `${formatTodayDate()} · ${endedClock || formatClockTime()}`,
+          createdAtMs: nowMs - 1
+        };
+
+        if (existingIdx !== -1) auditLogs.splice(existingIdx, 1);
+        const shiftGroupKey = `SHIFT_CYCLE|${orderRef ? String(orderRef.id || orderRef.orderNo || '') : ''}|${actor}`;
+        const shiftIdx = auditLogs.findIndex(item => item && item.shiftGroupKey === shiftGroupKey);
+        if (shiftIdx !== -1) {
+          auditLogs.splice(shiftIdx + 1, 0, summaryEntry);
+        } else {
+          auditLogs.unshift(summaryEntry);
+        }
+        pruneExpiredAuditLogs(nowMs);
+        updateAuditTrashBadges();
+      } catch (e) {}
     }
 
     function toggleTrashDrawerFromHistoryHeader() {
@@ -2379,11 +2424,14 @@
       const actorBadgeStyle = opColorHex
         ? `style="background-color:${opColorHex}1C;color:${opColorHex};border-color:${opColorHex}66"`
         : '';
+      const isDayEndSummary = String(item.actionType || '') === 'DAY_END_SUMMARY';
       const actorBadgeClass = opColorHex
         ? 'px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold shrink-0'
-        : (isShift
-            ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
-            : 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300 text-[9.5px] font-extrabold shrink-0');
+        : (isDayEndSummary
+            ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-[#0F5C45] border border-emerald-300 text-[9.5px] font-extrabold shrink-0'
+            : (isShift
+                ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
+                : 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300 text-[9.5px] font-extrabold shrink-0'));
 
       return `
         <div data-audit-log-id="${safeLogId}"
@@ -2392,16 +2440,18 @@
           onpointercancel="cancelAuditLogLongPress()"
           onpointerleave="cancelAuditLogLongPress()"
           oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
-          class="${isShift
-            ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
-            : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
+          class="${isDayEndSummary
+            ? 'pro-card rounded-2xl p-3 space-y-1'
+            : (isShift
+                ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
+                : 'pro-card rounded-2xl p-3 space-y-1')} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(item.actor)}</span>
+              <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(isDayEndSummary ? (currentLang === 'ar' ? 'نهاية اليوم' : 'GÜN SONU') : item.actor)}</span>
               <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.title)}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-black ${isShift ? 'text-blue-700' : 'text-[#146C53]'} tabular-nums">${escapeHtml(item.time)}</span>
+              <span class="text-[11px] font-black ${isDayEndSummary ? 'text-[#146C53]' : (isShift ? 'text-blue-700' : 'text-[#146C53]')} tabular-nums">${escapeHtml(item.time)}</span>
               ${showDeleteOption ? `
                 <button type="button"
                   onpointerdown="event.stopPropagation()"
@@ -2413,7 +2463,7 @@
             </div>
           </div>
           ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold text-slate-800 leading-snug truncate">${escapeHtml(cleanOrderLabel)}</div>` : ''}
-          ${cleanDetail ? `<div class="text-[10.5px] font-bold ${isShift ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug truncate">${escapeHtml(cleanDetail)}</div>` : ''}
+          ${cleanDetail ? `<div class="text-[10.5px] font-bold ${isDayEndSummary ? 'text-[#0F5C45]' : (isShift ? 'text-blue-800' : 'text-[#146C53]')} tabular-nums leading-snug truncate">${escapeHtml(cleanDetail)}</div>` : ''}
         </div>`;
     }
 
@@ -2437,23 +2487,7 @@
       const systemLogs = uniqueLogs.filter(entry => !isShiftOrKgAuditLog(entry) && !isAdminEmailActor(entry));
 
       if (summarySlotEl) {
-        const summary = compute24hShiftSummary(Date.now());
-        if (!summary.showSummary) {
-          summarySlotEl.innerHTML = '';
-        } else {
-          const opChips = OPERATORS.map(op => {
-            const hex = getOperatorColorHex(op);
-            return `<span class="px-2 py-0.5 rounded-lg bg-white/95 border text-[10px] font-extrabold tabular-nums" style="color:${hex};border-color:${hex}55">${escapeHtml(op)}: ${fmt(summary.totals[op] || 0)} KG</span>`;
-          }).join('');
-          summarySlotEl.innerHTML = `
-            <div class="rounded-2xl p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-400/80 shadow-xs space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-black text-[#064E3B] tracking-tight">06:00–06:00 GÜN SONU ÖZETİ</span>
-                <span class="px-2 py-0.5 rounded-full bg-[#146C53] text-white text-[10.5px] font-black tabular-nums">${fmt(summary.totalKg)} KG</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">${opChips}</div>
-            </div>`;
-        }
+        summarySlotEl.innerHTML = '';
       }
 
       if (histEl) {
@@ -3534,6 +3568,7 @@
               ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
               : getProd(order);
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
+            appendDayEndSummaryNotificationAfterShiftEnd(order, selectedOp || '', nowClock);
             saveStateToStorage();
             flushStatePersistenceNow();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
@@ -4625,6 +4660,7 @@
         ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
         : getProd(order);
       recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
+      appendDayEndSummaryNotificationAfterShiftEnd(order, selectedOp || '', nowClock);
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
@@ -4708,6 +4744,7 @@
       }
       const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
       recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
+      appendDayEndSummaryNotificationAfterShiftEnd(order, op, nowClock);
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
