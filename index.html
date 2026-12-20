@@ -4346,17 +4346,24 @@
 
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
+          const prevOp = getActiveOperatorName(o) || (o.shiftSession && o.shiftSession.operator) || '';
+          const prevStart = (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || nowClock;
           o.workStatus = 'PAUSED';
           o.shiftActive = false;
           o.activeOperator = null;
           o.shiftVersion = nextShiftVersion;
           o.shiftSession = {
-            operator: (o.shiftSession && o.shiftSession.operator) || null,
+            operator: prevOp || null,
             status: 'ENDED',
-            startedAt: (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || null,
+            startedAt: prevStart,
             endedAt: nowClock,
             version: nextShiftVersion
           };
+          if (prevOp) {
+            const prevCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === prevOp);
+            const prevKg = prevCfg ? (Number(o[prevCfg.field]) || 0) : 0;
+            recordAuditLog('SHIFT_END', 'Üretim bitti', `${prevOp} · Başlangıç saati: ${prevStart} · Bitiş saati: ${nowClock}`, o, prevKg, prevOp);
+          }
         }
       });
 
