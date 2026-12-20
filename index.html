@@ -1004,7 +1004,7 @@
 
       <div id="trashBinPanel" class="hidden space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Silinen İş Emirleri</span>
+          <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Çöp Kutusu (Silinen İş Emirleri)</span>
           <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
         </div>
         <div id="trashOrdersList" class="space-y-2"></div>
@@ -2278,12 +2278,15 @@
       const trashEl = document.getElementById('trashOrdersList');
 
       if (histEl) {
-        if (!auditLogs.length) {
+        const visibleLogs = auditLogs.filter(entry =>
+          String(entry && entry.actorEmail || '').trim().toLowerCase() !== GMAIL_ADMIN_EMAIL.toLowerCase()
+        );
+        if (!visibleLogs.length) {
           longPressDeleteLogId = null;
           histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`;
         } else {
           const seenKeys = new Set();
-          const uniqueLogs = auditLogs.filter((item) => {
+          const uniqueLogs = visibleLogs.filter((item) => {
             const key = item.dedupKey || `${item.actionType}|${item.title}|${item.orderLabel}|${item.detail}|${item.time}`;
             if (seenKeys.has(key)) return false;
             seenKeys.add(key);
