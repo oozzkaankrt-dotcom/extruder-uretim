@@ -1666,7 +1666,10 @@
       'Hedef': 'الهدف',
       'Sipariş': 'الطلبية',
       'Yeni sıra': 'الترتيب الجديد',
-      'Saat': 'الساعة'
+      'Saat': 'الساعة',
+      'Gün sonu özeti': 'ملخص نهاية اليوم',
+      'Başlangıç:': 'البدء:',
+      'Bitiş:': 'الانتهاء:'
     };
 
     const TURKISH_TRANSLATION_MAP = Object.fromEntries(
@@ -1683,8 +1686,12 @@
       });
       if (targetLang === 'ar') {
         out = out.replace(/(\b[\d.,]+)\s*KG\b/gi, '$1 كغ');
+        out = out.replace(/\bBaşlangıç\s*:/gi, 'البدء:');
+        out = out.replace(/\bBitiş\s*:/gi, 'الانتهاء:');
       } else {
         out = out.replace(/(\b[\d.,]+)\s*كغ/g, '$1 KG');
+        out = out.replace(/البدء\s*:/g, 'Başlangıç:');
+        out = out.replace(/الانتهاء\s*:/g, 'Bitiş:');
       }
       return out;
     }
@@ -2418,7 +2425,10 @@
       const safeLogId = escapeHtml(String(item.id));
       const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
       const cleanOrderLabel = String(item.orderLabel || '').replace(/^\s*#\d+\s*(?:·\s*)?/g, '').trim();
-      const cleanDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+      const localizedTitle = translateDynamicTextByLang(item.title || '', currentLang);
+      const rawDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+      const cleanDetail = translateDynamicTextByLang(rawDetail, currentLang);
+      const localizedTime = translateDynamicTextByLang(item.time || '', currentLang);
       const opColorHex = getOperatorColorHex(item.actor);
       const isShift = isShiftOrKgAuditLog(item);
       const actorBadgeStyle = opColorHex
@@ -2448,10 +2458,10 @@
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(isDayEndSummary ? (currentLang === 'ar' ? 'نهاية اليوم' : 'GÜN SONU') : item.actor)}</span>
-              <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.title)}</span>
+              <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(localizedTitle)}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-black ${isDayEndSummary ? 'text-[#146C53]' : (isShift ? 'text-blue-700' : 'text-[#146C53]')} tabular-nums">${escapeHtml(item.time)}</span>
+              <span class="text-[11px] font-black ${isDayEndSummary ? 'text-[#146C53]' : (isShift ? 'text-blue-700' : 'text-[#146C53]')} tabular-nums">${escapeHtml(localizedTime)}</span>
               ${showDeleteOption ? `
                 <button type="button"
                   onpointerdown="event.stopPropagation()"
