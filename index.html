@@ -6553,10 +6553,12 @@
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          updateLiveSyncStatusUI('OFFLINE', 'İzin Hatası');
+          showToast('Sunucu yazma izni yok! Veriler eşitlenemiyor.');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
+        showToast('Sunucuya bağlanılamadı! Veriler kaydedilemedi.');
       } finally {
         isCloudPushInFlight = false;
         if (hasQueuedCloudPush) {
@@ -6617,16 +6619,10 @@
         } else if (hasUnifiedDoc) {
           cloudInitializedOnce = true;
           const remoteData = unifiedSnap.data();
-          const remoteTs = Number(remoteData?.updatedAt) || 0;
-          const localTs = hasLocalMutationInThisSession ? Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0) : 0;
-          if (hasLocalMutationInThisSession && localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
-            await pushAllStateToCloud();
-          } else {
-            lastLocalMutationAt = 0;
-            lastPushedAtMs = 0;
-            lastPushedPayloadSignature = '';
-            applySyncSnapshotPayload(remoteData, false, true);
-          }
+          lastLocalMutationAt = 0;
+          lastPushedAtMs = 0;
+          lastPushedPayloadSignature = '';
+          applySyncSnapshotPayload(remoteData, false, true);
         }
 
         if (typeof cloudListenerUnsubscribe === 'function') {
@@ -6636,23 +6632,26 @@
         cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
-          const remoteTs = Number(snapData.updatedAt) || 0;
-          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
-          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
+          if (isCloudPushInFlight || hasQueuedCloudPush) {
             return;
           }
-          applySyncSnapshotPayload(snapData, false);
-        }, () => {});
+          applySyncSnapshotPayload(snapData, false, true);
+        }, (err) => {
+          updateLiveSyncStatusUI('OFFLINE', 'Sunucu Hatası');
+          showToast('Sunucu bağlantısı koptu! Veriler eşitlenemiyor.');
+        });
 
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          updateLiveSyncStatusUI('OFFLINE', 'İzin Hatası');
+          showToast('Sunucu okuma/yazma izni yok! Eski veriler gösterilmiyor.');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+        showToast('Sunucuya bağlanılamadı! Lütfen internetinizi kontrol edin.');
       }
     }
 
