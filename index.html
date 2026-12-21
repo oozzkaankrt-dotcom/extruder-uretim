@@ -6144,8 +6144,8 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
-        isSyncBlurLocked = true;
-        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+        isSyncBlurLocked = false;
+        renderBlurOverlayState();
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
@@ -6201,24 +6201,16 @@
       const remoteUpdatedAt = (rawUpdatedAt && typeof rawUpdatedAt.toMillis === 'function')
         ? rawUpdatedAt.toMillis()
         : (Number(rawUpdatedAt) || 0);
-      const localCachedUpdatedAt = Number(safeReadLocalCache()?.updatedAt) || 0;
-      const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt, lastPushedAtMs);
       const incomingSignature = computeStateSignature(data);
 
-      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
-        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (!forceFreshServerSync && (isCloudPushInFlight || hasQueuedCloudPush)) {
+      // Sunucudan gelen snapshot'ı yerel saat (Date.now) ile engelleme;
+      // yalnızca aktif bir yazma kuyruğu varken veya tam aynı anlık görüntüdeyse atla.
+      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && (isCloudPushInFlight || hasQueuedCloudPush)) {
         updateLiveSyncStatusUI('SYNCING');
         return;
       }
-      if (!forceFreshServerSync && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 3000) {
+        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6227,25 +6219,8 @@
       try {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          const localById = new Map(orders.map(o => [Number(o.id), o]));
-          const mergedOrders = data.orders.map(rawRemote => {
-            const remoteOrder = ensureOrderDates({ ...rawRemote });
-            const localOrder = localById.get(Number(remoteOrder.id));
-            if (localOrder && shouldRejectStaleRemoteOrderShift(localOrder, remoteOrder)) {
-              return ensureOrderDates({
-                ...remoteOrder,
-                workStatus: localOrder.workStatus,
-                shiftActive: localOrder.shiftActive,
-                activeOperator: localOrder.activeOperator,
-                orderStartTime: localOrder.orderStartTime,
-                orderEndTime: localOrder.orderEndTime,
-                shiftVersion: Math.max(getOrderShiftVersion(localOrder), getOrderShiftVersion(remoteOrder)),
-                shiftSession: localOrder.shiftSession ? { ...localOrder.shiftSession } : remoteOrder.shiftSession
-              });
-            }
-            return remoteOrder;
-          });
-          orders = mergedOrders;
+          // Sunucudaki sipariş sırasını ve durumunu tek gerçek kaynak olarak kabul et
+          orders = data.orders.map(rawRemote => ensureOrderDates({ ...rawRemote }));
           normalizeOrderNumbers();
           const currentRunning = getCurrentlyRunningOrder();
           activeShiftEpoch = Math.max(
@@ -6291,6 +6266,11 @@
             document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
           }
         }
+
+        safeWriteLocalCache({
+          ...buildSyncSnapshotPayload(),
+          updatedAt: remoteUpdatedAt || Date.now()
+        });
 
         if (document.getElementById('editModal')?.classList.contains('hidden')) {
           refreshAllVisibleViewsFromCloud();
@@ -6397,11 +6377,13 @@
         const cloudWritePayload = typeof serverTimestamp === 'function'
           ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp() }
           : payload;
-        await setDoc(unifiedDocRef, cloudWritePayload, { merge: true });
+        // Tam doküman yazımı: eski/silinmiş emirlerin merge ile geri gelmesini önler
+        await setDoc(unifiedDocRef, cloudWritePayload);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          // Yetki hatasını "Yerel Canlı" diye gizleme; açıkça Yetki Hatası göster
+          updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
@@ -6420,9 +6402,15 @@
 
     async function initRealtimeCloudSync() {
       updateLiveSyncStatusUI('CONNECTING');
+      const connectTimeoutId = setTimeout(() => {
+        if (isSyncBlurLocked && !cloudSyncUser) {
+          updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
+        }
+      }, 6000);
       try {
         const firebaseConfig = resolveFirebaseConfig();
         if (!firebaseConfig) {
+          clearTimeout(connectTimeoutId);
           updateLiveSyncStatusUI('OFFLINE', 'Yerel Mod');
           return;
         }
@@ -6446,6 +6434,7 @@
         }
         cloudSyncUser = cloudSyncAuth.currentUser;
         if (!cloudSyncUser) {
+          clearTimeout(connectTimeoutId);
           updateLiveSyncStatusUI('OFFLINE', 'Yetki Yok');
           return;
         }
@@ -6458,15 +6447,11 @@
         if (!hasUnifiedDoc && !cloudInitializedOnce) {
           cloudInitializedOnce = true;
           await pushAllStateToCloud();
-        } else if (hasUnifiedDoc) {
+        }
+        if (hasUnifiedDoc) {
           const remoteData = unifiedSnap.data();
-          const remoteTs = Number(remoteData?.updatedAt) || 0;
-          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0);
-          if (localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
-            await pushAllStateToCloud();
-          } else {
-            applySyncSnapshotPayload(remoteData, false);
-          }
+          // Başlangıçta her zaman sunucudaki veriyi tek gerçek kaynak olarak uygula
+          applySyncSnapshotPayload(remoteData, false, true);
         }
 
         if (typeof cloudListenerUnsubscribe === 'function') {
@@ -6476,23 +6461,30 @@
         cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
-          const remoteTs = Number(snapData.updatedAt) || 0;
-          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
-          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
+          if (isCloudPushInFlight || hasQueuedCloudPush) {
             return;
           }
-          applySyncSnapshotPayload(snapData, false);
-        }, () => {});
+          applySyncSnapshotPayload(snapData, false, true);
+        }, (err) => {
+          const code = String(err?.code || '').toLowerCase();
+          if (code.includes('permission-denied')) {
+            updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
+          } else {
+            updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+          }
+        });
 
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
+          updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
+      } finally {
+        clearTimeout(connectTimeoutId);
       }
     }
 
