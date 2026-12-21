@@ -2402,6 +2402,7 @@
         updateHeaderRoleUI();
         renderOrders();
         saveStateToStorage();
+        flushStatePersistenceNow();
         showToast('Yönetici hesabıyla giriş yapıldı');
         return;
       }
@@ -2418,6 +2419,7 @@
         updateHeaderRoleUI();
         renderOrders();
         saveStateToStorage();
+        flushStatePersistenceNow();
         showToast(`${matchedProfile.label} yetkisi tanımlandı`);
         return;
       }
@@ -2431,6 +2433,7 @@
       updateHeaderRoleUI();
       renderOrders();
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast('Gmail kaydedildi · İsim ataması yapılana kadar İzleyici modundasınız');
     }
 
@@ -2504,6 +2507,7 @@
       updateHeaderRoleUI();
       renderOrders();
       saveStateToStorage();
+      flushStatePersistenceNow();
       openAccountModal();
       showToast(`${normalized} → ${targetProfile.label} olarak atandı (${targetProfile.emails.length} Gmail)`);
     }
@@ -3196,6 +3200,7 @@
       refreshAllVisibleViewsFromCloud();
       recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${activeCfg.name}: ${cleanedExpr || '0'} KG (${fmt(parsedTotal)} KG)`, order, parsedTotal, activeCfg.name);
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(`${activeCfg.name} kilosu güncellendi`);
     }
 
@@ -3340,6 +3345,7 @@
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       recordAuditLog('INTERIM_LOT', 'Ara lot hedefi güncellendi', lotKg > 0 ? `Ara Lot: ${fmt(lotKg)} KG` : 'Ara lot temizlendi', order, lotKg);
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(lotKg > 0 ? `Ara lot hedefi ayarlandı: +${fmt(lotKg)} KG` : 'Ara lot hedefi kaldırıldı');
     }
 
@@ -3424,6 +3430,7 @@
         refreshAllVisibleViewsFromCloud();
         recordAuditLog('UPDATE_ORDER_TON', 'Sipariş KG güncellendi', `${fmt(prevTon)} KG → ${fmt(roundedTon)} KG`, order, roundedTon);
         saveStateToStorage();
+        flushStatePersistenceNow();
       } else if (metricType === 'PROD') {
         const inputEl = document.getElementById('manualProdInput');
         if (!inputEl || inputEl.value === '') return;
@@ -3450,6 +3457,7 @@
         refreshAllVisibleViewsFromCloud();
         recordAuditLog('KG_ENTRY', 'Üretim KG güncellendi', `${targetCfg.name}: ${fmt(roundedProd)} KG`, order, roundedProd, targetCfg.name);
         saveStateToStorage();
+        flushStatePersistenceNow();
       }
     }
 
@@ -3631,6 +3639,7 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(`${createdCount} adet iş emri oluşturuldu`);
       triggerTimedBlurOverlay();
     }
@@ -3683,6 +3692,7 @@
       closeModal('newOrderModal');
       refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
+      flushStatePersistenceNow();
       recordAuditLog('NEW_ORDER', 'Yeni iş emri eklendi', `Hedef: ${fmt(ton)} KG`, newOrder);
       showToast(`#${newOrder.orderNo} yeni iş emri oluşturuldu`);
       triggerTimedBlurOverlay();
@@ -4417,6 +4427,7 @@
       renderCompletedOrders();
       renderAuditAndTrashView();
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast('İş emri çöp kutusuna taşındı');
     }
 
@@ -4624,6 +4635,7 @@
       if (!document.getElementById('tab-operasyon')?.classList.contains('hidden')) renderOperationTab();
       recordAuditLog('REORDER_ORDER', 'İş emri sırası değiştirildi', `Yeni sıra: #${movedItem.orderNo}`, movedItem);
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(`#${movedItem.orderNo} sırasına taşındı`);
       return true;
     }
@@ -4883,6 +4895,7 @@
       normalizeOrderNumbers(id, num === 0 ? 1 : num);
       refreshActiveMenus();
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast(`İş emri #${targetOrder ? targetOrder.orderNo : num} sırasına alındı`);
     }
 
@@ -5192,6 +5205,7 @@
       renderOrders();
       renderCompletedOrders();
       saveStateToStorage();
+      flushStatePersistenceNow();
       recordAuditLog('RESTART_ORDER', 'İş emri yeniden başlatıldı', `Saat: ${nowClock}`, firstActiveOrder || orders[idx]);
       showToast(`#${firstActiveOrder ? firstActiveOrder.orderNo : 1} iş emri bekleyen emirlerin 1. sırasına alındı`);
     }
@@ -5598,6 +5612,7 @@
       renderNotes();
       recordAuditLog('ADD_NOTE', 'Vardiya notu eklendi', text);
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast('Vardiya notu eklendi');
     }
 
@@ -5608,6 +5623,7 @@
       renderNotes();
       recordAuditLog('DELETE_NOTE', 'Vardiya notu silindi', removedNote ? removedNote.text : '');
       saveStateToStorage();
+      flushStatePersistenceNow();
       showToast('Not silindi');
     }
 
@@ -5947,6 +5963,7 @@
         activeShiftEpoch,
         activeShiftOrderId,
         activeShiftOperatorName,
+        lastEndedShiftSnapshot,
         updatedAt: Date.now()
       });
     }
@@ -5961,6 +5978,13 @@
         updateLiveSyncStatusUI('SYNCING');
         return;
       }
+
+      // Yerel vardiya bitişi varsa ve uzak snapshot daha eski bir shiftVersion taşıyorsa ezme
+      const remoteShiftEpoch = Number(data.activeShiftEpoch) || 0;
+      if (!forceFreshServerSync && activeShiftEpoch > 0 && remoteShiftEpoch > 0 && remoteShiftEpoch < activeShiftEpoch) {
+        return;
+      }
+
       if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 3000) {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         updateLiveSyncStatusUI('LIVE');
@@ -5971,10 +5995,27 @@
       try {
         if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
         if (Array.isArray(data.orders) && data.orders.length > 0) {
-          orders = data.orders.map(rawRemote => ensureOrderDates({ ...rawRemote }));
+          const remoteOrders = data.orders.map(rawRemote => ensureOrderDates({ ...rawRemote }));
+
+          // Eğer yerel tarafta son bitirilmiş vardiya bilgisi varsa ve uzak veride o sipariş hâlâ aktif görünüyorsa koru
+          if (lastEndedShiftSnapshot && (Date.now() - Number(lastEndedShiftSnapshot.endedAtMs || 0)) < 120000) {
+            const endedOrder = remoteOrders.find(o => o.id === lastEndedShiftSnapshot.orderId);
+            const localOrder = orders.find(o => o.id === lastEndedShiftSnapshot.orderId);
+            if (endedOrder && localOrder && getOrderShiftVersion(endedOrder) < Number(lastEndedShiftSnapshot.version || 0)) {
+              endedOrder.shiftActive = localOrder.shiftActive;
+              endedOrder.activeOperator = localOrder.activeOperator;
+              endedOrder.orderEndTime = localOrder.orderEndTime;
+              endedOrder.shiftVersion = localOrder.shiftVersion;
+              endedOrder.shiftSession = { ...(localOrder.shiftSession || {}) };
+              endedOrder.closed = localOrder.closed;
+              endedOrder.workStatus = localOrder.workStatus;
+            }
+          }
+
+          orders = remoteOrders;
           normalizeOrderNumbers();
           const currentRunning = getCurrentlyRunningOrder();
-          activeShiftEpoch = Math.max(activeShiftEpoch, Number(data.activeShiftEpoch) || 0, ...orders.map(o => getOrderShiftVersion(o)));
+          activeShiftEpoch = Math.max(activeShiftEpoch, remoteShiftEpoch, ...orders.map(o => getOrderShiftVersion(o)));
           activeShiftOrderId = currentRunning ? currentRunning.id : null;
           activeShiftOperatorName = currentRunning ? getActiveOperatorName(currentRunning) : '';
         }
@@ -6035,7 +6076,10 @@
       try {
         if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
       } catch (e) {}
-      if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+      if (cloudSyncDb && cloudSyncUser) {
+        if (isCloudPushInFlight) hasQueuedCloudPush = true;
+        else pushAllStateToCloud();
+      }
     }
 
     function saveStateToStorage(opts = {}) {
@@ -6054,6 +6098,7 @@
       } catch (e) {}
 
       if (cloudSyncDb && cloudSyncUser) {
+        if (isCloudPushInFlight) hasQueuedCloudPush = true;
         if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
         cloudPushDebounceTimer = setTimeout(() => {
           cloudPushDebounceTimer = null;
@@ -6077,7 +6122,7 @@
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = pushTimestamp;
       const sig = computeStateSignature(payload);
-      if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp) {
+      if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp && !hasQueuedCloudPush) {
         isCloudPushInFlight = false;
         updateLiveSyncStatusUI('LIVE');
         return;
@@ -6117,12 +6162,14 @@
           ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp(), docPath: unifiedDocRef.path }
           : { ...payload, docPath: unifiedDocRef.path };
         await setDoc(unifiedDocRef, cloudWritePayload);
+        lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, pushTimestamp);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
           updateLiveSyncStatusUI('OFFLINE', 'Yetki Hatası');
           return;
         }
+        hasQueuedCloudPush = true;
         updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
       } finally {
         isCloudPushInFlight = false;
@@ -6192,7 +6239,18 @@
           await pushAllStateToCloud();
         }
         if (hasUnifiedDoc) {
-          applySyncSnapshotPayload(unifiedSnap.data(), false, true);
+          const remoteData = unifiedSnap.data() || {};
+          const remoteMs = (remoteData.serverUpdatedAt && typeof remoteData.serverUpdatedAt.toMillis === 'function')
+            ? remoteData.serverUpdatedAt.toMillis()
+            : (Number(remoteData.updatedAt) || 0);
+          const cached = safeReadLocalCache();
+          const localMs = Number(cached && cached.updatedAt) || 0;
+          if (localMs > remoteMs && Array.isArray(cached.orders) && cached.orders.length > 0) {
+            applySyncSnapshotPayload(cached, false, true);
+            await pushAllStateToCloud();
+          } else {
+            applySyncSnapshotPayload(remoteData, false, true);
+          }
         }
 
         if (typeof cloudListenerUnsubscribe === 'function') {
@@ -6242,8 +6300,7 @@
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveStateToStorage();
-          if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
+          flushStatePersistenceNow();
         } else if (document.visibilityState === 'visible') {
           if (isVisibilityRefreshInProgress) return;
           isVisibilityRefreshInProgress = true;
@@ -6280,7 +6337,7 @@
                     : (Number(freshData.updatedAt) || Date.now());
                   const localRunningOrder = getCurrentlyRunningOrder();
                   const localHasActiveShift = Boolean(localRunningOrder && (Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 30000);
-                  if (!localHasActiveShift) {
+                  if (!localHasActiveShift && !hasQueuedCloudPush && !isCloudPushInFlight) {
                     lastLocalMutationAt = 0;
                     lastPushedAtMs = 0;
                     lastPushedPayloadSignature = '';
@@ -6306,7 +6363,7 @@
         }
       });
 
-      window.addEventListener('pagehide', () => saveStateToStorage());
+      window.addEventListener('pagehide', () => flushStatePersistenceNow());
       window.addEventListener('online', () => {
         if (cloudSyncDb && cloudSyncUser) pushAllStateToCloud();
         else initRealtimeCloudSync();
