@@ -5737,9 +5737,36 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const all = orders.filter(o => o.closed);
+      const parseCompletedTimestamp = (item) => {
+        if (!item || typeof item !== 'object') return 0;
+        const dtMatch = String(item.lastActionDateTime || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+        if (dtMatch) {
+          return new Date(
+            parseInt(dtMatch[3], 10),
+            parseInt(dtMatch[2], 10) - 1,
+            parseInt(dtMatch[1], 10),
+            dtMatch[4] !== undefined ? parseInt(dtMatch[4], 10) : 0,
+            dtMatch[5] !== undefined ? parseInt(dtMatch[5], 10) : 0,
+            0, 0
+          ).getTime() || 0;
+        }
+        const dateMatch = String(item.completedDate || item.createdDate || item.period || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (dateMatch) {
+          const timeMatch = String(item.orderEndTime || (item.shiftSession && (item.shiftSession.endedAt || item.shiftSession.startedAt)) || '00:00').match(/^(\d{1,2}):(\d{2})$/);
+          return new Date(
+            parseInt(dateMatch[3], 10),
+            parseInt(dateMatch[2], 10) - 1,
+            parseInt(dateMatch[1], 10),
+            timeMatch ? parseInt(timeMatch[1], 10) : 0,
+            timeMatch ? parseInt(timeMatch[2], 10) : 0,
+            0, 0
+          ).getTime() || 0;
+        }
+        return Number(item.id) || 0;
+      };
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => b.id - a.id);
+        .sort((a, b) => parseCompletedTimestamp(b) - parseCompletedTimestamp(a) || (b.id - a.id));
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
