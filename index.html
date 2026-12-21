@@ -6291,15 +6291,15 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
-        isSyncBlurLocked = true;
-        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+        isSyncBlurLocked = false;
+        renderBlurOverlayState();
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
         textEl.textContent = customLabel || t('sync_connecting');
-        isSyncBlurLocked = true;
-        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+        isSyncBlurLocked = false;
+        renderBlurOverlayState();
       }
     }
 
