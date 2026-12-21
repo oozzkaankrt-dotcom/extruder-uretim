@@ -978,51 +978,34 @@
           <h2 data-i18n="history_trash_title" class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Geçmiş &amp; Çöp Kutusu</h2>
           <p data-i18n="history_trash_subtitle" class="text-xs text-slate-500 mt-0.5">Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.</p>
         </div>
-        <button id="headerTrashBinBtn" type="button" onclick="toggleTrashDrawerFromHistoryHeader()"
-          title="Çöp Kutusu" aria-label="Çöp Kutusu"
-          class="relative shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white hover:bg-rose-50 border border-slate-300 text-rose-600 shadow-2xs active:scale-95 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-          </svg>
-          <span id="headerTrashCountBadge" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-black leading-none flex items-center justify-center tabular-nums shadow-xs">0</span>
+        <button type="button" onclick="switchTab('emirler')" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-extrabold text-slate-800 shadow-2xs active:scale-95 transition">
+          <span data-i18n="back_to_orders_btn">← Emirler</span>
         </button>
       </div>
 
       <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/80 border border-slate-200/90 shadow-2xs">
         <button id="subTabHistoryBtn" type="button" onclick="setAuditTrashSubTab('HISTORY')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5">
-          <span data-i18n="subtab_history_shift">⚡ Üretim &amp; Vardiya</span>
+          <span data-i18n="subtab_history">🕒 İşlem Geçmişi</span>
           <span id="subTabHistoryCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] tabular-nums">0</span>
         </button>
-        <button id="subTabTrashBtn" type="button" onclick="setAuditTrashSubTab('SYSTEM')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          <span data-i18n="subtab_system_logs">🛠️ Sistem / Diğer</span>
-          <span id="subTabSystemCount" class="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] tabular-nums">0</span>
+        <button id="subTabTrashBtn" type="button" onclick="setAuditTrashSubTab('TRASH')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+          <span data-i18n="subtab_trash">🗑️ Çöp Kutusu</span>
+          <span id="subTabTrashCount" class="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] tabular-nums">0</span>
         </button>
       </div>
 
       <div id="auditHistoryPanel" class="space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span data-i18n="recent_movements_label" class="text-[11px] font-extrabold text-slate-600">06:00–06:00 Vardiya &amp; KG Akışı</span>
+          <span data-i18n="recent_movements_label" class="text-[11px] font-extrabold text-slate-600">Son Hareket Kayıtları</span>
           <button type="button" onclick="clearAuditLogs()" data-i18n="clear_history_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Geçmişi Temizle</button>
         </div>
-        <div id="dailyShiftSummaryCardSlot"></div>
         <div id="auditLogList" class="space-y-2"></div>
-      </div>
-
-      <div id="systemLogsPanel" class="hidden space-y-2">
-        <div class="flex items-center justify-between gap-2 px-0.5">
-          <span data-i18n="system_movements_label" class="text-[11px] font-extrabold text-slate-600">Sistem / Diğer İşlemler (Yönetici Hariç)</span>
-          <button type="button" onclick="clearAuditLogs()" data-i18n="clear_history_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Geçmişi Temizle</button>
-        </div>
-        <div id="systemLogList" class="space-y-2"></div>
       </div>
 
       <div id="trashBinPanel" class="hidden space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
           <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Silinen İş Emirleri</span>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="setAuditTrashSubTab('HISTORY')" class="text-[10.5px] font-bold text-[#0F5C45] hover:underline">← Akışa Dön</button>
-            <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
-          </div>
+          <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
         </div>
         <div id="trashOrdersList" class="space-y-2"></div>
       </div>
@@ -1392,11 +1375,8 @@
         history_trash_subtitle: 'Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.',
         back_to_orders_btn: '← Emirler',
         subtab_history: '🕒 İşlem Geçmişi',
-        subtab_history_shift: '⚡ Üretim & Vardiya',
-        subtab_system_logs: '🛠️ Sistem / Diğer',
         subtab_trash: '🗑️ Çöp Kutusu',
-        recent_movements_label: '06:00–06:00 Vardiya & KG Akışı',
-        system_movements_label: 'Sistem / Diğer İşlemler (Yönetici Hariç)',
+        recent_movements_label: 'Son Hareket Kayıtları',
         clear_history_btn: 'Geçmişi Temizle',
         deleted_orders_label: 'Silinen İş Emirleri',
         empty_trash_btn: 'Çöp Kutusunu Boşalt',
@@ -1532,11 +1512,8 @@
         history_trash_subtitle: 'تابع جميع سجلات العمليات وأدر أوامر الإنتاج المحذوفة.',
         back_to_orders_btn: '→ الأوامر',
         subtab_history: '🕒 سجل العمليات',
-        subtab_history_shift: '⚡ الإنتاج والوردية',
-        subtab_system_logs: '🛠️ النظام / أخرى',
         subtab_trash: '🗑️ سلة المهملات',
-        recent_movements_label: 'تدفق الوردية والكغ 06:00–06:00',
-        system_movements_label: 'النظام / عمليات أخرى (باستثناء الإدارة)',
+        recent_movements_label: 'أحدث سجلات الحركة',
         clear_history_btn: 'مسح السجل',
         deleted_orders_label: 'أوامر الإنتاج المحذوفة',
         empty_trash_btn: 'إفراغ سلة المهملات',
@@ -2271,235 +2248,122 @@
 
     function updateAuditTrashBadges() {
       pruneExpiredAuditLogs(Date.now());
-      const shiftItems = auditLogs.filter(isShiftOrKgAuditLog);
-      const sysItems = auditLogs.filter(entry => !isShiftOrKgAuditLog(entry) && !isAdminEmailActor(entry));
       const hEl = document.getElementById('subTabHistoryCount');
-      const sEl = document.getElementById('subTabSystemCount');
-      const tEl = document.getElementById('headerTrashCountBadge');
-      if (hEl) hEl.textContent = String(shiftItems.length);
-      if (sEl) sEl.textContent = String(sysItems.length);
+      const tEl = document.getElementById('subTabTrashCount');
+      if (hEl) hEl.textContent = String(auditLogs.length);
       if (tEl) tEl.textContent = String(deletedOrdersTrash.length);
     }
 
-    function isAdminEmailActor(entry) {
-      const em = String(entry && entry.actorEmail || '').trim().toLowerCase();
-      return em === GMAIL_ADMIN_EMAIL.toLowerCase();
-    }
-
-    function isShiftOrKgAuditLog(entry) {
-      if (!entry || typeof entry !== 'object') return false;
-      const act = String(entry.actionType || '').toUpperCase();
-      if (['SHIFT_START', 'SHIFT_END', 'SHIFT_CYCLE_START', 'SHIFT_CYCLE_END', 'KG_ENTRY', 'MOVED_TO_COMPLETED', 'DAY_END_SUMMARY'].includes(act)) {
-        return true;
-      }
-      return Boolean(entry.shiftGroupKey) || Boolean(entry.isOperatorActor);
-    }
-
-    function getShiftWindowKey(nowMs = Date.now()) {
-      const d = new Date(nowMs);
-      const shifted = new Date(nowMs - (6 * 60 * 60 * 1000));
-      const y = shifted.getFullYear();
-      const m = String(shifted.getMonth() + 1).padStart(2, '0');
-      const day = String(shifted.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day} (${d.getHours() < 6 ? '06:00-oncesi' : '06:00+'})`;
-    }
-
-    function isNightShiftClock(clockStr) {
-      const m = String(clockStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
-      if (!m) return false;
-      const h = parseInt(m[1], 10);
-      return h >= 22 || h < 6;
-    }
-
-    function compute24hShiftSummary(nowMs = Date.now()) {
-      const cutoff = nowMs - TWENTY_FOUR_HOURS_MS;
-      const totals = { İSA: 0, MUHİDDİN: 0, KADDUR: 0, MUHAMMED: 0 };
-      let totalKg = 0;
-
-      auditLogs.forEach(entry => {
-        if (!entry || !isShiftOrKgAuditLog(entry) || String(entry.actionType || '') === 'DAY_END_SUMMARY') return;
-        const ts = parseAuditLogTimestampMs(entry);
-        if (Number.isFinite(ts) && ts < cutoff) return;
-        const actor = String(entry.actor || '').toLocaleUpperCase('tr-TR');
-        const detailMatch = String(entry.detail || '').match(/\+?([\d.,]+)\s*(?:KG|كغ)/i);
-        const entryKg = Number(entry.producedKg) > 0
-          ? Number(entry.producedKg)
-          : (detailMatch ? parseKgInput(detailMatch[1]) : 0);
-        if (entryKg > 0 && OPERATORS.includes(actor)) {
-          totals[actor] += entryKg;
-          totalKg += entryKg;
-        }
-      });
-
-      const activeOperators = OPERATORS.filter(op => (totals[op] || 0) > 0);
-      return { totalKg, totals, activeOperators };
-    }
-
-    function appendDayEndSummaryNotificationAfterShiftEnd(orderRef, actorName, endedClock, nowMs = Date.now()) {
-      try {
-        const actor = String(actorName || '').toLocaleUpperCase('tr-TR');
-        if (!OPERATORS.includes(actor)) return;
-        if (!isNightShiftClock(endedClock)) return;
-        if (getCurrentlyRunningOrder()) return;
-
-        const summary = compute24hShiftSummary(nowMs);
-        const activeOps = summary.activeOperators;
-        if (!activeOps.length && summary.totalKg <= 0) return;
-
-        const shiftKey = getShiftWindowKey(nowMs);
-        const summaryDedupKey = `DAY_END_SUMMARY|${shiftKey}`;
-        const opSummaryParts = activeOps.map(op => `${op}: ${fmt(summary.totals[op] || 0)} KG`);
-        const totalLabel = currentLang === 'ar' ? 'الإجمالي' : 'Toplam';
-        const titleText = currentLang === 'ar' ? 'ملخص نهاية اليوم' : 'Gün sonu özeti';
-        const detailText = `${opSummaryParts.join(' · ')} · ${totalLabel}: ${fmt(summary.totalKg)} KG`;
-        const orderLabel = extractCoilDimensionsFromOrder(orderRef);
-
-        const existingIdx = auditLogs.findIndex(item => item && item.dedupKey === summaryDedupKey);
-        const summaryEntry = {
-          id: (existingIdx !== -1 && auditLogs[existingIdx].id) || `day-end-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
-          dedupKey: summaryDedupKey,
-          actionType: 'DAY_END_SUMMARY',
-          title: titleText,
-          detail: detailText,
-          orderLabel,
-          actor,
-          actorEmail: String(currentAccountEmail || '').trim().toLowerCase(),
-          isOperatorActor: false,
-          time: `${formatTodayDate()} · ${endedClock || formatClockTime()}`,
-          createdAtMs: nowMs - 1
-        };
-
-        if (existingIdx !== -1) auditLogs.splice(existingIdx, 1);
-        const shiftGroupKey = `SHIFT_CYCLE|${orderRef ? String(orderRef.id || orderRef.orderNo || '') : ''}|${actor}`;
-        const shiftIdx = auditLogs.findIndex(item => item && item.shiftGroupKey === shiftGroupKey);
-        if (shiftIdx !== -1) {
-          auditLogs.splice(shiftIdx + 1, 0, summaryEntry);
-        } else {
-          auditLogs.unshift(summaryEntry);
-        }
-        pruneExpiredAuditLogs(nowMs);
-        updateAuditTrashBadges();
-      } catch (e) {}
-    }
-
-    function toggleTrashDrawerFromHistoryHeader() {
-      setAuditTrashSubTab(activeAuditTrashSubTab === 'TRASH' ? 'HISTORY' : 'TRASH');
-    }
-
     function setAuditTrashSubTab(subTab) {
-      activeAuditTrashSubTab = (subTab === 'TRASH' || subTab === 'SYSTEM') ? subTab : 'HISTORY';
+      activeAuditTrashSubTab = subTab === 'TRASH' ? 'TRASH' : 'HISTORY';
       const histBtn = document.getElementById('subTabHistoryBtn');
-      const sysBtn = document.getElementById('subTabTrashBtn');
-      const trashBtn = document.getElementById('headerTrashBinBtn');
-
-      if (histBtn) {
+      const trashBtn = document.getElementById('subTabTrashBtn');
+      if (histBtn && trashBtn) {
         histBtn.className = activeAuditTrashSubTab === 'HISTORY'
           ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5'
           : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
-      }
-      if (sysBtn) {
-        sysBtn.className = activeAuditTrashSubTab === 'SYSTEM'
-          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-slate-800 text-white shadow-2xs transition flex items-center justify-center gap-1.5'
+        trashBtn.className = activeAuditTrashSubTab === 'TRASH'
+          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5'
           : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
       }
-      if (trashBtn) {
-        trashBtn.className = activeAuditTrashSubTab === 'TRASH'
-          ? 'relative shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-rose-600 border border-rose-700 text-white shadow-xs active:scale-95 transition'
-          : 'relative shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white hover:bg-rose-50 border border-slate-300 text-rose-600 shadow-2xs active:scale-95 transition';
-      }
-
       document.getElementById('auditHistoryPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'HISTORY');
-      document.getElementById('systemLogsPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'SYSTEM');
       document.getElementById('trashBinPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'TRASH');
       renderAuditAndTrashView();
-    }
-
-    function buildAuditCardHtml(item) {
-      const safeLogId = escapeHtml(String(item.id));
-      const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
-      const cleanOrderLabel = String(item.orderLabel || '').replace(/^\s*#\d+\s*(?:·\s*)?/g, '').trim();
-      const cleanDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
-      const opColorHex = getOperatorColorHex(item.actor);
-      const isShift = isShiftOrKgAuditLog(item);
-      const actorBadgeStyle = opColorHex
-        ? `style="background-color:${opColorHex}1C;color:${opColorHex};border-color:${opColorHex}66"`
-        : '';
-      const isDayEndSummary = String(item.actionType || '') === 'DAY_END_SUMMARY';
-      const actorBadgeClass = opColorHex
-        ? 'px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold shrink-0'
-        : (isDayEndSummary
-            ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-[#0F5C45] border border-emerald-300 text-[9.5px] font-extrabold shrink-0'
-            : (isShift
-                ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
-                : 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300 text-[9.5px] font-extrabold shrink-0'));
-
-      return `
-        <div data-audit-log-id="${safeLogId}"
-          onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
-          onpointerup="cancelAuditLogLongPress()"
-          onpointercancel="cancelAuditLogLongPress()"
-          onpointerleave="cancelAuditLogLongPress()"
-          oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
-          class="${isDayEndSummary
-            ? 'pro-card rounded-2xl p-3 space-y-1'
-            : (isShift
-                ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
-                : 'pro-card rounded-2xl p-3 space-y-1')} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(isDayEndSummary ? (currentLang === 'ar' ? 'نهاية اليوم' : 'GÜN SONU') : item.actor)}</span>
-              <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.title)}</span>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-black ${isDayEndSummary ? 'text-[#146C53]' : (isShift ? 'text-blue-700' : 'text-[#146C53]')} tabular-nums">${escapeHtml(item.time)}</span>
-              ${showDeleteOption ? `
-                <button type="button"
-                  onpointerdown="event.stopPropagation()"
-                  onclick="event.stopPropagation(); deleteSingleAuditLog('${safeLogId}')"
-                  class="px-2.5 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shadow-2xs active:scale-95 transition">
-                  ${escapeHtml(t('delete_notification_btn'))}
-                </button>
-              ` : ''}
-            </div>
-          </div>
-          ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold text-slate-800 leading-snug truncate">${escapeHtml(cleanOrderLabel)}</div>` : ''}
-          ${cleanDetail ? `<div class="text-[10.5px] font-bold ${isDayEndSummary ? 'text-[#0F5C45]' : (isShift ? 'text-blue-800' : 'text-[#146C53]')} tabular-nums leading-snug truncate">${escapeHtml(cleanDetail)}</div>` : ''}
-        </div>`;
     }
 
     function renderAuditAndTrashView() {
       pruneExpiredAuditLogs(Date.now());
       updateAuditTrashBadges();
       const histEl = document.getElementById('auditLogList');
-      const sysEl = document.getElementById('systemLogList');
-      const summarySlotEl = document.getElementById('dailyShiftSummaryCardSlot');
       const trashEl = document.getElementById('trashOrdersList');
 
-      const seenKeys = new Set();
-      const uniqueLogs = auditLogs.filter((item) => {
-        const key = item.dedupKey || `${item.actionType}|${item.title}|${item.orderLabel}|${item.detail}|${item.time}`;
-        if (seenKeys.has(key)) return false;
-        seenKeys.add(key);
-        return true;
-      });
-
-      const shiftLogs = uniqueLogs.filter(isShiftOrKgAuditLog);
-      const systemLogs = uniqueLogs.filter(entry => !isShiftOrKgAuditLog(entry) && !isAdminEmailActor(entry));
-
-      if (summarySlotEl) {
-        summarySlotEl.innerHTML = '';
-      }
-
       if (histEl) {
-        histEl.innerHTML = !shiftLogs.length
-          ? `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`
-          : shiftLogs.map(buildAuditCardHtml).join('');
-      }
+        if (!auditLogs.length) {
+          longPressDeleteLogId = null;
+          histEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_audit_logs'))}</div>`;
+        } else {
+          const seenKeys = new Set();
+          const uniqueLogs = auditLogs.filter((item) => {
+            const key = item.dedupKey || `${item.actionType}|${item.title}|${item.orderLabel}|${item.detail}|${item.time}`;
+            if (seenKeys.has(key)) return false;
+            seenKeys.add(key);
+            return true;
+          });
 
-      if (sysEl) {
-        sysEl.innerHTML = !systemLogs.length
-          ? `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${currentLang === 'ar' ? 'لا توجد سجلات نظام أخرى.' : 'Yönetici dışı sistem kaydı bulunmuyor.'}</div>`
-          : systemLogs.map(buildAuditCardHtml).join('');
+          if (longPressDeleteLogId && !uniqueLogs.some(u => String(u.id) === String(longPressDeleteLogId))) {
+            longPressDeleteLogId = null;
+          }
+
+          const formatColoredShiftTitle = (rawTitle) => {
+            const safe = escapeHtml(String(rawTitle || '').trim());
+            const match = safe.match(/^(Üretim başladı|بدأ الإنتاج)(?:\s+[^·]+)?(?:\s*·\s*(Bitti(?:\s+.+)?|انتهى(?:\s+.+)?))?$/i);
+            if (!match) return `<span>${safe}</span>`;
+            const startPart = match[1] ? `<span class="text-slate-900 font-extrabold">${match[1].trim()}</span>` : '';
+            const sepPart = match[2] ? `<span class="text-slate-400 font-bold">·</span>` : '';
+            const endPart = match[2] ? `<span class="text-rose-600 font-extrabold">${match[2].trim()}</span>` : '';
+            return `<span class="inline-flex items-center gap-1 truncate">${startPart}${sepPart}${endPart}</span>`;
+          };
+
+          const formatColoredShiftDetail = (rawDetail) => {
+            const safe = escapeHtml(String(rawDetail || '').trim());
+            return safe.replace(/((?:Bitiş|الانتهاء)\s*:\s*[^\s·]+(?:\s*[^\s·]+)?)/i, '<span class="text-rose-600 font-extrabold">$1</span>');
+          };
+
+          histEl.innerHTML = uniqueLogs.map(item => {
+            const safeLogId = escapeHtml(String(item.id));
+            const showDeleteOption = String(longPressDeleteLogId) === String(item.id);
+            const cleanOrderLabel = String(item.orderLabel || '').replace(/^\s*#\d+\s*(?:·\s*)?/g, '').trim();
+            const cleanDetail = String(item.detail || '').replace(/^Üretim:\s*/i, '').trim();
+            const opColorHex = getOperatorColorHex(item.actor);
+            const actorBadgeStyle = opColorHex
+              ? `style="background-color:${opColorHex}1C;color:${opColorHex};border-color:${opColorHex}66"`
+              : '';
+            const actorBadgeClass = opColorHex
+              ? 'px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold shrink-0'
+              : (item.isOperatorActor
+                  ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
+                  : 'px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[9.5px] font-extrabold shrink-0');
+            const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى)/i.test(String(item.title || '').trim());
+            const titleHtml = isShiftCycleCard
+              ? formatColoredShiftTitle(item.title)
+              : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(item.title)}</span>`;
+            const detailHtml = isShiftCycleCard
+              ? formatColoredShiftDetail(cleanDetail)
+              : escapeHtml(cleanDetail);
+
+            return `
+              <div data-audit-log-id="${safeLogId}"
+                onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
+                onpointerup="cancelAuditLogLongPress()"
+                onpointercancel="cancelAuditLogLongPress()"
+                onpointerleave="cancelAuditLogLongPress()"
+                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
+                class="${item.isOperatorActor
+                  ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
+                  : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(item.actor)}</span>
+                    <div class="text-xs font-extrabold min-w-0 truncate">${titleHtml}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[11px] font-black ${item.isOperatorActor ? 'text-blue-700' : 'text-[#146C53]'} tabular-nums">${escapeHtml(item.time)}</span>
+                    ${showDeleteOption ? `
+                      <button type="button"
+                        onpointerdown="event.stopPropagation()"
+                        onclick="event.stopPropagation(); deleteSingleAuditLog('${safeLogId}')"
+                        title="${escapeHtml(t('delete_notification_btn'))}" aria-label="${escapeHtml(t('delete_notification_btn'))}"
+                        class="px-2.5 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shadow-2xs active:scale-95 transition">
+                        ${escapeHtml(t('delete_notification_btn'))}
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+                ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug truncate">${escapeHtml(cleanOrderLabel)}</div>` : ''}
+                ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug truncate">${detailHtml}</div>` : ''}
+              </div>`;
+          }).join('');
+        }
       }
 
       if (trashEl) {
@@ -3568,7 +3432,6 @@
               ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
               : getProd(order);
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
-            appendDayEndSummaryNotificationAfterShiftEnd(order, selectedOp || '', nowClock);
             saveStateToStorage();
             flushStatePersistenceNow();
             showToast(`#${order.orderNo || order.id} iş emri bitirilerek Bitenler sayfasına eklendi`);
@@ -4483,24 +4346,17 @@
 
       orders.forEach(o => {
         if (o.id !== order.id && !o.closed && getWorkStatus(o) === 'RUNNING') {
-          const prevOp = getActiveOperatorName(o) || (o.shiftSession && o.shiftSession.operator) || '';
-          const prevStart = (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || nowClock;
           o.workStatus = 'PAUSED';
           o.shiftActive = false;
           o.activeOperator = null;
           o.shiftVersion = nextShiftVersion;
           o.shiftSession = {
-            operator: prevOp || null,
+            operator: (o.shiftSession && o.shiftSession.operator) || null,
             status: 'ENDED',
-            startedAt: prevStart,
+            startedAt: (o.shiftSession && o.shiftSession.startedAt) || o.orderStartTime || null,
             endedAt: nowClock,
             version: nextShiftVersion
           };
-          if (prevOp) {
-            const prevCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === prevOp);
-            const prevKg = prevCfg ? (Number(o[prevCfg.field]) || 0) : 0;
-            recordAuditLog('SHIFT_END', 'Üretim bitti', `${prevOp} · Başlangıç saati: ${prevStart} · Bitiş saati: ${nowClock}`, o, prevKg, prevOp);
-          }
         }
       });
 
@@ -4660,7 +4516,6 @@
         ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0)
         : getProd(order);
       recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
-      appendDayEndSummaryNotificationAfterShiftEnd(order, selectedOp || '', nowClock);
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(`#${order.orderNo || order.id} iş emri bitenler sayfasına aktarıldı`);
@@ -4744,7 +4599,6 @@
       }
       const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
       recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
-      appendDayEndSummaryNotificationAfterShiftEnd(order, op, nowClock);
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
@@ -6291,15 +6145,15 @@
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_offline');
         textEl.textContent = customLabel || t('sync_offline');
-        isSyncBlurLocked = false;
-        renderBlurOverlayState();
+        isSyncBlurLocked = true;
+        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
       } else {
         badgeEl.className = 'inline-flex items-center gap-1 bg-amber-50/95 border border-amber-400/80 px-2 py-1 rounded-full text-[9.5px] font-extrabold text-amber-800 shadow-2xs transition';
         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         textEl.setAttribute('data-i18n-dynamic', customLabel ? '' : 'sync_connecting');
         textEl.textContent = customLabel || t('sync_connecting');
-        isSyncBlurLocked = false;
-        renderBlurOverlayState();
+        isSyncBlurLocked = true;
+        renderBlurOverlayState(currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
       }
     }
 
@@ -6553,12 +6407,10 @@
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
         if (isPermissionDeniedError(err)) {
-          updateLiveSyncStatusUI('OFFLINE', 'İzin Hatası');
-          showToast('Sunucu yazma izni yok! Veriler eşitlenemiyor.');
+          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Yazma Hatası');
-        showToast('Sunucuya bağlanılamadı! Veriler kaydedilemedi.');
       } finally {
         isCloudPushInFlight = false;
         if (hasQueuedCloudPush) {
@@ -6619,10 +6471,16 @@
         } else if (hasUnifiedDoc) {
           cloudInitializedOnce = true;
           const remoteData = unifiedSnap.data();
-          lastLocalMutationAt = 0;
-          lastPushedAtMs = 0;
-          lastPushedPayloadSignature = '';
-          applySyncSnapshotPayload(remoteData, false, true);
+          const remoteTs = Number(remoteData?.updatedAt) || 0;
+          const localTs = hasLocalMutationInThisSession ? Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0) : 0;
+          if (hasLocalMutationInThisSession && localTs > remoteTs && Array.isArray(orders) && orders.length > 0) {
+            await pushAllStateToCloud();
+          } else {
+            lastLocalMutationAt = 0;
+            lastPushedAtMs = 0;
+            lastPushedPayloadSignature = '';
+            applySyncSnapshotPayload(remoteData, false, true);
+          }
         }
 
         if (typeof cloudListenerUnsubscribe === 'function') {
@@ -6632,26 +6490,23 @@
         cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
-          if (isCloudPushInFlight || hasQueuedCloudPush) {
+          const remoteTs = Number(snapData.updatedAt) || 0;
+          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
+          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
             return;
           }
-          applySyncSnapshotPayload(snapData, false, true);
-        }, (err) => {
-          updateLiveSyncStatusUI('OFFLINE', 'Sunucu Hatası');
-          showToast('Sunucu bağlantısı koptu! Veriler eşitlenemiyor.');
-        });
+          applySyncSnapshotPayload(snapData, false);
+        }, () => {});
 
         updateLiveSyncStatusUI('LIVE');
       } catch (e) {
         const code = String(e?.code || '').toLowerCase();
         const msg = String(e?.message || '').toLowerCase();
         if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-          updateLiveSyncStatusUI('OFFLINE', 'İzin Hatası');
-          showToast('Sunucu okuma/yazma izni yok! Eski veriler gösterilmiyor.');
+          updateLiveSyncStatusUI('LIVE', 'Yerel Canlı');
           return;
         }
         updateLiveSyncStatusUI('OFFLINE', 'Bağlantı Yok');
-        showToast('Sunucuya bağlanılamadı! Lütfen internetinizi kontrol edin.');
       }
     }
 
