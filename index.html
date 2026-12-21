@@ -6206,20 +6206,12 @@
       const effectiveLocalUpdatedAt = Math.max(localCachedUpdatedAt, lastLocalMutationAt, lastPushedAtMs);
       const incomingSignature = computeStateSignature(data);
 
-      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && effectiveLocalUpdatedAt > 0 && remoteUpdatedAt > 0 && remoteUpdatedAt < effectiveLocalUpdatedAt) {
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && lastPushedPayloadSignature && incomingSignature && incomingSignature === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000) {
-        if (remoteUpdatedAt > 0) lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, remoteUpdatedAt);
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
-      if (!forceFreshServerSync && (isCloudPushInFlight || hasQueuedCloudPush)) {
+      const isRecentLocalWrite = (isCloudPushInFlight || hasQueuedCloudPush) && ((Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 2500);
+      if (!forceFreshServerSync && isRecentLocalWrite) {
         updateLiveSyncStatusUI('SYNCING');
         return;
       }
-      if (!forceFreshServerSync && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && !includeSessionIdentity) {
+      if (!forceFreshServerSync && !includeSessionIdentity && remoteUpdatedAt > 0 && remoteUpdatedAt === lastAppliedCloudUpdatedAt && incomingSignature === lastPushedPayloadSignature) {
         updateLiveSyncStatusUI('LIVE');
         return;
       }
@@ -6232,7 +6224,12 @@
           const mergedOrders = data.orders.map(rawRemote => {
             const remoteOrder = ensureOrderDates({ ...rawRemote });
             const localOrder = localById.get(Number(remoteOrder.id));
-            if (localOrder && shouldRejectStaleRemoteOrderShift(localOrder, remoteOrder)) {
+            const isFreshLocalShift = Boolean(
+              localOrder &&
+              (Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 4000 &&
+              shouldRejectStaleRemoteOrderShift(localOrder, remoteOrder)
+            );
+            if (isFreshLocalShift) {
               return ensureOrderDates({
                 ...remoteOrder,
                 workStatus: localOrder.workStatus,
@@ -6250,7 +6247,6 @@
           normalizeOrderNumbers();
           const currentRunning = getCurrentlyRunningOrder();
           activeShiftEpoch = Math.max(
-            activeShiftEpoch,
             Number(data.activeShiftEpoch) || 0,
             ...orders.map(o => getOrderShiftVersion(o))
           );
@@ -6292,6 +6288,13 @@
             document.getElementById('gmailOnboardingModal')?.classList.add('hidden');
           }
         }
+
+        safeWriteLocalCache({
+          ...data,
+          savedAccountEmail: currentAccountEmail || data.savedAccountEmail || '',
+          savedRoleKey: currentRoleKey || data.savedRoleKey || 'IZLEYICI',
+          updatedAt: remoteUpdatedAt || Date.now()
+        });
 
         if (document.getElementById('editModal')?.classList.contains('hidden')) {
           refreshAllVisibleViewsFromCloud();
@@ -6490,12 +6493,12 @@
         cloudListenerUnsubscribe = onSnapshot(unifiedDocRef, (docSnap) => {
           if (!docSnap.exists()) return;
           const snapData = docSnap.data() || {};
-          const remoteTs = Number(snapData.updatedAt) || 0;
-          const localTs = Math.max(lastLocalMutationAt, Number(safeReadLocalCache()?.updatedAt) || 0, lastPushedAtMs);
-          if (isCloudPushInFlight || hasQueuedCloudPush || (localTs > 0 && remoteTs > 0 && remoteTs < localTs)) {
-            return;
-          }
-          applySyncSnapshotPayload(snapData, false);
+          const serverMs = (snapData.serverUpdatedAt && typeof snapData.serverUpdatedAt.toMillis === 'function')
+            ? snapData.serverUpdatedAt.toMillis()
+            : (Number(snapData.updatedAt) || Date.now());
+          const isOwnActivePush = (isCloudPushInFlight || hasQueuedCloudPush) && ((Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 1500);
+          if (isOwnActivePush) return;
+          applySyncSnapshotPayload({ ...snapData, updatedAt: serverMs }, false, true);
         }, () => {});
 
         updateLiveSyncStatusUI('LIVE');
