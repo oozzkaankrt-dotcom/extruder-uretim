@@ -2082,6 +2082,26 @@
           const existingIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle);
           const baseEntry = existingIdx !== -1 ? auditLogs[existingIdx] : null;
 
+          // Yeni vardiya başlatılırken aynı iş emrinde önceki operatöre ait açık kalmış "Devam ediyor" kayıtlarını otomatik kapat
+          if (normalizedAction === 'SHIFT_START' && orderKey) {
+            const stalePrefix = `SHIFT_CYCLE|${orderKey}|`;
+            auditLogs.forEach((entry) => {
+              if (!entry || entry.completedCycle || !String(entry.shiftGroupKey || '').startsWith(stalePrefix)) return;
+              if (entry.shiftGroupKey === shiftGroupKey) return;
+              const prevStart = entry.startedClock || nowClock;
+              entry.completedCycle = true;
+              entry.actionType = 'SHIFT_CYCLE_END';
+              entry.endedClock = nowClock;
+              entry.title = currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti';
+              entry.time = `${prevStart} → ${nowClock}`;
+              const prevKg = Math.max(0, Number(entry.producedKg) || 0);
+              entry.detail = prevKg > 0
+                ? (currentLang === 'ar' ? `+${fmt(prevKg)} كغ · البدء: ${prevStart} → الانتهاء: ${nowClock}` : `+${fmt(prevKg)} KG · Başlangıç: ${prevStart} → Bitiş: ${nowClock}`)
+                : (currentLang === 'ar' ? `البدء: ${prevStart} → الانتهاء: ${nowClock}` : `Başlangıç: ${prevStart} → Bitiş: ${nowClock}`);
+              entry.createdAtMs = nowMs;
+            });
+          }
+
           const resolvedStartClock = (baseEntry && baseEntry.startedClock) || startedClock || nowClock;
           const resolvedEndClock = (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') ? (endedClock || nowClock) : '';
           const producedKgVal = Math.max(0, Number(shiftKg) || 0);
