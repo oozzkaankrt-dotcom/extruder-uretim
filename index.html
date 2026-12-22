@@ -2113,6 +2113,7 @@
             startedClock: resolvedStartClock,
             endedClock: resolvedEndClock,
             producedKg: accumulatedKg,
+            remainingKg: orderRef ? Math.max(0, getRest(orderRef)) : null,
             completedCycle: isCompletedNow,
             time: rightTimeLabel,
             createdAtMs: nowMs
@@ -2303,7 +2304,7 @@
                     <div class="text-xs font-extrabold min-w-0 truncate">${titleHtml}</div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-[11px] font-black ${item.isOperatorActor ? 'text-blue-700' : 'text-[#146C53]'} tabular-nums">${escapeHtml(item.time)}</span>
+                    ${Number.isFinite(Number(item.remainingKg)) ? `<span class="px-1.5 py-[1px] rounded-md bg-white/95 border border-slate-300 text-[9px] leading-tight font-bold ${item.isOperatorActor ? 'text-blue-800 border-blue-300' : 'text-[#146C53] border-emerald-300'} tabular-nums shrink-0">${currentLang === 'ar' ? 'المتبقي' : 'Kalan'}: ${fmt(item.remainingKg)} ${currentLang === 'ar' ? 'كغ' : 'KG'}</span>` : ''}
                     ${showDeleteOption ? `
                       <button type="button"
                         onpointerdown="event.stopPropagation()"
@@ -4457,10 +4458,12 @@
       const rawInputExpr = singleKgInput ? sanitizeKgExpression(singleKgInput.value).replace(/\++$/, '') : '';
       const enteredShiftKg = rawInputExpr ? parseKgInput(rawInputExpr) : 0;
 
+      let prevSavedNumBeforeEnd = 0;
       if (targetCfg) {
         if (!order.operatorKgExpressions || typeof order.operatorKgExpressions !== 'object') order.operatorKgExpressions = {};
         const prevSavedExpr = sanitizeKgExpression(order.operatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '');
         const prevSavedNum = Number(order[targetCfg.field]) || 0;
+        prevSavedNumBeforeEnd = prevSavedNum;
         const baseExpr = prevSavedExpr || (prevSavedNum > 0 ? String(prevSavedNum) : '');
         const draftExpr = sanitizeKgExpression(draftOperatorKgExpressions[targetCfg.field] || '').replace(/\++$/, '');
         const draftNum = Number(draftOperatorKgValues[targetCfg.field]) || 0;
@@ -4484,6 +4487,11 @@
 
       const interimLotKg = Number(order.interimLotKg) || 0;
       if (interimLotKg > 0) order.interimLotKg = Math.max(0, Math.round((interimLotKg - enteredShiftKg) * 1000) / 1000);
+
+      const finalOpTotalKg = targetCfg ? (Number(order[targetCfg.field]) || 0) : 0;
+      const shiftProducedKgForLog = enteredShiftKg > 0
+        ? enteredShiftKg
+        : Math.max(0, Math.round((finalOpTotalKg - prevSavedNumBeforeEnd) * 1000) / 1000);
 
       const nextShiftVersion = Math.max(activeShiftEpoch, getOrderShiftVersion(order)) + 1;
       activeShiftEpoch = nextShiftVersion;
@@ -4516,11 +4524,10 @@
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      if (enteredShiftKg > 0 && targetCfg) {
-        recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(enteredShiftKg)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, enteredShiftKg, op);
+      if (shiftProducedKgForLog > 0 && targetCfg) {
+        recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(shiftProducedKgForLog)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, shiftProducedKgForLog, op);
       }
-      const totalOpKg = targetCfg ? (Number(order[targetCfg.field]) || enteredShiftKg) : enteredShiftKg;
-      recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, totalOpKg, op);
+      recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, shiftProducedKgForLog, op);
       saveStateToStorage();
       flushStatePersistenceNow();
       showToast(t('shift_ended_toast', op, nowClock));
