@@ -893,12 +893,12 @@
       <div id="notesList" class="space-y-2.5"></div>
     </section>
 
-    <!-- TAB 7: İŞLEM GEÇMİŞİ & ÇÖP KUTUSU -->
+    <!-- TAB 7: İŞLEM GEÇMİŞİ & SİSTEM BİLDİRİMLERİ -->
     <section id="tab-gecmis-cop" class="hidden space-y-3 pb-2">
       <div class="flex items-start justify-between gap-2 pt-1">
         <div>
-          <h2 data-i18n="history_trash_title" class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Geçmiş &amp; Çöp Kutusu</h2>
-          <p data-i18n="history_trash_subtitle" class="text-xs text-slate-500 mt-0.5">Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.</p>
+          <h2 data-i18n="history_trash_title" class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Geçmiş &amp; Sistem Bildirimleri</h2>
+          <p data-i18n="history_trash_subtitle" class="text-xs text-slate-500 mt-0.5">Başlat/bitir/KG kayıtlarını ve sistem bildirimlerini izleyin.</p>
         </div>
         <button type="button" onclick="switchTab('emirler')" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-extrabold text-slate-800 shadow-2xs active:scale-95 transition">
           <span data-i18n="back_to_orders_btn">← Emirler</span>
@@ -906,19 +906,19 @@
       </div>
 
       <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/80 border border-slate-200/90 shadow-2xs">
-        <button id="subTabHistoryBtn" type="button" onclick="setAuditTrashSubTab('HISTORY')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5">
-          <span data-i18n="subtab_history">🕒 İşlem Geçmişi</span>
-          <span id="subTabHistoryCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] tabular-nums">0</span>
+        <button id="subTabHistoryBtn" type="button" onclick="setAuditTrashSubTab('HISTORY')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5 min-w-0">
+          <span data-i18n="subtab_history" class="truncate">🕒 İşlem Geçmişi</span>
+          <span id="subTabHistoryCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] tabular-nums shrink-0">0</span>
         </button>
-        <button id="subTabTrashBtn" type="button" onclick="setAuditTrashSubTab('TRASH')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          <span data-i18n="subtab_trash">🗑️ Çöp Kutusu</span>
-          <span id="subTabTrashCount" class="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] tabular-nums">0</span>
+        <button id="subTabTrashBtn" type="button" onclick="setAuditTrashSubTab('TRASH')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5 min-w-0">
+          <span data-i18n="subtab_trash" class="truncate">🔔 Sistem Bildirimi</span>
+          <span id="subTabTrashCount" class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] tabular-nums shrink-0">0</span>
         </button>
       </div>
 
       <div id="auditHistoryPanel" class="space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span data-i18n="recent_movements_label" class="text-[11px] font-extrabold text-slate-600">Son Hareket Kayıtları</span>
+          <span data-i18n="recent_movements_label" class="text-[11px] font-extrabold text-slate-600">Başlat · Bitir · KG Kayıtları</span>
           <button type="button" onclick="clearAuditLogs()" data-i18n="clear_history_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Geçmişi Temizle</button>
         </div>
         <div id="auditLogList" class="space-y-2"></div>
@@ -926,8 +926,8 @@
 
       <div id="trashBinPanel" class="hidden space-y-2">
         <div class="flex items-center justify-between gap-2 px-0.5">
-          <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Silinen İş Emirleri</span>
-          <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Çöp Kutusunu Boşalt</button>
+          <span data-i18n="deleted_orders_label" class="text-[11px] font-extrabold text-slate-600">Sistem Bildirimleri</span>
+          <button type="button" onclick="emptyTrashBin()" data-i18n="empty_trash_btn" class="text-[10.5px] font-bold text-rose-600 hover:underline">Bildirimleri Temizle</button>
         </div>
         <div id="trashOrdersList" class="space-y-2"></div>
       </div>
@@ -1293,17 +1293,17 @@
         cancel_btn: 'İptal',
         close_btn: 'Kapat',
         select_operator_ph: 'Operatör Seçin...',
-        history_trash_title: 'Geçmiş & Çöp Kutusu',
-        history_trash_subtitle: 'Tüm işlem kayıtlarını izleyin ve silinen iş emirlerini yönetin.',
+        history_trash_title: 'Geçmiş & Sistem Bildirimleri',
+        history_trash_subtitle: 'Başlat/bitir/KG kayıtlarını ve sistem bildirimlerini izleyin.',
         back_to_orders_btn: '← Emirler',
         subtab_history: '🕒 İşlem Geçmişi',
-        subtab_trash: '🗑️ Çöp Kutusu',
-        recent_movements_label: 'Son Hareket Kayıtları',
+        subtab_trash: '🔔 Sistem Bildirimi',
+        recent_movements_label: 'Başlat · Bitir · KG Kayıtları',
         clear_history_btn: 'Geçmişi Temizle',
-        deleted_orders_label: 'Silinen İş Emirleri',
-        empty_trash_btn: 'Çöp Kutusunu Boşalt',
-        no_audit_logs: 'Henüz kayıtlı işlem geçmişi bulunmuyor.',
-        no_trash_orders: 'Çöp kutusunda silinen iş emri bulunmuyor.',
+        deleted_orders_label: 'Sistem Bildirimleri',
+        empty_trash_btn: 'Bildirimleri Temizle',
+        no_audit_logs: 'Henüz başlat, bitir veya KG kaydı bulunmuyor.',
+        no_trash_orders: 'Henüz sistem bildirimi bulunmuyor.',
         restore_btn: 'Geri Al',
         delete_notification_btn: 'Sil',
         gmail_login_title: 'Gmail ile Giriş Yapın',
@@ -1430,17 +1430,17 @@
         cancel_btn: 'إلغاء',
         close_btn: 'إغلاق',
         select_operator_ph: 'اختر المشغل...',
-        history_trash_title: 'السجل وسلة المهملات',
-        history_trash_subtitle: 'تابع جميع سجلات العمليات وأدر أوامر الإنتاج المحذوفة.',
+        history_trash_title: 'السجل وإشعارات النظام',
+        history_trash_subtitle: 'تابع سجلات البدء والإنهاء والكغ وإشعارات النظام.',
         back_to_orders_btn: '→ الأوامر',
         subtab_history: '🕒 سجل العمليات',
-        subtab_trash: '🗑️ سلة المهملات',
-        recent_movements_label: 'أحدث سجلات الحركة',
+        subtab_trash: '🔔 إشعارات النظام',
+        recent_movements_label: 'سجلات البدء · الإنهاء · الكغ',
         clear_history_btn: 'مسح السجل',
-        deleted_orders_label: 'أوامر الإنتاج المحذوفة',
-        empty_trash_btn: 'إفراغ سلة المهملات',
-        no_audit_logs: 'لا توجد سجلات عمليات محفوظة حتى الآن.',
-        no_trash_orders: 'لا توجد أوامر إنتاج محذوفة في سلة المهملات.',
+        deleted_orders_label: 'إشعارات النظام',
+        empty_trash_btn: 'مسح الإشعارات',
+        no_audit_logs: 'لا توجد سجلات بدء أو إنهاء أو كغ حتى الآن.',
+        no_trash_orders: 'لا توجد إشعارات نظام حتى الآن.',
         restore_btn: 'استعادة',
         delete_notification_btn: 'حذف',
         gmail_login_title: 'تسجيل الدخول عبر Gmail',
@@ -1660,6 +1660,15 @@
       { name: 'MUHAMMED', field: 'muhammed', colorHex: '#CC79A7', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed' }
     ];
 
+    const PRODUCTION_AUDIT_TYPES = new Set([
+      'SHIFT_START',
+      'SHIFT_END',
+      'SHIFT_CYCLE_START',
+      'SHIFT_CYCLE_END',
+      'KG_ENTRY',
+      'MOVED_TO_COMPLETED'
+    ]);
+
     let currentLang = 'tr';
     let currentRoleKey = 'YONETIM';
     let draftRoleKey = 'YONETIM';
@@ -1671,6 +1680,7 @@
     let orders = [];
     let notes = [];
     let auditLogs = [];
+    let systemNotifications = [];
     let deletedOrdersTrash = [];
     let addedOrderTimestamps = [];
     let addedOrdersCount = 0;
@@ -1733,6 +1743,7 @@
     let activeShiftOrderId = null;
     let activeShiftOperatorName = '';
     let lastEndedShiftSnapshot = null;
+    let localMutationSeq = 0;
 
     function getOrderShiftVersion(order) {
       if (!order || typeof order !== 'object') return 0;
@@ -1924,28 +1935,77 @@
       return Number.isFinite(dt.getTime()) ? dt.getTime() : NaN;
     }
 
-    function pruneExpiredAuditLogs(nowMs = Date.now()) {
-      if (!Array.isArray(auditLogs)) {
-        auditLogs = [];
-        return false;
-      }
-      const prevLen = auditLogs.length;
-      auditLogs = auditLogs
-        .map(item => {
-          if (!item || typeof item !== 'object') return null;
-          const ts = parseAuditLogTimestampMs(item);
-          return Number.isFinite(ts) && ts > 0 ? { ...item, createdAtMs: ts } : item;
-        })
-        .filter(item => {
-          if (!item) return false;
-          const ts = parseAuditLogTimestampMs(item);
-          return !(Number.isFinite(ts) && ts > 0) || (nowMs - ts) < FORTY_EIGHT_HOURS_MS;
-        });
+    function normalizeAndSplitAuditCollections(nowMs = Date.now()) {
+      const rawAudit = Array.isArray(auditLogs) ? auditLogs : [];
+      const rawSys = Array.isArray(systemNotifications) ? systemNotifications : [];
+      const rawTrash = Array.isArray(deletedOrdersTrash) ? deletedOrdersTrash : [];
 
-      if (longPressDeleteLogId && !auditLogs.some(entry => String(entry && entry.id) === String(longPressDeleteLogId))) {
-        longPressDeleteLogId = null;
+      const nextAudit = [];
+      const nextSys = [];
+      const seenSysKeys = new Set();
+
+      const pushSys = (entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        const ts = parseAuditLogTimestampMs(entry);
+        if (Number.isFinite(ts) && ts > 0 && (nowMs - ts) >= FORTY_EIGHT_HOURS_MS) return;
+        const normalized = { ...entry, createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs };
+        const key = normalized.id ? String(normalized.id) : `${normalized.actionType}|${normalized.title}|${normalized.time}|${normalized.detail}`;
+        if (seenSysKeys.has(key)) return;
+        seenSysKeys.add(key);
+        nextSys.push(normalized);
+      };
+
+      rawAudit.forEach((item) => {
+        if (!item || typeof item !== 'object') return;
+        const ts = parseAuditLogTimestampMs(item);
+        if (Number.isFinite(ts) && ts > 0 && (nowMs - ts) >= FORTY_EIGHT_HOURS_MS) return;
+        const normalized = { ...item, createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs };
+        if (PRODUCTION_AUDIT_TYPES.has(String(normalized.actionType || ''))) {
+          nextAudit.push(normalized);
+        } else {
+          pushSys(normalized);
+        }
+      });
+
+      rawSys.forEach((item) => pushSys(item));
+
+      // Eski çöp kutusu kayıtlarından (eğer varsa) sistem bildirimine uyumlu bir özet üret
+      rawTrash.forEach((entry) => {
+        if (!entry || !entry.order) return;
+        const ord = entry.order;
+        const lbl = extractCoilDimensionsFromOrder(ord);
+        const ts = parseAuditLogTimestampMs({ time: entry.deletedAt });
+        pushSys({
+          id: `trash-sys-${ord.id || ''}-${entry.deletedAt || ''}`,
+          actionType: 'DELETE_ORDER',
+          title: 'İş emri silindi',
+          detail: `Sipariş: ${fmt(ord.ton)} KG · Üretim: ${fmt(getProd(ord))} KG`,
+          orderLabel: lbl,
+          actor: entry.deletedBy || 'YÖNETİM',
+          time: entry.deletedAt || formatDateTimeNow(),
+          createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs
+        });
+      });
+
+      nextSys.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+
+      const changed =
+        nextAudit.length !== rawAudit.length ||
+        nextSys.length !== rawSys.length;
+
+      auditLogs = nextAudit.slice(0, 200);
+      systemNotifications = nextSys.slice(0, 200);
+
+      if (longPressDeleteLogId) {
+        const existsInAudit = auditLogs.some(e => String(e && e.id) === String(longPressDeleteLogId));
+        const existsInSys = systemNotifications.some(e => String(e && e.id) === String(longPressDeleteLogId));
+        if (!existsInAudit && !existsInSys) longPressDeleteLogId = null;
       }
-      return auditLogs.length !== prevLen;
+      return changed;
+    }
+
+    function pruneExpiredAuditLogs(nowMs = Date.now()) {
+      return normalizeAndSplitAuditCollections(nowMs);
     }
 
     function runPeriodicAuditExpirationCheck() {
@@ -1991,23 +2051,43 @@
         const nowMs = Date.now();
         const isOperatorActor = prof.kind === 'OPERATOR' || OPERATORS.includes(actor);
         const orderKey = orderRef ? String(orderRef.id || orderRef.orderNo || '') : '';
+        const normalizedAction = String(actionType || 'INFO');
 
-        if (actionType === 'SHIFT_START' || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED') {
+        if (!PRODUCTION_AUDIT_TYPES.has(normalizedAction)) {
+          const sysEntry = {
+            id: `sys-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
+            actionType: normalizedAction,
+            title: String(title || '').trim(),
+            detail: String(detail || '').trim(),
+            orderLabel: orderLabel.trim(),
+            actor: String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR'),
+            actorEmail,
+            time: nowStamp,
+            createdAtMs: nowMs
+          };
+          systemNotifications.unshift(sysEntry);
+          pruneExpiredAuditLogs(nowMs);
+          if (systemNotifications.length > 200) systemNotifications = systemNotifications.slice(0, 200);
+          updateAuditTrashBadges();
+          return;
+        }
+
+        if (normalizedAction === 'SHIFT_START' || normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') {
           const startMatch = String(detail || '').match(/(?:Başlangıç saati|Başlangıç|البدء):\s*(\d{1,2}:\d{2})/i);
           const endMatch = String(detail || '').match(/(?:Bitiş saati|Bitiş|الانتهاء):\s*(\d{1,2}:\d{2})/i);
-          const startedClock = (startMatch && startMatch[1]) || (orderRef && orderRef.shiftSession && orderRef.shiftSession.startedAt) || (orderRef && orderRef.orderStartTime) || (actionType === 'SHIFT_START' ? nowClock : '');
-          const endedClock = (endMatch && endMatch[1]) || (actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED' ? nowClock : '');
+          const startedClock = (startMatch && startMatch[1]) || (orderRef && orderRef.shiftSession && orderRef.shiftSession.startedAt) || (orderRef && orderRef.orderStartTime) || (normalizedAction === 'SHIFT_START' ? nowClock : '');
+          const endedClock = (endMatch && endMatch[1]) || (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED' ? nowClock : '');
 
           const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
           const existingIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle);
           const baseEntry = existingIdx !== -1 ? auditLogs[existingIdx] : null;
 
           const resolvedStartClock = (baseEntry && baseEntry.startedClock) || startedClock || nowClock;
-          const resolvedEndClock = (actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED') ? (endedClock || nowClock) : '';
+          const resolvedEndClock = (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') ? (endedClock || nowClock) : '';
           const producedKgVal = Math.max(0, Number(shiftKg) || 0);
           const accumulatedKg = (baseEntry && Number(baseEntry.producedKg) > 0 && producedKgVal === 0) ? Number(baseEntry.producedKg) : producedKgVal;
 
-          const isCompletedNow = Boolean(resolvedEndClock) || actionType === 'SHIFT_END' || actionType === 'MOVED_TO_COMPLETED';
+          const isCompletedNow = Boolean(resolvedEndClock) || normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED';
           const statusTitle = isCompletedNow
             ? (currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti')
             : (currentLang === 'ar' ? 'بدأ الإنتاج' : 'Üretim başladı');
@@ -2046,7 +2126,7 @@
           return;
         }
 
-        if (actionType === 'KG_ENTRY' && orderKey) {
+        if (normalizedAction === 'KG_ENTRY' && orderKey) {
           const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
           const targetShiftIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey);
           if (targetShiftIdx !== -1) {
@@ -2071,12 +2151,11 @@
           }
         }
 
-        const isShiftStart = String(actionType || '') === 'SHIFT_START';
-        const opKgSummary = (!isShiftStart && (Number(shiftKg) || 0) > 0)
+        const opKgSummary = ((Number(shiftKg) || 0) > 0)
           ? (operatorName ? `${operatorName}: ${fmt(shiftKg)} KG` : `Üretim: ${fmt(shiftKg)} KG`)
           : '';
         const mergedDetail = [opKgSummary, String(detail || '').trim()].filter((part, i, arr) => part && arr.indexOf(part) === i).join(' · ');
-        const dedupKey = `${String(actionType || 'INFO')}|${actor}|${orderKey}|${String(title || '').trim()}|${mergedDetail}`;
+        const dedupKey = `${normalizedAction}|${actor}|${orderKey}|${String(title || '').trim()}|${mergedDetail}`;
         const latestItem = auditLogs[0];
 
         if (latestItem && latestItem.dedupKey === dedupKey && String(latestItem.time || '').slice(0, 16) === nowStamp.slice(0, 16)) {
@@ -2091,7 +2170,7 @@
         auditLogs.unshift({
           id: `${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
           dedupKey,
-          actionType: String(actionType || 'INFO'),
+          actionType: normalizedAction,
           title: String(title || '').trim(),
           detail: mergedDetail,
           orderLabel: orderLabel.trim(),
@@ -2112,7 +2191,7 @@
       const hEl = document.getElementById('subTabHistoryCount');
       const tEl = document.getElementById('subTabTrashCount');
       if (hEl) hEl.textContent = String(auditLogs.length);
-      if (tEl) tEl.textContent = String(deletedOrdersTrash.length);
+      if (tEl) tEl.textContent = String(systemNotifications.length);
     }
 
     function setAuditTrashSubTab(subTab) {
@@ -2121,15 +2200,35 @@
       const trashBtn = document.getElementById('subTabTrashBtn');
       if (histBtn && trashBtn) {
         histBtn.className = activeAuditTrashSubTab === 'HISTORY'
-          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5'
-          : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
+          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-[#146C53] text-white shadow-2xs transition flex items-center justify-center gap-1.5 min-w-0'
+          : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5 min-w-0';
         trashBtn.className = activeAuditTrashSubTab === 'TRASH'
-          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5'
-          : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5';
+          ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5 min-w-0'
+          : 'py-2 px-3 rounded-xl text-xs font-extrabold bg-transparent text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5 min-w-0';
       }
       document.getElementById('auditHistoryPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'HISTORY');
       document.getElementById('trashBinPanel')?.classList.toggle('hidden', activeAuditTrashSubTab !== 'TRASH');
       renderAuditAndTrashView();
+    }
+
+    function getSystemNotificationBadgeMeta(actionType) {
+      const code = String(actionType || '').toUpperCase();
+      if (code === 'NEW_ORDER' || code === 'CREATE_ORDER') {
+        return { label: currentLang === 'ar' ? 'إضافة' : 'EKLE', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
+      }
+      if (code === 'DELETE_ORDER') {
+        return { label: currentLang === 'ar' ? 'حذف' : 'SİL', cls: 'bg-rose-100 text-rose-800 border-rose-300' };
+      }
+      if (code === 'RESTART_ORDER' || code === 'RESTORE_ORDER') {
+        return { label: currentLang === 'ar' ? 'إعادة' : 'YENİDEN', cls: 'bg-amber-100 text-amber-900 border-amber-300' };
+      }
+      if (code === 'REORDER_ORDER') {
+        return { label: currentLang === 'ar' ? 'ترتيب' : 'SIRA', cls: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
+      }
+      if (code === 'UPDATE_ORDER_TON' || code === 'INTERIM_LOT') {
+        return { label: currentLang === 'ar' ? 'تحديث' : 'GÜNCEL', cls: 'bg-cyan-100 text-cyan-800 border-cyan-300' };
+      }
+      return { label: currentLang === 'ar' ? 'نظام' : 'SİSTEM', cls: 'bg-slate-100 text-slate-700 border-slate-300' };
     }
 
     function renderAuditAndTrashView() {
@@ -2156,7 +2255,7 @@
           }
 
           const formatColoredShiftTitle = (rawTitle) => {
-            const safe = escapeHtml(String(rawTitle || '').trim());
+            const safe = escapeHtml(translateDynamicTextByLang(String(rawTitle || '').trim(), currentLang));
             const match = safe.match(/^(Üretim başladı|بدأ الإنتاج)(?:\s+[^·]+)?(?:\s*·\s*(Bitti(?:\s+.+)?|انتهى(?:\s+.+)?))?$/i);
             if (!match) return `<span>${safe}</span>`;
             const startPart = match[1] ? `<span class="text-slate-900 font-extrabold">${match[1].trim()}</span>` : '';
@@ -2166,7 +2265,7 @@
           };
 
           const formatColoredShiftDetail = (rawDetail) => {
-            const safe = escapeHtml(String(rawDetail || '').trim());
+            const safe = escapeHtml(translateDynamicTextByLang(String(rawDetail || '').trim(), currentLang));
             return safe.replace(/((?:Bitiş|الانتهاء)\s*:\s*[^\s·]+(?:\s*[^\s·]+)?)/i, '<span class="text-rose-600 font-extrabold">$1</span>');
           };
 
@@ -2182,11 +2281,11 @@
               : (item.isOperatorActor
                   ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
                   : 'px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[9.5px] font-extrabold shrink-0');
-            const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى)/i.test(String(item.title || '').trim());
+            const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى|Üretim başladı|Üretim bitti)/i.test(String(item.title || '').trim());
             const titleHtml = isShiftCycleCard
               ? formatColoredShiftTitle(item.title)
-              : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(item.title)}</span>`;
-            const detailHtml = isShiftCycleCard ? formatColoredShiftDetail(cleanDetail) : escapeHtml(cleanDetail);
+              : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(translateDynamicTextByLang(item.title, currentLang))}</span>`;
+            const detailHtml = isShiftCycleCard ? formatColoredShiftDetail(cleanDetail) : escapeHtml(translateDynamicTextByLang(cleanDetail, currentLang));
 
             return `
               <div data-audit-log-id="${safeLogId}"
@@ -2224,22 +2323,44 @@
       }
 
       if (trashEl) {
-        if (!deletedOrdersTrash.length) {
+        if (!systemNotifications.length) {
           trashEl.innerHTML = `<div class="pro-card rounded-2xl p-6 text-center text-xs text-slate-400">${escapeHtml(t('no_trash_orders'))}</div>`;
         } else {
-          trashEl.innerHTML = deletedOrdersTrash.map((entry, idx) => {
-            const ord = entry && entry.order ? entry.order : {};
-            const totalKg = getProd(ord);
+          trashEl.innerHTML = systemNotifications.map((entry) => {
+            const safeId = escapeHtml(String(entry.id));
+            const showDeleteOption = String(longPressDeleteLogId) === String(entry.id);
+            const meta = getSystemNotificationBadgeMeta(entry.actionType);
+            const titleText = translateDynamicTextByLang(entry.title, currentLang);
+            const detailText = translateDynamicTextByLang(entry.detail, currentLang);
             return `
-              <div class="pro-card rounded-2xl p-3 space-y-1.5">
+              <div data-audit-log-id="${safeId}"
+                onpointerdown="startAuditLogLongPress(event, '${safeId}')"
+                onpointerup="cancelAuditLogLongPress()"
+                onpointercancel="cancelAuditLogLongPress()"
+                onpointerleave="cancelAuditLogLongPress()"
+                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeId}')"
+                class="pro-card rounded-2xl p-3 space-y-1 ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.artive || ord.article || (currentLang === 'ar' ? 'أمر إنتاج' : 'İş Emri'))}</span>
-                  <button type="button" onclick="restoreOrderFromTrash(${idx})" class="px-2.5 py-1 rounded-lg bg-[#146C53] hover:bg-[#0F5C45] text-white text-[10px] font-extrabold shrink-0 transition">${escapeHtml(t('restore_btn'))}</button>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold shrink-0 ${meta.cls}">${escapeHtml(meta.label)}</span>
+                    <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(titleText)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[10.5px] font-bold text-slate-500 tabular-nums">${escapeHtml(entry.time || '')}</span>
+                    ${showDeleteOption ? `
+                      <button type="button"
+                        onpointerdown="event.stopPropagation()"
+                        onclick="event.stopPropagation(); deleteSingleAuditLog('${safeId}')"
+                        class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shadow-2xs active:scale-95 transition">
+                        ${escapeHtml(t('delete_notification_btn'))}
+                      </button>
+                    ` : ''}
+                  </div>
                 </div>
-                <div class="text-[10.5px] text-slate-600 truncate">${escapeHtml(ord.article || '')}</div>
-                <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 tabular-nums">
-                  <span>${escapeHtml(t('metric_order'))}: ${fmt(ord.ton)} KG · ${escapeHtml(t('metric_prod'))}: ${fmt(totalKg)} KG</span>
-                  <span>${escapeHtml(entry.deletedAt || '')}</span>
+                ${entry.orderLabel ? `<div class="text-[10.5px] font-bold text-slate-800 truncate">${escapeHtml(entry.orderLabel)}</div>` : ''}
+                <div class="flex items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
+                  <span class="truncate">${escapeHtml(detailText || '')}</span>
+                  ${entry.actor ? `<span class="shrink-0 font-extrabold text-slate-600">${escapeHtml(entry.actor)}</span>` : ''}
                 </div>
               </div>`;
           }).join('');
@@ -2315,10 +2436,12 @@
       }
       const targetId = String(logId || '');
       if (!targetId) return;
-      const prevLen = auditLogs.length;
+      const prevAuditLen = auditLogs.length;
+      const prevSysLen = systemNotifications.length;
       auditLogs = auditLogs.filter(entry => String(entry && entry.id) !== targetId);
+      systemNotifications = systemNotifications.filter(entry => String(entry && entry.id) !== targetId);
       if (String(longPressDeleteLogId) === targetId) longPressDeleteLogId = null;
-      if (auditLogs.length === prevLen) return;
+      if (auditLogs.length === prevAuditLen && systemNotifications.length === prevSysLen) return;
       renderAuditAndTrashView();
       saveStateToStorage();
       showToast('Bildirim silindi');
@@ -2326,13 +2449,14 @@
 
     function emptyTrashBin() {
       if (!canEditOrDeleteOrderByGmail()) {
-        showToast('Çöp kutusunu boşaltma yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
+        showToast('Sistem bildirimlerini temizleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
       }
+      systemNotifications = [];
       deletedOrdersTrash = [];
       renderAuditAndTrashView();
       saveStateToStorage();
-      showToast('Çöp kutusu boşaltıldı');
+      showToast('Sistem bildirimleri temizlendi');
     }
 
     function getActiveRoleProfile() {
@@ -4412,13 +4536,14 @@
       const targetOrder = orders.find(o => o.id === editingOrderId);
       if (targetOrder) {
         const prof = getActiveRoleProfile();
+        const actorLabel = `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`;
         deletedOrdersTrash.unshift({
           order: JSON.parse(JSON.stringify(targetOrder)),
           deletedAt: formatDateTimeNow(),
-          deletedBy: `${String(prof.label || 'YÖNETİM').toLocaleUpperCase('tr-TR')}${currentAccountEmail ? ` (${currentAccountEmail})` : ''}`
+          deletedBy: actorLabel
         });
         if (deletedOrdersTrash.length > 100) deletedOrdersTrash = deletedOrdersTrash.slice(0, 100);
-        recordAuditLog('DELETE_ORDER', 'İş emri çöp kutusuna taşındı', '', targetOrder);
+        recordAuditLog('DELETE_ORDER', 'İş emri silindi', `Sipariş: ${fmt(targetOrder.ton)} KG · Üretim: ${fmt(getProd(targetOrder))} KG`, targetOrder);
       }
       orders = orders.filter(o => o.id !== editingOrderId);
       closeModal('editModal');
@@ -4428,7 +4553,7 @@
       renderAuditAndTrashView();
       saveStateToStorage();
       flushStatePersistenceNow();
-      showToast('İş emri çöp kutusuna taşındı');
+      showToast('İş emri silindi ve sistem bildirimlerine eklendi');
     }
 
     function renderSummary(periodFilter = 'ALL') {
@@ -5699,6 +5824,16 @@
           };
         });
       }
+      if (Array.isArray(systemNotifications) && systemNotifications.length > 0) {
+        systemNotifications = systemNotifications.map(entry => {
+          if (!entry || typeof entry !== 'object') return entry;
+          return {
+            ...entry,
+            title: translateDynamicTextByLang(entry.title, currentLang),
+            detail: translateDynamicTextByLang(entry.detail, currentLang)
+          };
+        });
+      }
       applyTranslations();
       refreshAllVisibleViewsFromCloud();
       if (!document.getElementById('accountModal')?.classList.contains('hidden')) openAccountModal();
@@ -5762,6 +5897,7 @@
         orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
         notes = [];
         auditLogs = [];
+        systemNotifications = [];
         deletedOrdersTrash = [];
         addedOrderTimestamps = [];
         registeredGmailAccounts = [];
@@ -5787,6 +5923,7 @@
           }
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
+          if (Array.isArray(cached.systemNotifications)) systemNotifications = cached.systemNotifications;
           if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
           pruneExpiredAuditLogs(Date.now());
 
@@ -5952,6 +6089,7 @@
         orders,
         notes: notes.slice(0, 150),
         auditLogs: auditLogs.slice(0, 200),
+        systemNotifications: systemNotifications.slice(0, 200),
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
         roleEmailAssignments,
         registeredGmailAccounts,
@@ -5972,6 +6110,7 @@
       if (!data || typeof data !== 'object') return;
       const rawUpdatedAt = data.updatedAt;
       const remoteUpdatedAt = (rawUpdatedAt && typeof rawUpdatedAt.toMillis === 'function') ? rawUpdatedAt.toMillis() : (Number(rawUpdatedAt) || 0);
+      const remoteMutationSeq = Number(data.mutationSeq) || 0;
       const incomingSignature = computeStateSignature(data);
 
       if (!forceFreshServerSync && !isApplyingRemoteCloudSnapshot && (isCloudPushInFlight || hasQueuedCloudPush)) {
@@ -5979,7 +6118,6 @@
         return;
       }
 
-      // Yerel vardiya bitişi varsa ve uzak snapshot daha eski bir shiftVersion taşıyorsa ezme
       const remoteShiftEpoch = Number(data.activeShiftEpoch) || 0;
       if (!forceFreshServerSync && activeShiftEpoch > 0 && remoteShiftEpoch > 0 && remoteShiftEpoch < activeShiftEpoch) {
         return;
@@ -5997,7 +6135,6 @@
         if (Array.isArray(data.orders) && data.orders.length > 0) {
           const remoteOrders = data.orders.map(rawRemote => ensureOrderDates({ ...rawRemote }));
 
-          // Eğer yerel tarafta son bitirilmiş vardiya bilgisi varsa ve uzak veride o sipariş hâlâ aktif görünüyorsa koru
           if (lastEndedShiftSnapshot && (Date.now() - Number(lastEndedShiftSnapshot.endedAtMs || 0)) < 120000) {
             const endedOrder = remoteOrders.find(o => o.id === lastEndedShiftSnapshot.orderId);
             const localOrder = orders.find(o => o.id === lastEndedShiftSnapshot.orderId);
@@ -6012,7 +6149,20 @@
             }
           }
 
-          orders = remoteOrders;
+          if (!forceFreshServerSync && remoteMutationSeq > 0 && remoteMutationSeq < localMutationSeq) {
+            const mergedOrders = remoteOrders.map(remoteOrd => {
+              const localOrd = orders.find(o => o.id === remoteOrd.id);
+              if (!localOrd) return remoteOrd;
+              if (getOrderShiftVersion(localOrd) > getOrderShiftVersion(remoteOrd)) {
+                return ensureOrderDates({ ...localOrd });
+              }
+              return remoteOrd;
+            });
+            orders = mergedOrders;
+          } else {
+            orders = remoteOrders;
+          }
+
           normalizeOrderNumbers();
           const currentRunning = getCurrentlyRunningOrder();
           activeShiftEpoch = Math.max(activeShiftEpoch, remoteShiftEpoch, ...orders.map(o => getOrderShiftVersion(o)));
@@ -6032,6 +6182,7 @@
         }
         if (Array.isArray(data.notes)) notes = data.notes;
         if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.systemNotifications)) systemNotifications = data.systemNotifications;
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
 
@@ -6068,8 +6219,10 @@
       }
       const ts = Math.max(Date.now(), lastLocalMutationAt || 0);
       lastLocalMutationAt = ts;
+      localMutationSeq += 1;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = ts;
+      payload.mutationSeq = localMutationSeq;
       lastPushedPayloadSignature = computeStateSignature(payload);
       lastPushedAtMs = ts;
       safeWriteLocalCache(payload);
@@ -6077,8 +6230,8 @@
         if (broadcastChannelSync) broadcastChannelSync.postMessage({ type: 'STATE_SYNC', payload });
       } catch (e) {}
       if (cloudSyncDb && cloudSyncUser) {
-        if (isCloudPushInFlight) hasQueuedCloudPush = true;
-        else pushAllStateToCloud();
+        hasQueuedCloudPush = true;
+        if (!isCloudPushInFlight) pushAllStateToCloud();
       }
     }
 
@@ -6087,8 +6240,10 @@
       if (isApplyingRemoteCloudSnapshot) return;
 
       lastLocalMutationAt = Date.now();
+      localMutationSeq += 1;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = lastLocalMutationAt;
+      payload.mutationSeq = localMutationSeq;
       lastPushedPayloadSignature = computeStateSignature(payload);
       lastPushedAtMs = lastLocalMutationAt;
       safeWriteLocalCache(payload);
@@ -6098,12 +6253,12 @@
       } catch (e) {}
 
       if (cloudSyncDb && cloudSyncUser) {
-        if (isCloudPushInFlight) hasQueuedCloudPush = true;
+        hasQueuedCloudPush = true;
         if (cloudPushDebounceTimer) clearTimeout(cloudPushDebounceTimer);
         cloudPushDebounceTimer = setTimeout(() => {
           cloudPushDebounceTimer = null;
-          pushAllStateToCloud();
-        }, opts && opts.skipBackgroundRender ? 250 : 80);
+          if (!isCloudPushInFlight) pushAllStateToCloud();
+        }, opts && opts.skipBackgroundRender ? 220 : 60);
       } else if (navigator && navigator.onLine === false) {
         updateLiveSyncStatusUI('OFFLINE', 'Çevrimdışı');
       } else {
@@ -6119,14 +6274,11 @@
       }
       isCloudPushInFlight = true;
       const pushTimestamp = Math.max(Date.now(), lastLocalMutationAt || 0);
+      const pushSeq = localMutationSeq;
       const payload = buildSyncSnapshotPayload();
       payload.updatedAt = pushTimestamp;
+      payload.mutationSeq = pushSeq;
       const sig = computeStateSignature(payload);
-      if (sig && sig === lastPushedPayloadSignature && (Date.now() - lastPushedAtMs) < 120000 && lastAppliedCloudUpdatedAt >= pushTimestamp && !hasQueuedCloudPush) {
-        isCloudPushInFlight = false;
-        updateLiveSyncStatusUI('LIVE');
-        return;
-      }
       lastPushedPayloadSignature = sig;
       lastPushedAtMs = pushTimestamp;
       safeWriteLocalCache(payload);
@@ -6152,16 +6304,41 @@
 
       updateLiveSyncStatusUI('SYNCING');
       try {
-        const { setDoc, serverTimestamp } = fsMod;
+        const { setDoc, runTransaction, serverTimestamp } = fsMod;
         const unifiedDocRef = getSharedStateDocRef(fsMod, cloudSyncDb);
         if (!unifiedDocRef) {
           updateLiveSyncStatusUI('OFFLINE', 'Yol Hatası');
           return;
         }
         const cloudWritePayload = typeof serverTimestamp === 'function'
-          ? { ...payload, updatedAt: pushTimestamp, serverUpdatedAt: serverTimestamp(), docPath: unifiedDocRef.path }
-          : { ...payload, docPath: unifiedDocRef.path };
-        await setDoc(unifiedDocRef, cloudWritePayload);
+          ? { ...payload, updatedAt: pushTimestamp, mutationSeq: pushSeq, serverUpdatedAt: serverTimestamp(), docPath: unifiedDocRef.path }
+          : { ...payload, mutationSeq: pushSeq, docPath: unifiedDocRef.path };
+
+        if (typeof runTransaction === 'function') {
+          await runTransaction(cloudSyncDb, async (tx) => {
+            const snap = await tx.get(unifiedDocRef);
+            if (snap.exists()) {
+              const existing = snap.data() || {};
+              const existingEpoch = Number(existing.activeShiftEpoch) || 0;
+              const incomingEpoch = Number(payload.activeShiftEpoch) || 0;
+              if (existingEpoch > incomingEpoch && Array.isArray(existing.orders) && existing.orders.length > 0 && Array.isArray(payload.orders)) {
+                const mergedOrders = payload.orders.map(localOrd => {
+                  const remoteOrd = existing.orders.find(r => r.id === localOrd.id);
+                  if (remoteOrd && getOrderShiftVersion(remoteOrd) > getOrderShiftVersion(localOrd)) {
+                    return remoteOrd;
+                  }
+                  return localOrd;
+                });
+                cloudWritePayload.orders = mergedOrders;
+                cloudWritePayload.activeShiftEpoch = Math.max(existingEpoch, incomingEpoch);
+              }
+            }
+            tx.set(unifiedDocRef, cloudWritePayload);
+          });
+        } else {
+          await setDoc(unifiedDocRef, cloudWritePayload);
+        }
+
         lastAppliedCloudUpdatedAt = Math.max(lastAppliedCloudUpdatedAt, pushTimestamp);
         updateLiveSyncStatusUI('LIVE');
       } catch (err) {
@@ -6179,7 +6356,7 @@
           cloudPushDebounceTimer = setTimeout(() => {
             cloudPushDebounceTimer = null;
             pushAllStateToCloud();
-          }, 180);
+          }, 120);
         }
       }
     }
