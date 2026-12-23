@@ -1680,6 +1680,7 @@
     let orders = [];
     let notes = [];
     let auditLogs = [];
+    let deletedAuditIds = [];
     let systemNotifications = [];
     let deletedOrdersTrash = [];
     let addedOrderTimestamps = [];
@@ -2394,6 +2395,11 @@
         showToast('Geçmişi temizleme yalnızca Yönetim veya Teknisyen yetkili Gmail hesabına açıktır');
         return;
       }
+      const deletedSet = new Set(deletedAuditIds.map(String));
+      auditLogs.forEach(entry => {
+        if (entry && entry.id) deletedSet.add(String(entry.id));
+      });
+      deletedAuditIds = Array.from(deletedSet).slice(-500);
       auditLogs = [];
       longPressDeleteLogId = null;
       renderAuditAndTrashView();
@@ -2459,6 +2465,10 @@
       if (!targetId) return;
       const prevAuditLen = auditLogs.length;
       const prevSysLen = systemNotifications.length;
+      if (!deletedAuditIds.includes(targetId)) {
+        deletedAuditIds.push(targetId);
+        if (deletedAuditIds.length > 500) deletedAuditIds = deletedAuditIds.slice(-500);
+      }
       auditLogs = auditLogs.filter(entry => String(entry && entry.id) !== targetId);
       systemNotifications = systemNotifications.filter(entry => String(entry && entry.id) !== targetId);
       if (String(longPressDeleteLogId) === targetId) longPressDeleteLogId = null;
@@ -5367,9 +5377,33 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const all = orders.filter(o => o.closed);
+      const parseCompletedSortTs = (order) => {
+        if (!order || typeof order !== 'object') return 0;
+        const rawLast = String(order.lastActionDateTime || '').trim();
+        const dtMatch = rawLast.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+        const dateStr = (dtMatch && `${dtMatch[1]}.${dtMatch[2]}.${dtMatch[3]}`) || String(order.completedDate || order.createdDate || order.period || '').trim();
+        const dMatch = dateStr.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        const timeStr = (dtMatch && dtMatch[4] !== undefined && `${dtMatch[4]}:${dtMatch[5]}`) || String(order.orderEndTime || (order.shiftSession && (order.shiftSession.endedAt || order.shiftSession.startedAt)) || '00:00').trim();
+        const tMatch = timeStr.match(/^(\d{1,2}):(\d{2})/);
+        if (dMatch) {
+          const dt = new Date(
+            parseInt(dMatch[3], 10),
+            parseInt(dMatch[2], 10) - 1,
+            parseInt(dMatch[1], 10),
+            tMatch ? parseInt(tMatch[1], 10) : 0,
+            tMatch ? parseInt(tMatch[2], 10) : 0,
+            0, 0
+          );
+          if (Number.isFinite(dt.getTime())) return dt.getTime();
+        }
+        return 0;
+      };
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => b.id - a.id);
+        .sort((a, b) => {
+          const diff = parseCompletedSortTs(b) - parseCompletedSortTs(a);
+          return diff !== 0 ? diff : (b.id - a.id);
+        });
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
@@ -5926,6 +5960,7 @@
         orders = INITIAL_ORDERS.map(o => ensureOrderDates({ ...o }));
         notes = [];
         auditLogs = [];
+        deletedAuditIds = [];
         systemNotifications = [];
         deletedOrdersTrash = [];
         addedOrderTimestamps = [];
@@ -5952,6 +5987,7 @@
           }
           if (Array.isArray(cached.notes)) notes = cached.notes;
           if (Array.isArray(cached.auditLogs)) auditLogs = cached.auditLogs;
+          if (Array.isArray(cached.deletedAuditIds)) deletedAuditIds = cached.deletedAuditIds.map(String);
           if (Array.isArray(cached.systemNotifications)) systemNotifications = cached.systemNotifications;
           if (Array.isArray(cached.deletedOrdersTrash)) deletedOrdersTrash = cached.deletedOrdersTrash;
           pruneExpiredAuditLogs(Date.now());
@@ -6118,6 +6154,7 @@
         orders,
         notes: notes.slice(0, 150),
         auditLogs: auditLogs.slice(0, 200),
+        deletedAuditIds: deletedAuditIds.slice(-500),
         systemNotifications: systemNotifications.slice(0, 200),
         deletedOrdersTrash: deletedOrdersTrash.slice(0, 100),
         roleEmailAssignments,
@@ -6210,11 +6247,16 @@
           pruneExpiredAddedOrders();
         }
         if (Array.isArray(data.notes)) notes = data.notes;
+        if (Array.isArray(data.deletedAuditIds)) {
+          deletedAuditIds = Array.from(new Set([...deletedAuditIds, ...data.deletedAuditIds.map(String)])).slice(-500);
+        }
         if (Array.isArray(data.auditLogs)) {
+          const deletedSet = new Set(deletedAuditIds.map(String));
           const mergedAuditMap = new Map();
           [...auditLogs, ...data.auditLogs].forEach(entry => {
             if (!entry || typeof entry !== 'object') return;
             const key = entry.id ? String(entry.id) : `${entry.actionType}|${entry.shiftGroupKey || ''}|${entry.time}|${entry.actor}`;
+            if (entry.id && deletedSet.has(String(entry.id))) return;
             const prev = mergedAuditMap.get(key);
             if (!prev || (Number(entry.createdAtMs) || 0) >= (Number(prev.createdAtMs) || 0)) {
               mergedAuditMap.set(key, entry);
@@ -6361,22 +6403,21 @@
               const existing = snap.data() || {};
               const existingEpoch = Number(existing.activeShiftEpoch) || 0;
               const incomingEpoch = Number(payload.activeShiftEpoch) || 0;
-              if (existingEpoch > incomingEpoch && Array.isArray(existing.orders) && existing.orders.length > 0 && Array.isArray(payload.orders)) {
-                const mergedOrders = payload.orders.map(localOrd => {
-                  const remoteOrd = existing.orders.find(r => r.id === localOrd.id);
-                  if (remoteOrd && getOrderShiftVersion(remoteOrd) > getOrderShiftVersion(localOrd)) {
-                    return remoteOrd;
-                  }
-                  return localOrd;
-                });
-                cloudWritePayload.orders = mergedOrders;
-                cloudWritePayload.activeShiftEpoch = Math.max(existingEpoch, incomingEpoch);
+              if (Array.isArray(existing.deletedAuditIds) || Array.isArray(payload.deletedAuditIds)) {
+                const mergedDeleted = Array.from(new Set([
+                  ...(Array.isArray(existing.deletedAuditIds) ? existing.deletedAuditIds.map(String) : []),
+                  ...(Array.isArray(payload.deletedAuditIds) ? payload.deletedAuditIds.map(String) : [])
+                ])).slice(-500);
+                cloudWritePayload.deletedAuditIds = mergedDeleted;
+                deletedAuditIds = mergedDeleted;
               }
               if (Array.isArray(existing.auditLogs) && Array.isArray(payload.auditLogs)) {
+                const deletedSet = new Set((cloudWritePayload.deletedAuditIds || deletedAuditIds).map(String));
                 const mergedAuditMap = new Map();
                 [...existing.auditLogs, ...payload.auditLogs].forEach(entry => {
                   if (!entry || typeof entry !== 'object') return;
                   const key = entry.id ? String(entry.id) : `${entry.actionType}|${entry.shiftGroupKey || ''}|${entry.time}|${entry.actor}`;
+                  if (entry.id && deletedSet.has(String(entry.id))) return;
                   const prev = mergedAuditMap.get(key);
                   if (!prev || (Number(entry.createdAtMs) || 0) >= (Number(prev.createdAtMs) || 0)) {
                     mergedAuditMap.set(key, entry);
