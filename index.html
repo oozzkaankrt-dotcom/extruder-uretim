@@ -4337,8 +4337,8 @@
 
       hideLowRemainingFinishChoice();
       normalizeOrderNumbers();
-      refreshAllVisibleViewsFromCloud();
       recordAuditLog('SHIFT_START', 'Üretim başladı', `${op} · Başlangıç saati: ${nowClock}`, order, 0, op);
+      refreshAllVisibleViewsFromCloud();
       saveStateToStorage();
       flushStatePersistenceNow();
       closeModal('editModal');
@@ -6210,7 +6210,18 @@
           pruneExpiredAddedOrders();
         }
         if (Array.isArray(data.notes)) notes = data.notes;
-        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.auditLogs)) {
+          const mergedAuditMap = new Map();
+          [...auditLogs, ...data.auditLogs].forEach(entry => {
+            if (!entry || typeof entry !== 'object') return;
+            const key = entry.id ? String(entry.id) : `${entry.actionType}|${entry.shiftGroupKey || ''}|${entry.time}|${entry.actor}`;
+            const prev = mergedAuditMap.get(key);
+            if (!prev || (Number(entry.createdAtMs) || 0) >= (Number(prev.createdAtMs) || 0)) {
+              mergedAuditMap.set(key, entry);
+            }
+          });
+          auditLogs = Array.from(mergedAuditMap.values()).sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+        }
         if (Array.isArray(data.systemNotifications)) systemNotifications = data.systemNotifications;
         if (Array.isArray(data.deletedOrdersTrash)) deletedOrdersTrash = data.deletedOrdersTrash;
         pruneExpiredAuditLogs(Date.now());
@@ -6360,6 +6371,20 @@
                 });
                 cloudWritePayload.orders = mergedOrders;
                 cloudWritePayload.activeShiftEpoch = Math.max(existingEpoch, incomingEpoch);
+              }
+              if (Array.isArray(existing.auditLogs) && Array.isArray(payload.auditLogs)) {
+                const mergedAuditMap = new Map();
+                [...existing.auditLogs, ...payload.auditLogs].forEach(entry => {
+                  if (!entry || typeof entry !== 'object') return;
+                  const key = entry.id ? String(entry.id) : `${entry.actionType}|${entry.shiftGroupKey || ''}|${entry.time}|${entry.actor}`;
+                  const prev = mergedAuditMap.get(key);
+                  if (!prev || (Number(entry.createdAtMs) || 0) >= (Number(prev.createdAtMs) || 0)) {
+                    mergedAuditMap.set(key, entry);
+                  }
+                });
+                cloudWritePayload.auditLogs = Array.from(mergedAuditMap.values())
+                  .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0))
+                  .slice(0, 200);
               }
             }
             tx.set(unifiedDocRef, cloudWritePayload);
