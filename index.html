@@ -183,6 +183,17 @@
       border-bottom-color: #A8B8B0;
     }
 
+    .emirler-search-3d {
+      background: linear-gradient(180deg, #FFFFFF 0%, #EEF4F1 100%);
+      border: 1.5px solid #B7CAC1;
+      border-top-color: #FFFFFF;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .emirler-search-3d input:focus {
+      box-shadow: 0 0 0 3px rgba(20, 108, 83, 0.14);
+    }
+
     #tab-emirler .order-card-3d-empty-amber {
       background: linear-gradient(155deg, #FFFDF5 0%, #FEF3C7 38%, #FDE68A 76%, #FCD34D 100%);
       border: 1.5px solid #D97706;
@@ -699,13 +710,11 @@
           <h1 data-i18n="orders_title" class="text-[22px] sm:text-2xl leading-tight font-extrabold emirler-header-3d app-section-title">Üretim Emirleri</h1>
           <p data-i18n="orders_subtitle" class="text-xs font-medium emirler-sub-3d mt-0.5 truncate">Üretim emirlerini bulun ve üretim girdilerini güncelleyin.</p>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="newOrderMainBtn" type="button" onclick="openNewOrderModal()" class="inline-flex items-center gap-1 bg-gradient-to-b from-[#187A5E] to-[#115E48] hover:from-[#146C53] hover:to-[#0D4E3B] border border-[#0D4E3B] border-b-[2.5px] border-b-[#08382A] text-white font-bold text-xs px-3 py-2 rounded-xl shadow-[0_6px_14px_-4px_rgba(20,108,83,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-95 transition">
-            <span class="text-sm leading-none">+</span>
-            <span data-i18n="new_order_btn">Yeni emir</span>
-          </button>
-          <span id="addedOrdersBadge" title="Eklenen yeni iş emri sayısı" class="hidden min-w-[22px] h-[22px] px-1.5 rounded-full bg-emerald-100 text-[#0F5C45] border border-emerald-400 text-[11px] font-black items-center justify-center tabular-nums shadow-2xs">0</span>
-        </div>
+        <button id="newOrderMainBtn" type="button" onclick="openNewOrderModal()" class="relative shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#146C53] hover:bg-[#0F5C45] text-white text-xs font-extrabold shadow-sm active:scale-95 transition">
+          <span>+</span>
+          <span data-i18n="new_order_btn">Yeni emir</span>
+          <span id="addedOrdersBadge" class="hidden items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black tabular-nums">0</span>
+        </button>
       </div>
 
       <div class="emirler-search-3d rounded-2xl p-2">
@@ -717,38 +726,42 @@
             class="w-full ltr:pl-10 ltr:pr-3.5 rtl:pr-10 rtl:pl-3.5 py-2 bg-white/95 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 shadow-inner focus:outline-none focus:border-[#146C53]" />
         </div>
       </div>
-
-      <div id="ordersList" class="space-y-2.5"></div>
+      <div id="ordersList" class="space-y-1.5"></div>
     </section>
 
     <!-- TAB 2: TAMAMLANAN İŞ EMİRLERİ -->
-    <section id="tab-tamamlanan" class="hidden space-y-2.5">
-      <div class="flex items-start justify-between gap-2">
+    <section id="tab-tamamlanan" class="hidden space-y-3 pb-2">
+      <div class="flex items-start justify-between gap-2 pt-1">
         <div>
-          <h2 data-i18n="completed_title" class="text-xl font-extrabold text-slate-900 app-section-title">Tamamlanan İş Emirleri</h2>
+          <h2 data-i18n="completed_title" class="text-xl sm:text-2xl font-extrabold text-slate-900 app-section-title">Tamamlanan İş Emirleri</h2>
           <p data-i18n="completed_subtitle" class="text-xs text-slate-500 mt-0.5">Kapatılan üretim emirleri ve gerçekleşen miktarlar.</p>
         </div>
-        <span id="completedCount" class="shrink-0 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-1 text-[11px] font-bold">0 emir</span>
+        <span id="completedCount" class="shrink-0 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold tabular-nums">0 emir</span>
       </div>
 
       <div class="grid grid-cols-3 gap-2">
-        <div class="pro-card rounded-xl p-2 text-center">
-          <div data-i18n="completed_total_order" class="text-[10px] font-bold text-slate-500 leading-none">Toplam Sipariş</div>
-          <div id="completedSumOrderKg" class="text-xs font-extrabold text-slate-900 mt-1 tabular-nums">0 KG</div>
+        <div class="pro-card rounded-2xl p-2.5 text-center">
+          <div data-i18n="completed_total_order" class="text-[10px] font-bold text-slate-500 truncate">Toplam Sipariş</div>
+          <div id="completedSumOrderKg" class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1 tabular-nums">0 KG</div>
         </div>
-        <div class="pro-card rounded-xl p-2 text-center">
-          <div data-i18n="completed_total_prod" class="text-[10px] font-bold text-slate-500 leading-none">Toplam Üretim</div>
-          <div id="completedSumProdKg" class="text-xs font-extrabold text-[#146C53] mt-1 tabular-nums">0 KG</div>
+        <div class="pro-card rounded-2xl p-2.5 text-center">
+          <div data-i18n="completed_total_prod" class="text-[10px] font-bold text-slate-500 truncate">Toplam Üretim</div>
+          <div id="completedSumProdKg" class="text-xs sm:text-sm font-extrabold text-[#146C53] mt-1 tabular-nums">0 KG</div>
         </div>
-        <div class="pro-card rounded-xl p-2 text-center">
-          <div data-i18n="completed_total_diff" class="text-[10px] font-bold text-slate-500 leading-none">Fark</div>
-          <div id="completedSumDiffKg" class="text-xs font-extrabold text-amber-600 mt-1 tabular-nums">0 KG</div>
+        <div class="pro-card rounded-2xl p-2.5 text-center">
+          <div data-i18n="completed_total_diff" class="text-[10px] font-bold text-slate-500 truncate">Fark</div>
+          <div id="completedSumDiffKg" class="text-xs sm:text-sm font-extrabold text-amber-600 mt-1 tabular-nums">0 KG</div>
         </div>
       </div>
 
-      <div class="pro-card rounded-xl p-2.5">
-        <label for="completedSearch" data-i18n="completed_search_label" class="block text-[10.5px] font-semibold text-slate-600 mb-1">Tamamlanan emirlerde ara</label>
-        <input id="completedSearch" type="search" oninput="scheduleRenderCompletedOrders()" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs" />
+      <div class="emirler-search-3d rounded-2xl p-2">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 ltr:left-3.5 rtl:right-3.5 top-1/2 -translate-y-1/2 absolute pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+          </svg>
+          <input id="completedSearch" type="search" enterkeyhint="search" oninput="scheduleRenderCompletedOrders()" onkeydown="if(event.key==='Enter'){this.blur();renderCompletedOrders();}" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..."
+            class="w-full ltr:pl-10 ltr:pr-3.5 rtl:pr-10 rtl:pl-3.5 py-2 bg-white/95 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 shadow-inner focus:outline-none focus:border-[#146C53]" />
+        </div>
       </div>
       <div id="completedOrdersList" class="space-y-1.5"></div>
     </section>
@@ -1604,7 +1617,7 @@
     const GMAIL_SESSION_STORAGE_KEY = 'extruder_gmail_session_v1';
     const FIXED_SHARED_APP_ID = 'extruder-1';
     const SHARED_CLOUD_DOC_ID = 'extruder_live_sync_main';
-    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+    const TWENTY_FOUR_HOURS_MS = 12 * 60 * 60 * 1000;
     const FORTY_EIGHT_HOURS_MS = 3 * 24 * 60 * 60 * 1000;
 
     const FALLBACK_FIREBASE_CONFIG = {
@@ -3747,7 +3760,66 @@
         showToast('Lütfen yapıştırılacak iş emri satırlarını girin');
         return;
       }
-      const parsedItems = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseBulkOrderLine).filter(Boolean);
+
+      // Arada boş satırlar bulunan 4 satırlık blokları (No / Article / Artive / KG) tek emir satırına dönüştür
+      const normalizedLines = [];
+      const rawLines = rawText.split(/\r?\n/);
+      let blockBuffer = [];
+
+      const isOrderNoLine = (line) => /^\d{1,4}$/.test(line);
+      const isBobineLine = (line) => /\bBOBINE\b/i.test(line);
+      const isKgLine = (line) => /^\d{1,3}(?:[.\s]\d{3})*(?:,\d+)?\s*(?:kg)?$/i.test(line);
+
+      const flushBlockBuffer = () => {
+        if (!blockBuffer.length) return;
+        if (blockBuffer.length >= 3) {
+          const firstIsNo = isOrderNoLine(blockBuffer[0]);
+          const working = firstIsNo ? blockBuffer.slice(1) : [...blockBuffer];
+          const lastIsKg = working.length >= 2 && isKgLine(working[working.length - 1]);
+          const kgVal = lastIsKg ? working.pop() : '';
+          const bobineIdx = working.findIndex(l => isBobineLine(l));
+
+          let article = '';
+          let artive = '';
+          if (bobineIdx > 0) {
+            article = working.slice(0, bobineIdx).join(' ');
+            artive = working.slice(bobineIdx).join(' ');
+          } else if (working.length >= 2) {
+            article = working[0];
+            artive = working.slice(1).join(' ');
+          } else {
+            article = working[0] || '';
+            artive = working[0] || '';
+          }
+
+          normalizedLines.push(kgVal ? `${article}\t${artive}\t${kgVal}` : `${article}\t${artive}`);
+        } else {
+          blockBuffer.forEach(l => normalizedLines.push(l));
+        }
+        blockBuffer = [];
+      };
+
+      rawLines.forEach((rawLine) => {
+        const line = String(rawLine || '').trim();
+        if (!line) {
+          if (blockBuffer.length >= 3 && isKgLine(blockBuffer[blockBuffer.length - 1])) {
+            flushBlockBuffer();
+          }
+          return;
+        }
+        if (isOrderNoLine(line) && blockBuffer.length >= 3) {
+          flushBlockBuffer();
+        }
+        blockBuffer.push(line);
+      });
+      flushBlockBuffer();
+
+      const parsedItems = (normalizedLines.length ? normalizedLines : rawLines)
+        .map(l => String(l || '').trim())
+        .filter(Boolean)
+        .map(parseBulkOrderLine)
+        .filter(Boolean);
+
       if (!parsedItems.length) {
         showToast('Geçerli iş emri satırı bulunamadı');
         return;
