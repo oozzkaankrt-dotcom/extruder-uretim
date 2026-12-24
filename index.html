@@ -6508,68 +6508,84 @@
 
       triggerTimedBlurOverlay();
 
+      const triggerForegroundRefresh = () => {
+        if (isVisibilityRefreshInProgress) return;
+        isVisibilityRefreshInProgress = true;
+        const blurMsg = currentLang === 'ar' ? 'جارٍ التحديث من الخادم...' : 'Sunucudan güncel veri çekiliyor...';
+        triggerTimedBlurOverlay(blurMsg);
+
+        const visibilityStartMs = Date.now();
+        const finishVisibilityRefresh = () => {
+          const elapsed = Date.now() - visibilityStartMs;
+          const remaining = Math.max(0, ACTION_BLUR_DURATION_MS - elapsed);
+          setTimeout(() => {
+            isVisibilityRefreshInProgress = false;
+            if (actionBlurTimer) {
+              clearTimeout(actionBlurTimer);
+              actionBlurTimer = null;
+            }
+            isActionBlurActive = false;
+            renderBlurOverlayState();
+          }, remaining);
+        };
+
+        if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
+          const unifiedDocRef = getSharedStateDocRef(window.__fsMod, cloudSyncDb);
+          const getDocPromise = (unifiedDocRef && typeof window.__fsMod.getDocFromServer === 'function')
+            ? window.__fsMod.getDocFromServer(unifiedDocRef).catch(() => window.__fsMod.getDoc(unifiedDocRef))
+            : (unifiedDocRef ? window.__fsMod.getDoc(unifiedDocRef) : Promise.resolve(null));
+
+          getDocPromise
+            .then((snap) => {
+              if (snap && snap.exists()) {
+                const freshData = snap.data() || {};
+                const serverMs = (freshData.serverUpdatedAt && typeof freshData.serverUpdatedAt.toMillis === 'function')
+                  ? freshData.serverUpdatedAt.toMillis()
+                  : (Number(freshData.updatedAt) || Date.now());
+                const localRunningOrder = getCurrentlyRunningOrder();
+                const localHasActiveShift = Boolean(localRunningOrder && (Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 30000);
+                if (!localHasActiveShift && !hasQueuedCloudPush && !isCloudPushInFlight) {
+                  lastLocalMutationAt = 0;
+                  lastPushedAtMs = 0;
+                  lastPushedPayloadSignature = '';
+                }
+                applySyncSnapshotPayload({ ...freshData, updatedAt: serverMs }, false, !localHasActiveShift);
+              } else {
+                const latestCached = safeReadLocalCache();
+                if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+              }
+            })
+            .catch(() => {
+              const latestCached = safeReadLocalCache();
+              if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+            })
+            .finally(() => finishVisibilityRefresh());
+        } else {
+          const latestCached = safeReadLocalCache();
+          if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
+          finishVisibilityRefresh();
+        }
+
+        runPeriodicAuditExpirationCheck();
+      };
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
           flushStatePersistenceNow();
         } else if (document.visibilityState === 'visible') {
-          if (isVisibilityRefreshInProgress) return;
-          isVisibilityRefreshInProgress = true;
-          const blurMsg = currentLang === 'ar' ? 'جارٍ التحديث من الخادم...' : 'Sunucudan güncel veri çekiliyor...';
-          triggerTimedBlurOverlay(blurMsg);
+          triggerForegroundRefresh();
+        }
+      });
 
-          const visibilityStartMs = Date.now();
-          const finishVisibilityRefresh = () => {
-            const elapsed = Date.now() - visibilityStartMs;
-            const remaining = Math.max(0, ACTION_BLUR_DURATION_MS - elapsed);
-            setTimeout(() => {
-              isVisibilityRefreshInProgress = false;
-              if (actionBlurTimer) {
-                clearTimeout(actionBlurTimer);
-                actionBlurTimer = null;
-              }
-              isActionBlurActive = false;
-              renderBlurOverlayState();
-            }, remaining);
-          };
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted || document.visibilityState === 'visible') {
+          triggerForegroundRefresh();
+        }
+      });
 
-          if (cloudSyncDb && cloudSyncUser && window.__fsMod && typeof window.__fsMod.getDoc === 'function' && typeof window.__fsMod.doc === 'function') {
-            const unifiedDocRef = getSharedStateDocRef(window.__fsMod, cloudSyncDb);
-            const getDocPromise = (unifiedDocRef && typeof window.__fsMod.getDocFromServer === 'function')
-              ? window.__fsMod.getDocFromServer(unifiedDocRef).catch(() => window.__fsMod.getDoc(unifiedDocRef))
-              : (unifiedDocRef ? window.__fsMod.getDoc(unifiedDocRef) : Promise.resolve(null));
-
-            getDocPromise
-              .then((snap) => {
-                if (snap && snap.exists()) {
-                  const freshData = snap.data() || {};
-                  const serverMs = (freshData.serverUpdatedAt && typeof freshData.serverUpdatedAt.toMillis === 'function')
-                    ? freshData.serverUpdatedAt.toMillis()
-                    : (Number(freshData.updatedAt) || Date.now());
-                  const localRunningOrder = getCurrentlyRunningOrder();
-                  const localHasActiveShift = Boolean(localRunningOrder && (Date.now() - Math.max(lastLocalMutationAt, lastPushedAtMs)) < 30000);
-                  if (!localHasActiveShift && !hasQueuedCloudPush && !isCloudPushInFlight) {
-                    lastLocalMutationAt = 0;
-                    lastPushedAtMs = 0;
-                    lastPushedPayloadSignature = '';
-                  }
-                  applySyncSnapshotPayload({ ...freshData, updatedAt: serverMs }, false, !localHasActiveShift);
-                } else {
-                  const latestCached = safeReadLocalCache();
-                  if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
-                }
-              })
-              .catch(() => {
-                const latestCached = safeReadLocalCache();
-                if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
-              })
-              .finally(() => finishVisibilityRefresh());
-          } else {
-            const latestCached = safeReadLocalCache();
-            if (latestCached && Object.keys(latestCached).length > 0) applySyncSnapshotPayload(latestCached, false, true);
-            finishVisibilityRefresh();
-          }
-
-          runPeriodicAuditExpirationCheck();
+      window.addEventListener('focus', () => {
+        if (document.visibilityState === 'visible') {
+          triggerForegroundRefresh();
         }
       });
 
