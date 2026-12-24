@@ -2079,7 +2079,10 @@
           const endedClock = (endMatch && endMatch[1]) || (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED' ? nowClock : '');
 
           const shiftGroupKey = `SHIFT_CYCLE|${orderKey}|${actor}`;
-          const existingIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle);
+          let existingIdx = auditLogs.findIndex(entry => entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle);
+          if (existingIdx === -1 && (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') && orderKey) {
+            existingIdx = auditLogs.findIndex(entry => entry && !entry.completedCycle && String(entry.shiftGroupKey || '').startsWith(`SHIFT_CYCLE|${orderKey}|`));
+          }
           const baseEntry = existingIdx !== -1 ? auditLogs[existingIdx] : null;
 
           // Yeni vardiya başlatılırken aynı iş emrinde önceki operatöre ait açık kalmış "Devam ediyor" kayıtlarını otomatik kapat
