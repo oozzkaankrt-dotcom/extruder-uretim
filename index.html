@@ -33,58 +33,6 @@
   <style>
     :root {
       color-scheme: light;
-      font-size: 16px !important;
-      -webkit-text-size-adjust: 100% !important;
-      -moz-text-size-adjust: 100% !important;
-      text-size-adjust: 100% !important;
-    }
-
-    html,
-    body {
-      font-size: 16px !important;
-      -webkit-text-size-adjust: 100% !important;
-      -moz-text-size-adjust: 100% !important;
-      text-size-adjust: 100% !important;
-    }
-
-    body,
-    body *:not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline):not(g) {
-      font-family: 'Inter', 'Cairo', sans-serif !important;
-      -webkit-text-size-adjust: 100% !important;
-      -moz-text-size-adjust: 100% !important;
-      text-size-adjust: 100% !important;
-    }
-
-    body {
-      background-color: #DCE4E0;
-      background-image: radial-gradient(circle at top center, rgba(20, 108, 83, 0.08) 0%, rgba(220, 228, 224, 0) 65%);
-      font-family: 'Inter', 'Cairo', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      overscroll-behavior-y: none;
-    }
-
-    header,
-    nav,
-    #bottomNavBar,
-    #editModal,
-    #gmailOnboardingModal,
-    #accountModal,
-    #newOrderModal,
-    #editModalSelectDropdown {
-      -webkit-text-size-adjust: 100% !important;
-      -moz-text-size-adjust: 100% !important;
-      text-size-adjust: 100% !important;
-    }
-
-    #bottomNavBar .nav-btn span {
-      white-space: nowrap;
-      font-size: 9.5px !important;
-    }
-
-    header span,
-    header button {
-      -webkit-text-size-adjust: 100% !important;
-      text-size-adjust: 100% !important;
     }
 
     body {
@@ -106,44 +54,6 @@
     .completed-card,
     .pro-card {
       box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.1) !important;
-    }
-
-    #tab-emirler .emirler-search-3d {
-      background: #F4F8F6;
-      border: 1.5px solid #B5C9C0;
-      box-shadow: none;
-    }
-
-    #tab-emirler .emirler-search-3d input#searchInput {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F4F8F6 100%);
-      border: 1.5px solid #B5C9C0;
-      border-top-color: #94B0A4;
-      border-bottom-color: #DDE8E3;
-      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9);
-    }
-
-    #tab-emirler .emirler-search-3d input#searchInput:focus {
-      border-color: #146C53;
-      box-shadow: inset 0 2px 4px rgba(20, 108, 83, 0.1), 0 0 0 3px rgba(20, 108, 83, 0.16);
-    }
-
-    #tab-tamamlanan .completed-search-3d {
-      background: #F4F8F6;
-      border: 1.5px solid #B5C9C0;
-      box-shadow: none;
-    }
-
-    #tab-tamamlanan .completed-search-3d input#completedSearch {
-      background: linear-gradient(180deg, #FFFFFF 0%, #F4F8F6 100%);
-      border: 1.5px solid #B5C9C0;
-      border-top-color: #94B0A4;
-      border-bottom-color: #DDE8E3;
-      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9);
-    }
-
-    #tab-tamamlanan .completed-search-3d input#completedSearch:focus {
-      border-color: #146C53;
-      box-shadow: inset 0 2px 4px rgba(20, 108, 83, 0.1), 0 0 0 3px rgba(20, 108, 83, 0.16);
     }
 
     header.backdrop-blur-md,
@@ -465,20 +375,10 @@
     #tab-emirler .pending-num-prod-3d,
     #tab-emirler .pending-num-rem-warn-3d,
     #tab-emirler .pending-num-rem-neg-3d {
-      font-size: clamp(8.2px, 2.05vw, 10.6px);
+      font-size: clamp(8.9px, 2.31vw, 11.3px);
       line-height: 1.15;
       font-weight: 735;
-      letter-spacing: -0.03em;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: visible;
-      text-overflow: clip;
-    }
-
-    #tab-emirler .pending-col-order-3d,
-    #tab-emirler .pending-col-prod-3d,
-    #tab-emirler .pending-col-rem-3d {
-      overflow: visible !important;
+      letter-spacing: -0.01em;
     }
 
     #tab-emirler .order-card-3d-running .running-metric-label,
@@ -626,14 +526,11 @@
     #tab-tamamlanan .completed-num-order,
     #tab-tamamlanan .completed-num-prod,
     #tab-tamamlanan .completed-num-rem {
-      font-size: clamp(8.4px, 2.1vw, 11px);
+      font-size: clamp(9.35px, 2.43vw, 11.87px);
       line-height: 1.15;
       font-weight: 735;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: visible;
-      text-overflow: clip;
     }
 
     #tab-tamamlanan .completed-num-order {
@@ -849,17 +746,9 @@
         </div>
       </div>
 
-      <div>
+      <div class="pro-card rounded-xl p-2.5">
         <label for="completedSearch" data-i18n="completed_search_label" class="block text-[10.5px] font-semibold text-slate-600 mb-1">Tamamlanan emirlerde ara</label>
-        <div class="completed-search-3d rounded-2xl p-2">
-          <div class="relative">
-            <svg class="w-4 h-4 text-slate-400 ltr:left-3.5 rtl:right-3.5 top-1/2 -translate-y-1/2 absolute pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
-            </svg>
-            <input id="completedSearch" type="search" enterkeyhint="search" oninput="scheduleRenderCompletedOrders()" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..."
-              class="w-full ltr:pl-10 ltr:pr-3.5 rtl:pr-10 rtl:pl-3.5 py-2 bg-white/95 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 shadow-inner focus:outline-none focus:border-[#146C53]" />
-          </div>
-        </div>
+        <input id="completedSearch" type="search" oninput="scheduleRenderCompletedOrders()" data-i18n-placeholder="completed_search_ph" placeholder="Ürün, kod veya bobin ara..." class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs" />
       </div>
       <div id="completedOrdersList" class="space-y-1.5"></div>
     </section>
@@ -3848,38 +3737,7 @@
         showToast('Lütfen yapıştırılacak iş emri satırlarını girin');
         return;
       }
-
-      const rawLines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const isMultiLineBlock = rawLines.length >= 4 && rawLines.every(l => !l.includes('\t')) && rawLines.some(l => /^\d{1,3}(?:[.\s]\d{3})+|\d+(?:[.,]\d+)?$/.test(l));
-      const stripAfterFLevel = (val) => String(val || '').replace(/\b(F[123])\b.*$/i, '$1').trim();
-      let parsedItems = [];
-
-      if (isMultiLineBlock) {
-        for (let i = 0; i < rawLines.length; ) {
-          const line = rawLines[i];
-          const isCodeLine = /^\d{1,4}$/.test(line);
-          if (isCodeLine && i + 3 < rawLines.length) {
-            const article = stripAfterFLevel(rawLines[i + 1]);
-            const artive = stripAfterFLevel(rawLines[i + 2]);
-            const ton = parseBulkOrderKgValue(rawLines[i + 3]);
-            parsedItems.push({ article: article || artive, artive: artive || article, ton });
-            i += 4;
-          } else if (i + 2 < rawLines.length) {
-            const article = stripAfterFLevel(rawLines[i]);
-            const artive = stripAfterFLevel(rawLines[i + 1]);
-            const ton = parseBulkOrderKgValue(rawLines[i + 2]);
-            parsedItems.push({ article: article || artive, artive: artive || article, ton });
-            i += 3;
-          } else {
-            const single = parseBulkOrderLine(line);
-            if (single) parsedItems.push(single);
-            i += 1;
-          }
-        }
-      } else {
-        parsedItems = rawLines.map(parseBulkOrderLine).filter(Boolean);
-      }
-
+      const parsedItems = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseBulkOrderLine).filter(Boolean);
       if (!parsedItems.length) {
         showToast('Geçerli iş emri satırı bulunamadı');
         return;
@@ -4819,7 +4677,7 @@
 
       const startTime = order.orderStartTime || (order.shiftSession && order.shiftSession.startedAt) || (wStatus === 'RUNNING' ? formatClockTime() : '');
       const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
-      const timeLabel = (isFinished || isShiftEnded) ? (endTime || startTime) : startTime;
+      const timeLabel = isFinished ? endTime : startTime;
       const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
       const activeOpColor = getOperatorColorHex(activeOp);
       const opBarTone = isEmirlerPage
@@ -4829,7 +4687,7 @@
                 ? 'px-2.5 py-1.5 rounded-xl running-3d-op-bar text-emerald-950'
                 : 'px-2.5 py-1.5 rounded-xl bg-slate-900/[0.05] border border-slate-400/35'))
         : 'pt-1';
-      const timeBadgeHtml = (showCardClock && timeLabel) ? `<span class="text-[11px] font-bold ${isEmirlerPage ? (isShiftEnded ? 'text-rose-900/90' : 'text-emerald-950/85') : 'text-slate-700'} tabular-nums shrink-0 ltr:mr-3 rtl:ml-3">${isShiftEnded && endTime ? `${currentLang === 'ar' ? 'انتهى' : 'Bitiş'}: ` : ''}${escapeHtml(timeLabel)}</span>` : '';
+      const timeBadgeHtml = (showCardClock && timeLabel) ? `<span class="text-[11px] font-bold ${isEmirlerPage ? (isShiftEnded ? 'text-rose-900/90' : 'text-emerald-950/85') : 'text-slate-700'} tabular-nums shrink-0 ltr:mr-3 rtl:ml-3">${escapeHtml(timeLabel)}</span>` : '';
 
       if (isFinished) return `<div class="flex items-center justify-end gap-2 pt-1 text-[11px] font-extrabold">${timeBadgeHtml}</div>`;
 
@@ -5509,41 +5367,9 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const all = orders.filter(o => o.closed);
-      const parseCompletedSortTimestamp = (order) => {
-        if (!order || typeof order !== 'object') return 0;
-        const rawLast = String(order.lastActionDateTime || '').trim();
-        const matchLast = rawLast.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-        const endClock = String(order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || '').trim();
-        const matchClock = endClock.match(/^(\d{1,2}):(\d{2})$/);
-
-        let dateStr = '';
-        let hh = 0;
-        let mm = 0;
-
-        if (matchLast) {
-          dateStr = `${matchLast[3]}${matchLast[2]}${matchLast[1]}`;
-          hh = matchLast[4] !== undefined ? parseInt(matchLast[4], 10) : 0;
-          mm = matchLast[5] !== undefined ? parseInt(matchLast[5], 10) : 0;
-        } else {
-          const fallbackDate = String(order.completedDate || order.createdDate || order.period || '').trim();
-          const matchDate = fallbackDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-          if (matchDate) {
-            dateStr = `${matchDate[3]}${matchDate[2]}${matchDate[1]}`;
-          }
-        }
-
-        if (matchClock) {
-          hh = parseInt(matchClock[1], 10);
-          mm = parseInt(matchClock[2], 10);
-        }
-
-        if (!dateStr) return 0;
-        return Number(`${dateStr}${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}`) || 0;
-      };
-
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => (parseCompletedSortTimestamp(b) - parseCompletedSortTimestamp(a)) || ((Number(b.id) || 0) - (Number(a.id) || 0)));
+        .sort((a, b) => b.id - a.id);
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
@@ -5583,38 +5409,15 @@
       const groupedMap = new Map();
       list.forEach((o) => {
         const rawDate = String(o.completedDate || o.createdDate || o.period || '').trim();
-        const match = rawDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-        let groupKey = 'OTHER';
-        let label = currentLang === 'ar' ? 'أخرى' : 'Diğer';
-        let sortKey = 0;
-
-        if (match) {
-          const monthIdx = Math.max(0, Math.min(11, parseInt(match[2], 10) - 1));
-          const yearNum = parseInt(match[3], 10) || 2026;
-          groupKey = `${yearNum}-${String(monthIdx + 1).padStart(2, '0')}`;
-          label = `${monthNames[monthIdx]} ${yearNum}`;
-          sortKey = yearNum * 100 + (monthIdx + 1);
-        } else if (rawDate.includes('Eylül')) {
-          groupKey = '2026-09';
-          label = `${monthNames[8]} 2026`;
-          sortKey = 202609;
-        }
-
-        if (!groupedMap.has(groupKey)) {
-          groupedMap.set(groupKey, { key: groupKey, label, sortKey, items: [] });
-        }
-        groupedMap.get(groupKey).items.push(o);
+        const m = rawDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        const meta = m
+          ? { key: `${m[3]}-${m[2]}`, label: `${monthNames[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))]} ${m[3]}`, sortKey: parseInt(`${m[3]}${m[2]}`, 10) }
+          : { key: 'diger', label: currentLang === 'ar' ? 'أخرى' : 'Diğer Dönem', sortKey: 0 };
+        if (!groupedMap.has(meta.key)) groupedMap.set(meta.key, { ...meta, items: [] });
+        groupedMap.get(meta.key).items.push(o);
       });
 
-      const groupedSections = Array.from(groupedMap.values())
-        .sort((a, b) => b.sortKey - a.sortKey)
-        .map(group => ({
-          ...group,
-          items: [...group.items].sort((a, b) =>
-            (parseCompletedSortTimestamp(b) - parseCompletedSortTimestamp(a)) ||
-            ((Number(b.id) || 0) - (Number(a.id) || 0))
-          )
-        }));
+      const groupedSections = Array.from(groupedMap.values()).sort((a, b) => b.sortKey - a.sortKey);
 
       const renderCompletedCard = (o, rowIdx) => {
         const prod = getProd(o);
@@ -5718,19 +5521,19 @@
                 <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
                 <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
-              </div>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+                </div>
               </div>
               <div class="flex flex-col">${cardsHtml}</div>
               <div class="flex items-stretch completed-excel-footer text-[9px] sm:text-[10px] font-black tabular-nums select-none">
                 <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-red-900/20 text-[8.5px] text-[#991B1B]">Σ</div>
                 <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#7F1D1D] uppercase border-r border-red-900/20">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#7F1D1D] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#991B1B] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#000000] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
                 </div>
               </div>
             </div>
