@@ -4675,9 +4675,13 @@
       const isShiftEnded = Boolean(order && order.shiftSession && order.shiftSession.status === 'ENDED' && !activeOp);
       if (wStatus !== 'RUNNING' && !isFinished) return '';
 
-      const startTime = order.orderStartTime || (order.shiftSession && order.shiftSession.startedAt) || (wStatus === 'RUNNING' ? formatClockTime() : '');
-      const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
-      const timeLabel = isFinished ? endTime : startTime;
+      const startTime = (order.shiftSession && order.shiftSession.startedAt) || order.orderStartTime || '';
+      const endTime = (order.shiftSession && order.shiftSession.endedAt) || order.orderEndTime || '';
+      const timeLabel = isFinished
+        ? (endTime ? `${currentLang === 'ar' ? 'الانتهاء' : 'Bitiş'}: ${endTime}` : '')
+        : (isShiftEnded
+            ? (endTime ? `${currentLang === 'ar' ? 'الانتهاء' : 'Bitiş'}: ${endTime}` : '')
+            : (startTime ? `${currentLang === 'ar' ? 'البدء' : 'Başlama'}: ${startTime}` : ''));
       const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
       const activeOpColor = getOperatorColorHex(activeOp);
       const opBarTone = isEmirlerPage
