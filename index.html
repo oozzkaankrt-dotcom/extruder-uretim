@@ -4819,7 +4819,7 @@
 
       const startTime = order.orderStartTime || (order.shiftSession && order.shiftSession.startedAt) || (wStatus === 'RUNNING' ? formatClockTime() : '');
       const endTime = order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (isFinished ? formatClockTime() : '');
-      const timeLabel = isFinished ? endTime : startTime;
+      const timeLabel = (isFinished || isShiftEnded) ? (endTime || startTime) : startTime;
       const isEmirlerPage = !document.getElementById('tab-emirler')?.classList.contains('hidden');
       const activeOpColor = getOperatorColorHex(activeOp);
       const opBarTone = isEmirlerPage
@@ -4829,7 +4829,7 @@
                 ? 'px-2.5 py-1.5 rounded-xl running-3d-op-bar text-emerald-950'
                 : 'px-2.5 py-1.5 rounded-xl bg-slate-900/[0.05] border border-slate-400/35'))
         : 'pt-1';
-      const timeBadgeHtml = (showCardClock && timeLabel) ? `<span class="text-[11px] font-bold ${isEmirlerPage ? (isShiftEnded ? 'text-rose-900/90' : 'text-emerald-950/85') : 'text-slate-700'} tabular-nums shrink-0 ltr:mr-3 rtl:ml-3">${escapeHtml(timeLabel)}</span>` : '';
+      const timeBadgeHtml = (showCardClock && timeLabel) ? `<span class="text-[11px] font-bold ${isEmirlerPage ? (isShiftEnded ? 'text-rose-900/90' : 'text-emerald-950/85') : 'text-slate-700'} tabular-nums shrink-0 ltr:mr-3 rtl:ml-3">${isShiftEnded && endTime ? `${currentLang === 'ar' ? 'انتهى' : 'Bitiş'}: ` : ''}${escapeHtml(timeLabel)}</span>` : '';
 
       if (isFinished) return `<div class="flex items-center justify-end gap-2 pt-1 text-[11px] font-extrabold">${timeBadgeHtml}</div>`;
 
@@ -5543,7 +5543,7 @@
 
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => (parseCompletedSortTimestamp(b) - parseCompletedSortTimestamp(a)) || (b.id - a.id));
+        .sort((a, b) => (parseCompletedSortTimestamp(b) - parseCompletedSortTimestamp(a)) || ((Number(b.id) || 0) - (Number(a.id) || 0)));
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
@@ -5583,15 +5583,38 @@
       const groupedMap = new Map();
       list.forEach((o) => {
         const rawDate = String(o.completedDate || o.createdDate || o.period || '').trim();
-        const m = rawDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-        const meta = m
-          ? { key: `${m[3]}-${m[2]}`, label: `${monthNames[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))]} ${m[3]}`, sortKey: parseInt(`${m[3]}${m[2]}`, 10) }
-          : { key: 'diger', label: currentLang === 'ar' ? 'أخرى' : 'Diğer Dönem', sortKey: 0 };
-        if (!groupedMap.has(meta.key)) groupedMap.set(meta.key, { ...meta, items: [] });
-        groupedMap.get(meta.key).items.push(o);
+        const match = rawDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        let groupKey = 'OTHER';
+        let label = currentLang === 'ar' ? 'أخرى' : 'Diğer';
+        let sortKey = 0;
+
+        if (match) {
+          const monthIdx = Math.max(0, Math.min(11, parseInt(match[2], 10) - 1));
+          const yearNum = parseInt(match[3], 10) || 2026;
+          groupKey = `${yearNum}-${String(monthIdx + 1).padStart(2, '0')}`;
+          label = `${monthNames[monthIdx]} ${yearNum}`;
+          sortKey = yearNum * 100 + (monthIdx + 1);
+        } else if (rawDate.includes('Eylül')) {
+          groupKey = '2026-09';
+          label = `${monthNames[8]} 2026`;
+          sortKey = 202609;
+        }
+
+        if (!groupedMap.has(groupKey)) {
+          groupedMap.set(groupKey, { key: groupKey, label, sortKey, items: [] });
+        }
+        groupedMap.get(groupKey).items.push(o);
       });
 
-      const groupedSections = Array.from(groupedMap.values()).sort((a, b) => b.sortKey - a.sortKey);
+      const groupedSections = Array.from(groupedMap.values())
+        .sort((a, b) => b.sortKey - a.sortKey)
+        .map(group => ({
+          ...group,
+          items: [...group.items].sort((a, b) =>
+            (parseCompletedSortTimestamp(b) - parseCompletedSortTimestamp(a)) ||
+            ((Number(b.id) || 0) - (Number(a.id) || 0))
+          )
+        }));
 
       const renderCompletedCard = (o, rowIdx) => {
         const prod = getProd(o);
@@ -5705,10 +5728,10 @@
                 <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-red-900/20 text-[8.5px] text-[#991B1B]">Σ</div>
                 <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#7F1D1D] uppercase border-r border-red-900/20">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
                 <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
-                <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
-              </div>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#7F1D1D] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#991B1B] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                  <span class="py-1 px-0.5 flex items-center justify-center text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                </div>
               </div>
             </div>
           </div>`;
@@ -6754,4 +6777,4 @@
     window.addEventListener('DOMContentLoaded', initApp);
   </script>
 </body>
-</html
+</html>
