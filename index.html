@@ -1739,6 +1739,7 @@
     let lastPushedPayloadSignature = '';
     let lastPushedAtMs = 0;
     let isVisibilityRefreshInProgress = false;
+    let lastForegroundRefreshAt = 0;
     let activeShiftEpoch = 0;
     let activeShiftOrderId = null;
     let activeShiftOperatorName = '';
@@ -6545,7 +6546,9 @@
       triggerTimedBlurOverlay();
 
       const triggerForegroundRefresh = () => {
-        if (isVisibilityRefreshInProgress) return;
+        const nowMs = Date.now();
+        if (isVisibilityRefreshInProgress || (nowMs - lastForegroundRefreshAt) < 4000) return;
+        lastForegroundRefreshAt = nowMs;
         isVisibilityRefreshInProgress = true;
         const blurMsg = currentLang === 'ar' ? 'جارٍ التحديث من الخادم...' : 'Sunucudan güncel veri çekiliyor...';
         triggerTimedBlurOverlay(blurMsg);
@@ -6556,6 +6559,7 @@
           const remaining = Math.max(0, ACTION_BLUR_DURATION_MS - elapsed);
           setTimeout(() => {
             isVisibilityRefreshInProgress = false;
+            lastForegroundRefreshAt = Date.now();
             if (actionBlurTimer) {
               clearTimeout(actionBlurTimer);
               actionBlurTimer = null;
