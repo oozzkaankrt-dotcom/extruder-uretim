@@ -3690,8 +3690,8 @@
       if (!raw) return 0;
       if (/^\d{1,3}(?:\s\d{3})+$/.test(raw)) return Math.max(0, Number(raw.replace(/\s+/g, '')) || 0);
       const s = raw.replace(/\s+/g, '');
-      if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) return Math.max(0, Number(s.replace(/\./g, '')) || 0);
-      if (/^\d+\.\d{3}$/.test(s)) return Math.max(0, Number(s.replace('.', '')) || 0);
+      if (/^\d{1,3}(?:[.,]\d{3})+$/.test(s)) return Math.max(0, Number(s.replace(/[.,]/g, '')) || 0);
+      if (/^\d+[.,]\d{3}$/.test(s)) return Math.max(0, Number(s.replace(/[.,]/g, '')) || 0);
       return parseKgInput(s);
     }
 
@@ -3737,7 +3737,40 @@
         showToast('Lütfen yapıştırılacak iş emri satırlarını girin');
         return;
       }
-      const parsedItems = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseBulkOrderLine).filter(Boolean);
+      const rawLines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const isMultiLineBlock = rawLines.length >= 3 && rawLines.every(l => !l.includes('\t')) && rawLines.some(l => /^\d{1,3}(?:[.,\s]\d{3})+$|^\d+[.,]\d{3}$/.test(l));
+
+      let parsedItems = [];
+      if (isMultiLineBlock) {
+        let current = { code: '', article: '', artive: '', ton: 0 };
+        const flushCurrent = () => {
+          if (current.article || current.artive) {
+            parsedItems.push({
+              article: (current.article || current.artive).replace(/\bSILICONE\b.*$/i, '').trim(),
+              artive: (current.artive || current.article).replace(/\bSILICONE\b.*$/i, '').trim(),
+              ton: current.ton
+            });
+          }
+          current = { code: '', article: '', artive: '', ton: 0 };
+        };
+
+        rawLines.forEach((line) => {
+          if (/^\d{1,4}$/.test(line)) {
+            current.code = line;
+          } else if (/^\d{1,3}(?:[.,\s]\d{3})+$|^\d+[.,]\d{3}$/.test(line)) {
+            current.ton = parseBulkOrderKgValue(line);
+            flushCurrent();
+          } else if (/^BOBINE\b/i.test(line)) {
+            current.artive = line.replace(/\bSILICONE\b.*$/i, '').trim();
+          } else {
+            current.article = current.article ? `${current.article} ${line}` : line;
+          }
+        });
+        flushCurrent();
+      } else {
+        parsedItems = rawLines.map(parseBulkOrderLine).filter(Boolean);
+      }
+
       if (!parsedItems.length) {
         showToast('Geçerli iş emri satırı bulunamadı');
         return;
