@@ -3246,8 +3246,10 @@
     function toggleIdleOrderDetailView(event, id) {
       if (event) event.stopPropagation();
       const target = orders.find(o => o.id === id);
-      if (target) {
-        target.lastActionDateTime = formatDateTimeNow();
+      if (target && !target.lastActionDateTime) {
+        const baseDate = target.completedDate || target.createdDate || target.period || formatTodayDate();
+        const baseTime = target.orderEndTime || target.orderStartTime || (target.shiftSession && (target.shiftSession.endedAt || target.shiftSession.startedAt)) || '08:00';
+        target.lastActionDateTime = `${baseDate} ${baseTime}`;
         saveStateToStorage({ skipBackgroundRender: true });
       }
       openEditModal(id, { fromPendingOrder: true });
