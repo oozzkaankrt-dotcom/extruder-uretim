@@ -4035,8 +4035,13 @@
 
       const rawLast = String(order.lastActionDateTime || '').trim();
       const dateTimeMatch = rawLast.match(/^(\d{2}\.\d{2}\.\d{4})(?:\s+(\d{1,2}:\d{2}))?/);
-      const actionDateStr = (dateTimeMatch && dateTimeMatch[1]) || order.completedDate || order.createdDate || formatTodayDate();
-      const actionTimeStr = (dateTimeMatch && dateTimeMatch[2]) || order.orderEndTime || order.orderStartTime || (order.shiftSession && (order.shiftSession.endedAt || order.shiftSession.startedAt)) || formatClockTime();
+      const isClosedOrder = Boolean(order.closed || order.workStatus === 'FINISHED');
+      const actionDateStr = isClosedOrder
+        ? (order.completedDate || (dateTimeMatch && dateTimeMatch[1]) || order.createdDate || formatTodayDate())
+        : ((dateTimeMatch && dateTimeMatch[1]) || order.completedDate || order.createdDate || formatTodayDate());
+      const actionTimeStr = isClosedOrder
+        ? (order.orderEndTime || (order.shiftSession && order.shiftSession.endedAt) || (dateTimeMatch && dateTimeMatch[2]) || formatClockTime())
+        : ((dateTimeMatch && dateTimeMatch[2]) || order.orderEndTime || order.orderStartTime || (order.shiftSession && (order.shiftSession.endedAt || order.shiftSession.startedAt)) || formatClockTime());
 
       const lastActionBadgeEl = document.getElementById('editModalLastActionBadge');
       if (lastActionBadgeEl) lastActionBadgeEl.textContent = `${actionDateStr} · ${actionTimeStr}`;
@@ -5407,11 +5412,6 @@
       if (event) event.stopPropagation();
       openCompletedMenuId = null;
       expandedCompletedOrderId = null;
-      const target = orders.find(o => o.id === id);
-      if (target) {
-        target.lastActionDateTime = formatDateTimeNow();
-        saveStateToStorage();
-      }
       openEditModal(id);
     }
 
