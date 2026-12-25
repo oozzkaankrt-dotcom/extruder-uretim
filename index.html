@@ -56,10 +56,20 @@
       box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.1) !important;
     }
 
-    header.backdrop-blur-md,
-    #bottomNavBar.backdrop-blur-md {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
+    .report-card-3d {
+      border: 1px solid #94A3B8 !important;
+      border-top-color: #CBD5E1 !important;
+      border-bottom-width: 3px !important;
+      border-bottom-color: #64748B !important;
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+
+    .report-table-card-3d {
+      border: 1px solid #0F5C45 !important;
+      border-top-color: #34D399 !important;
+      border-bottom-width: 3px !important;
+      border-bottom-color: #064E3B !important;
+      box-shadow: 0 4px 10px -2px rgba(6, 78, 59, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
     }
 
     #bottomNavBar {
@@ -892,7 +902,7 @@
         </div>
       </div>
 
-      <div class="bg-[#EDF3F0] border border-[#B8CBC2] rounded-xl p-1 w-full min-w-0 overflow-hidden space-y-0.5 shadow-[0_6px_14px_-6px_rgba(20,108,83,0.18)]">
+      <div class="bg-[#EDF3F0] border border-[#B8CBC2] rounded-xl p-1 w-full min-w-0 overflow-hidden space-y-0.5 report-table-card-3d">
         <div class="flex items-center justify-between gap-1 px-1 pt-0.5 min-w-0">
           <h3 data-i18n="monthly_unified_table_title" class="text-[9.5px] font-extrabold text-[#0B4635] leading-none truncate">Aylık Üretim & Operatör KG Tablosu</h3>
           <span data-i18n="monthly_unified_table_badge" class="text-[7px] font-bold text-[#0F5C45] bg-[#DCE7E2] border border-[#AFC5BB] px-1.5 py-0.5 rounded-full shrink-0 whitespace-nowrap leading-none">12 Ay · Tek Tablo</span>
@@ -901,14 +911,14 @@
       </div>
 
       <div id="reportsBottomChartsZone" class="w-full min-w-0 bg-[#F4F8F6]/90 border border-[#C5D5CD] rounded-xl p-1.5 mt-1 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-        <div class="bg-white/95 border border-slate-200/90 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 shadow-2xs">
+        <div class="bg-white/95 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 report-card-3d">
           <div class="flex items-center justify-between gap-1.5 px-0.5 min-w-0">
             <h3 data-i18n="monthly_comp" class="text-[10.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Üretim Karşılaştırması (KG)</h3>
           </div>
           <div id="monthlyProdBarChart" class="w-full min-w-0"></div>
         </div>
 
-        <div class="bg-white/95 border border-slate-200/90 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 shadow-2xs">
+        <div class="bg-white/95 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 report-card-3d">
           <div class="flex items-center justify-between gap-1 px-0.5 min-w-0">
             <h3 data-i18n="monthly_operator_bars_title" class="text-[10.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Operatör Üretim Göstergesi (KG)</h3>
             <div class="flex items-center gap-1 text-[7.5px] font-bold leading-none shrink-0">
@@ -5802,14 +5812,21 @@
           const isZero = m.kg <= 0;
           const rowTintClass = idx % 2 === 0 ? 'bg-[#F5F9F7]' : 'bg-[#E9F1ED]';
           const opCells = [m.isa, m.muhiddin, m.kaddur, m.muhammed];
+          const maxOpVal = Math.max(0, ...opCells.map(v => Number(v) || 0));
           return `
             <tr class="${rowTintClass} hover:brightness-[0.98] transition border-b border-[#C7D7CF]">
               <td class="py-[2px] px-1 text-[8.5px] font-black whitespace-nowrap text-center border-r border-[#B8CBC2] leading-tight ${isZero ? 'bg-[#E3ECE8] text-[#146C53]' : 'bg-[#D3E4DC] text-[#083B2C]'}">${escapeHtml(m.name)}</td>
               <td class="py-[2px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-[#A9BFB5] leading-tight ${isZero ? 'bg-[#DCE8E2] text-[#4E7A6A]' : 'bg-[#146C53]/20 text-[#073628]'}">${formatReportCellVal(m.kg)}</td>
               ${opCells.map((val, cIdx) => {
                 const opDef = opHeaderDefs[cIdx];
-                const hasVal = (Number(val) || 0) > 0;
-                return `<td class="py-[2px] px-0.5 text-[8.5px] font-extrabold tabular-nums text-center whitespace-nowrap ${cIdx < 3 ? 'border-r border-slate-300/70' : ''} leading-tight" style="background-color:${hasVal ? `${opDef.hex}24` : `${opDef.hex}10`};color:${hasVal ? opDef.hex : `${opDef.hex}88`}">${formatReportCellVal(val)}</td>`;
+                const numVal = Number(val) || 0;
+                const hasVal = numVal > 0;
+                const isTopInMonth = hasVal && maxOpVal > 0 && numVal === maxOpVal;
+                const cellBg = hasVal ? `${opDef.hex}24` : `${opDef.hex}10`;
+                const cellColor = hasVal ? opDef.hex : `${opDef.hex}88`;
+                const fontWeightClass = isTopInMonth ? 'font-black' : 'font-extrabold';
+                const topOutlineStyle = isTopInMonth ? ';box-shadow:inset 0 0 0 0.75px #B91C1C' : '';
+                return `<td class="py-[2px] px-0.5 text-[8.5px] ${fontWeightClass} tabular-nums text-center whitespace-nowrap ${cIdx < 3 ? 'border-r border-slate-300/70' : ''} leading-tight" style="background-color:${cellBg};color:${cellColor}${topOutlineStyle}">${formatReportCellVal(val)}</td>`;
               }).join('')}
             </tr>`;
         }).join('');
@@ -5831,15 +5848,22 @@
                   `).join('')}
                 </tr>
               </thead>
-              <tbody>${bodyRowsHtml}</tbody>
+              <tbody>
+                ${bodyRowsHtml}
+              </tbody>
               <tfoot>
-                <tr class="border-t-2 border-[#0B4635] text-slate-950">
-                  <td class="py-1 px-1 text-[7.5px] font-black uppercase tracking-tight text-center bg-[#C8DDD4] text-[#083B2C] border-r border-[#9BB5A9] whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
-                  <td class="py-1 px-1 text-[8.5px] font-black tabular-nums text-center bg-[#146C53] text-white border-r border-[#0B4635] whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKg)}</td>
-                  ${[totalYearlyIsa, totalYearlyMuhiddin, totalYearlyKaddur, totalYearlyMuhammed].map((totVal, fIdx) => {
-                    const opDef = opHeaderDefs[fIdx];
-                    return `<td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${fIdx < 3 ? 'border-r border-slate-300/70' : ''} whitespace-nowrap leading-none" style="background-color:${opDef.hex}30;color:${opDef.hex}">${formatReportCellVal(totVal)}</td>`;
-                  }).join('')}
+                <tr class="bg-[#DCE8E2] border-t-2 border-[#0B4635]">
+                  <td class="py-1 px-1 text-[8px] font-black uppercase text-center text-[#0B4635] bg-[#C8DDD3] border-r border-[#A5BCB1] whitespace-nowrap leading-none">${escapeHtml(t('yearly_grand_total_short'))}</td>
+                  <td class="py-1 px-1 text-[8.5px] font-black tabular-nums text-center text-[#073628] bg-[#146C53]/25 border-r border-[#0B4635] whitespace-nowrap leading-none">${formatReportCellVal(totalYearlyKg)}</td>
+                  ${(() => {
+                    const totCells = [totalYearlyIsa, totalYearlyMuhiddin, totalYearlyKaddur, totalYearlyMuhammed];
+                    return totCells.map((totVal, fIdx) => {
+                      const opDef = opHeaderDefs[fIdx];
+                      const totBg = `${opDef.hex}30`;
+                      const totColor = opDef.hex;
+                      return `<td class="py-1 px-0.5 text-[8.5px] font-black tabular-nums text-center ${fIdx < 3 ? 'border-r border-slate-300/70' : ''} whitespace-nowrap leading-none" style="background-color:${totBg};color:${totColor}">${formatReportCellVal(totVal)}</td>`;
+                    }).join('');
+                  })()}
                 </tr>
               </tfoot>
             </table>
