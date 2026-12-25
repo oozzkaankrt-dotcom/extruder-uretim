@@ -5390,7 +5390,7 @@
                   <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
                   <span class="truncate">${formatArtiveHighlight(o.artive)}</span>
                 </p>
-                <h3 class="w-full text-[10px] sm:text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 whitespace-normal break-words text-center">${escapeHtml(o.article)}</h3>
+                <h3 class="w-full text-[10px] sm:text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 whitespace-nowrap overflow-hidden text-ellipsis text-center" title="${escapeHtml(o.article)}">${escapeHtml(o.article)}</h3>
               </div>
               <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-1.5 sm:px-2 text-center tabular-nums">
                 <div class="min-w-0 overflow-hidden">
