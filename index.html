@@ -5464,9 +5464,41 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const all = orders.filter(o => o.closed);
+      const getCompletedTimestamp = (o) => {
+        if (!o || typeof o !== 'object') return 0;
+        const rawLast = String(o.lastActionDateTime || '').trim();
+        const matchLast = rawLast.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+        if (matchLast) {
+          const dt = new Date(
+            parseInt(matchLast[3], 10),
+            parseInt(matchLast[2], 10) - 1,
+            parseInt(matchLast[1], 10),
+            matchLast[4] !== undefined ? parseInt(matchLast[4], 10) : 0,
+            matchLast[5] !== undefined ? parseInt(matchLast[5], 10) : 0,
+            0, 0
+          );
+          if (Number.isFinite(dt.getTime())) return dt.getTime();
+        }
+        const rawDate = String(o.completedDate || o.createdDate || o.period || '').trim();
+        const matchDate = rawDate.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (matchDate) {
+          const rawTime = String(o.orderEndTime || (o.shiftSession && o.shiftSession.endedAt) || '00:00').trim();
+          const matchTime = rawTime.match(/^(\d{1,2}):(\d{2})/);
+          const dt = new Date(
+            parseInt(matchDate[3], 10),
+            parseInt(matchDate[2], 10) - 1,
+            parseInt(matchDate[1], 10),
+            matchTime ? parseInt(matchTime[1], 10) : 0,
+            matchTime ? parseInt(matchTime[2], 10) : 0,
+            0, 0
+          );
+          if (Number.isFinite(dt.getTime())) return dt.getTime();
+        }
+        return 0;
+      };
       const list = all
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
-        .sort((a, b) => b.id - a.id);
+        .sort((a, b) => (getCompletedTimestamp(b) - getCompletedTimestamp(a)) || (b.id - a.id));
 
       const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
