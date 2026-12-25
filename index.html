@@ -1996,6 +1996,20 @@
       } catch (e) {}
     }
 
+    function stepBlurProgressAnimation() {
+      if (!isActionBlurActive) {
+        actionBlurRafId = null;
+        return;
+      }
+      renderBlurOverlayState(actionBlurCustomMessage);
+      const elapsed = Math.max(0, Date.now() - actionBlurStartMs);
+      if (elapsed < ACTION_BLUR_DURATION_MS) {
+        actionBlurRafId = requestAnimationFrame(stepBlurProgressAnimation);
+      } else {
+        actionBlurRafId = null;
+      }
+    }
+
     function closeModal(modalId) {
       if (!modalId) return;
       document.getElementById(modalId)?.classList.add('hidden');
