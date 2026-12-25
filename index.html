@@ -577,6 +577,37 @@
       border: 1px solid #CFD8D4;
     }
 
+    #tab-emirler .emirler-search-3d {
+      background: transparent;
+      border: none;
+      box-shadow: none !important;
+      padding: 0;
+    }
+
+    #tab-emirler .emirler-search-3d:focus-within {
+      border: none;
+      transform: none;
+      box-shadow: none !important;
+    }
+
+    #tab-emirler .emirler-search-3d input {
+      background: linear-gradient(180deg, #F1F6F4 0%, #FFFFFF 45%, #FFFFFF 100%);
+      border: 1px solid #C3D3CB;
+      border-top-color: #9FB5AA;
+      box-shadow:
+        inset 0 2px 5px rgba(15, 23, 42, 0.1),
+        0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+
+    #tab-tamamlanan #completedSearch {
+      background: linear-gradient(180deg, #F1F6F4 0%, #FFFFFF 45%, #FFFFFF 100%);
+      border: 1px solid #C3D3CB;
+      border-top-color: #9FB5AA;
+      box-shadow:
+        inset 0 2px 5px rgba(15, 23, 42, 0.1),
+        0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+
     .pro-pill-active {
       background: #146C53;
       color: #ffffff;
@@ -1729,6 +1760,8 @@
     let longPressDeleteLogId = null;
     let longPressAuditTimer = null;
     let longPressTriggeredFlag = false;
+    let pointerHoldDragTimer = null;
+    let pointerDragState = null;
     let expiredAuditCleanupTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
