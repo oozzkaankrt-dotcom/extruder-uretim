@@ -5385,12 +5385,12 @@
             onclick="toggleIdleOrderDetailView(event, ${o.id})"
             class="rounded-2xl p-3 ${cardHighlight} cursor-pointer transition space-y-2">
             <div class="space-y-2">
-              <div>
-                <p class="text-xs font-extrabold running-3d-text text-slate-950 flex flex-wrap items-center gap-1.5 min-w-0 emirler-card-text-clip">
+              <div class="w-full min-w-0 text-center">
+                <p class="w-full text-[13px] sm:text-[13.5px] leading-tight font-extrabold running-3d-text text-slate-950 flex items-center justify-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
                   <span class="w-2 h-2 rounded-full ${dotColorClass} shrink-0 shadow-xs"></span>
-                  <span class="min-w-0 emirler-card-text-clip">${formatArtiveHighlight(o.artive)}</span>
+                  <span class="truncate">${formatArtiveHighlight(o.artive)}</span>
                 </p>
-                <h3 class="text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 emirler-card-text-clip">${escapeHtml(o.article)}</h3>
+                <h3 class="w-full text-[10px] sm:text-[10.5px] leading-snug font-semibold running-3d-text text-slate-800 mt-0.5 min-w-0 whitespace-normal break-words text-center">${escapeHtml(o.article)}</h3>
               </div>
               <div class="grid grid-cols-3 ${metricBoxClass} border rounded-xl py-2 px-1.5 sm:px-2 text-center tabular-nums">
                 <div class="min-w-0 overflow-hidden">
