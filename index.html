@@ -2227,12 +2227,19 @@
               if (!entry || entry.completedCycle || !String(entry.shiftGroupKey || '').startsWith(stalePrefix)) return;
               if (entry.shiftGroupKey === shiftGroupKey) return;
               const prevStart = entry.startedClock || nowClock;
+              const prevActorName = String(entry.actor || '').trim().toLocaleUpperCase('tr-TR');
+              const prevActorCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === prevActorName);
+              const orderOpKg = (orderRef && prevActorCfg) ? (Number(orderRef[prevActorCfg.field]) || 0) : 0;
+              const prevKg = Math.max(0, Number(entry.producedKg) || 0, orderOpKg);
               entry.completedCycle = true;
               entry.actionType = 'SHIFT_CYCLE_END';
               entry.endedClock = nowClock;
+              entry.producedKg = prevKg;
+              if (orderRef) {
+                entry.remainingKg = Math.max(0, getRest(orderRef));
+              }
               entry.title = currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti';
               entry.time = `${prevStart} → ${nowClock}`;
-              const prevKg = Math.max(0, Number(entry.producedKg) || 0);
               entry.detail = prevKg > 0
                 ? (currentLang === 'ar' ? `+${fmt(prevKg)} كغ · البدء: ${prevStart} → الانتهاء: ${nowClock}` : `+${fmt(prevKg)} KG · Başlangıç: ${prevStart} → Bitiş: ${nowClock}`)
                 : (currentLang === 'ar' ? `البدء: ${prevStart} → الانتهاء: ${nowClock}` : `Başlangıç: ${prevStart} → Bitiş: ${nowClock}`);
