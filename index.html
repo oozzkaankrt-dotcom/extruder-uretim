@@ -794,7 +794,14 @@
           <h2 data-i18n="completed_title" class="text-xl font-extrabold text-slate-900 app-section-title">Tamamlanan İş Emirleri</h2>
           <p data-i18n="completed_subtitle" class="text-xs text-slate-500 mt-0.5">Kapatılan üretim emirleri ve gerçekleşen miktarlar.</p>
         </div>
-        <span id="completedCount" class="shrink-0 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-1 text-[11px] font-bold">0 emir</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="completedYearSelect" aria-label="Bitenler Yılı" onchange="setCompletedYear(this.value)"
+            class="shrink-0 ltr:pl-2.5 ltr:pr-7 rtl:pr-2.5 rtl:pl-7 py-1 rounded-full bg-white border border-rose-300 text-[10.5px] font-extrabold text-rose-700 shadow-2xs cursor-pointer">
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+            <option value="ALL">Tümü</option>
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-3 gap-2">
@@ -886,9 +893,17 @@
 
     <!-- TAB 5: RAPORLAR -->
     <section id="tab-raporlar" class="hidden w-full max-w-[420px] mx-auto min-w-0 overflow-x-clip space-y-2 pb-1">
-      <div class="flex items-baseline justify-between gap-2 px-0.5 pt-0.5 min-w-0">
-        <h2 data-i18n="reports_title" class="text-[16px] font-extrabold text-slate-900 app-section-title leading-tight shrink-0">Üretim Raporları</h2>
-        <p data-i18n="reports_subtitle" class="text-[10.5px] text-slate-500 leading-tight truncate">Aylık üretim performansı ve operatör sıralaması.</p>
+      <div class="flex items-center justify-between gap-2 px-0.5 pt-0.5 min-w-0">
+        <div class="min-w-0">
+          <h2 data-i18n="reports_title" class="text-[16px] font-extrabold text-slate-900 app-section-title leading-tight truncate">Üretim Raporları</h2>
+          <p data-i18n="reports_subtitle" class="text-[10.5px] text-slate-500 leading-tight truncate">Aylık üretim performansı ve operatör sıralaması.</p>
+        </div>
+        <select id="reportYearSelect" aria-label="Rapor Yılı" onchange="setReportYear(this.value)"
+          class="shrink-0 ltr:pl-2.5 ltr:pr-7 rtl:pr-2.5 rtl:pl-7 py-1 rounded-full bg-white border border-[#B5C9C0] text-[10.5px] font-extrabold text-[#0F5C45] shadow-2xs cursor-pointer">
+          <option value="2026" selected>2026</option>
+          <option value="2027">2027</option>
+          <option value="ALL">Tümü</option>
+        </select>
       </div>
 
       <div class="grid grid-cols-2 gap-2 w-full min-w-0">
@@ -1760,6 +1775,12 @@
     let expandedCompletedOrderId = null;
     let expandedIdleOrderId = null;
     let currentOrderSortMode = 'DEFAULT';
+    function getCurrentSystemYearFilter() {
+      const yr = String(new Date().getFullYear());
+      return ['2026', '2027'].includes(yr) ? yr : 'ALL';
+    }
+    let currentReportYear = getCurrentSystemYearFilter();
+    let currentCompletedYear = getCurrentSystemYearFilter();
     let activeAuditTrashSubTab = 'HISTORY';
 
     let draftOperatorKgValues = { isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0 };
@@ -5522,7 +5543,12 @@
 
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
-      const all = orders.filter(o => o.closed);
+      const allClosed = orders.filter(o => o.closed);
+      const completedYearSelectEl = document.getElementById('completedYearSelect');
+      if (completedYearSelectEl && completedYearSelectEl.value !== currentCompletedYear) {
+        completedYearSelectEl.value = currentCompletedYear;
+      }
+      const all = allClosed.filter(o => currentCompletedYear === 'ALL' || parseOrderYear(o) === currentCompletedYear);
       const getCompletedTimestamp = (o) => {
         if (!o || typeof o !== 'object') return 0;
         const rawDate = String(o.completedDate || o.createdDate || o.period || '').trim();
@@ -5568,9 +5594,7 @@
         .filter(o => !q || [o.article, o.artive, o.code, o.period, o.completedDate].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)))
         .sort((a, b) => (getCompletedTimestamp(b) - getCompletedTimestamp(a)) || (b.id - a.id));
 
-      const countEl = document.getElementById('completedCount');
       const el = document.getElementById('completedOrdersList');
-      if (countEl) countEl.textContent = t('emir_unit', all.length);
 
       const sumOrderKg = all.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
       const sumProdKg = all.reduce((acc, item) => acc + getProd(item), 0);
@@ -5594,7 +5618,7 @@
           <div class="pro-card rounded-2xl p-8 text-center">
             <div class="text-3xl mb-2">✓</div>
             <div class="text-sm font-bold text-slate-700">${q ? t('no_completed_match') : t('no_completed_yet')}</div>
-            <p class="text-xs text-slate-400 mt-1">${t('completed_empty_hint')}</p>
+            <p class="text-xs text-slate-400 mt-1">${currentCompletedYear !== 'ALL' && allClosed.length > 0 ? `${currentCompletedYear} yılı için kayıt yok; "Tümü" seçebilirsiniz.` : t('completed_empty_hint')}</p>
           </div>`;
         return;
       }
@@ -5750,6 +5774,25 @@
       return new Date().getMonth();
     }
 
+    function parseOrderYear(order) {
+      for (const raw of [order && order.completedDate, order && order.createdDate, order && order.period]) {
+        const m = String(raw || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (m) return m[3];
+      }
+      if (String((order && order.period) || '').includes('Eylül')) return '2026';
+      return '2026';
+    }
+
+    function setReportYear(yearVal) {
+      currentReportYear = ['2026', '2027', 'ALL'].includes(String(yearVal)) ? String(yearVal) : getCurrentSystemYearFilter();
+      renderReports();
+    }
+
+    function setCompletedYear(yearVal) {
+      currentCompletedYear = ['2026', '2027', 'ALL'].includes(String(yearVal)) ? String(yearVal) : getCurrentSystemYearFilter();
+      renderCompletedOrders();
+    }
+
     function renderReports() {
       const monthNames = currentLang === 'ar'
         ? ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
@@ -5758,12 +5801,22 @@
         ? ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']
         : ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
+      const yearSelectEl = document.getElementById('reportYearSelect');
+      if (yearSelectEl && yearSelectEl.value !== currentReportYear) {
+        yearSelectEl.value = currentReportYear;
+      }
+
       const monthly = monthNames.map((name, idx) => ({
         idx, name, shortName: shortMonthNames[idx] || name.slice(0, 3),
         isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, kg: 0
       }));
 
-      orders.forEach(o => {
+      const yearFilteredOrders = orders.filter(o => {
+        if (currentReportYear === 'ALL') return true;
+        return parseOrderYear(o) === currentReportYear;
+      });
+
+      yearFilteredOrders.forEach(o => {
         const mIdx = parseOrderMonthIndex(o);
         const isa = Number(o.isa) || 0;
         const muhiddin = Number(o.muhiddin) || 0;
