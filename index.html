@@ -2469,7 +2469,7 @@
             const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى|Üretim başladı|Üretim bitti)/i.test(String(item.title || '').trim());
             const isOrderCompletedCard = Boolean(item.isOrderCompleted) || String(item.actionType || '') === 'MOVED_TO_COMPLETED';
             const titleHtml = isShiftCycleCard
-              ? formatColoredShiftTitle(item.title)
+              ? `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${formatColoredShiftTitle(item.title)}</span>`
               : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(translateDynamicTextByLang(item.title, currentLang))}</span>`;
             const detailHtml = isShiftCycleCard ? formatColoredShiftDetail(cleanDetail) : escapeHtml(translateDynamicTextByLang(cleanDetail, currentLang));
             const remainingBadgeClass = isOrderCompletedCard
@@ -2477,12 +2477,12 @@
               : `px-1.5 py-[1px] rounded-md bg-white/95 border border-slate-300 text-[9px] leading-tight font-bold ${item.isOperatorActor ? 'text-blue-800 border-blue-300' : 'text-[#146C53] border-emerald-300'} tabular-nums shrink-0`;
 
             return `
-              <div data-audit-log-id="${safeId}"
-                onpointerdown="startAuditLogLongPress(event, '${safeId}')"
+              <div data-audit-log-id="${safeLogId}"
+                onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
                 onpointerup="cancelAuditLogLongPress()"
                 onpointercancel="cancelAuditLogLongPress()"
                 onpointerleave="cancelAuditLogLongPress()"
-                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeId}')"
+                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
                 class="pro-card rounded-2xl p-3 space-y-1 ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
