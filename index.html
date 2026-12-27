@@ -1224,9 +1224,19 @@
           BİTİŞ
         </button>
       </div>
+    </div>
+  </div>
 
-      <div id="lowRemainingFinishChoiceBox" class="hidden pt-0">
-        <button id="completeOrderCompletelyBtn" type="button" onclick="confirmCompleteOrderCompletely()" data-i18n="complete_completely_btn" class="w-full py-1.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 border border-red-700 border-b-2 border-b-red-900 text-white font-extrabold text-[11px] leading-tight tracking-wider uppercase shadow-sm active:scale-95 transition">
+  <!-- MODAL 1B: LOW REMAINING FINISH DECISION -->
+  <div id="lowRemainingFinishChoiceBox" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this){dismissLowRemainingFinishChoice();}">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border-2 border-amber-300 text-center space-y-4">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-500 flex items-center justify-center text-2xl font-black">!</div>
+      <div id="lowRemainingPromptText" class="text-sm font-extrabold text-slate-900 leading-snug">Kalan miktar 0 KG. İş emri ne yapılsın?</div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="continueLowRemainingBtn" type="button" onclick="dismissLowRemainingFinishChoice()" data-i18n="continue_order_btn" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-extrabold text-xs tracking-wide active:scale-95 transition">
+          DEVAM ET
+        </button>
+        <button id="completeOrderCompletelyModalBtn" type="button" onclick="confirmCompleteOrderCompletely()" data-i18n="complete_completely_btn" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 border border-rose-700 border-b-2 border-b-rose-900 text-white font-extrabold text-xs tracking-wide uppercase shadow-sm active:scale-95 transition">
           TAMAMEN BİTİR
         </button>
       </div>
@@ -1370,6 +1380,8 @@
         menu_restart: 'YENİDEN BAŞLAT',
         menu_finish_action: 'BİTİR',
         complete_completely_btn: 'TAMAMEN BİTİR',
+        continue_order_btn: 'DEVAM ET',
+        low_remaining_prompt: (kg) => `Kalan miktar ${kg} KG. İş emri ne yapılsın?`,
         save_btn: 'Kaydet',
         cancel_btn: 'İptal',
         close_btn: 'Kapat',
@@ -1507,6 +1519,8 @@
         menu_restart: 'إعادة البدء',
         menu_finish_action: 'إنهاء',
         complete_completely_btn: 'إنهاء بالكامل',
+        continue_order_btn: 'متابعة',
+        low_remaining_prompt: (kg) => `الكمية المتبقية ${kg} كغ. ماذا نفعل بأمر الإنتاج؟`,
         save_btn: 'حفظ',
         cancel_btn: 'إلغاء',
         close_btn: 'إغلاق',
@@ -2463,19 +2477,17 @@
               : `px-1.5 py-[1px] rounded-md bg-white/95 border border-slate-300 text-[9px] leading-tight font-bold ${item.isOperatorActor ? 'text-blue-800 border-blue-300' : 'text-[#146C53] border-emerald-300'} tabular-nums shrink-0`;
 
             return `
-              <div data-audit-log-id="${safeLogId}"
-                onpointerdown="startAuditLogLongPress(event, '${safeLogId}')"
+              <div data-audit-log-id="${safeId}"
+                onpointerdown="startAuditLogLongPress(event, '${safeId}')"
                 onpointerup="cancelAuditLogLongPress()"
                 onpointercancel="cancelAuditLogLongPress()"
                 onpointerleave="cancelAuditLogLongPress()"
-                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeLogId}')"
-                class="${item.isOperatorActor
-                  ? 'rounded-2xl p-3 space-y-1 bg-gradient-to-b from-blue-50/95 to-indigo-50/80 border border-blue-300 shadow-[0_4px_12px_-4px_rgba(37,99,235,0.22)]'
-                  : 'pro-card rounded-2xl p-3 space-y-1'} ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
+                oncontextmenu="openAuditLogDeleteOnContextMenu(event, '${safeId}')"
+                class="pro-card rounded-2xl p-3 space-y-1 ${showDeleteOption ? 'ring-2 ring-rose-500/70' : ''} select-none transition">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(item.actor)}</span>
-                    <div class="text-xs font-extrabold min-w-0 truncate">${titleHtml}</div>
+                    <span class="${actorBadgeClass}" ${actorBadgeStyle}>${escapeHtml(item.actor || 'SİSTEM')}</span>
+                    ${titleHtml}
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
                     ${Number.isFinite(Number(item.remainingKg)) ? `<span class="${remainingBadgeClass}">${currentLang === 'ar' ? 'المتبقي' : 'Kalan'}: ${fmt(item.remainingKg)} ${currentLang === 'ar' ? 'كغ' : 'KG'}</span>` : ''}
@@ -4583,15 +4595,19 @@
         const draftTotalProd = OPERATOR_INPUT_CONFIG.reduce((sum, cfg) => sum + (Number(draftOperatorKgValues[cfg.field]) || 0), 0);
         const manualTonEl = document.getElementById('manualTonInput');
         const baseTon = (isEditingMetricsMode && manualTonEl && manualTonEl.value !== '') ? Math.max(0, parseFloat(manualTonEl.value) || 0) : (Number(order.ton) || 0);
+        const remainingKg = baseTon - draftTotalProd;
+        const shouldOpenFinishDecision = remainingKg <= 150;
 
-        if ((baseTon - draftTotalProd) <= 150) {
+        if (shouldOpenFinishDecision) {
           pendingFinishDecisionOrderId = order.id;
-          showLowRemainingFinishChoice();
         } else {
           hideLowRemainingFinishChoice();
         }
 
         performNormalOperatorShiftEnd(order, selectedOp, selectEl);
+        if (shouldOpenFinishDecision) {
+          showLowRemainingFinishChoice(remainingKg);
+        }
       } finally {
         isEndingShiftInProgress = false;
       }
@@ -4599,13 +4615,32 @@
 
     function hideLowRemainingFinishChoice() {
       pendingFinishDecisionOrderId = null;
-      document.getElementById('lowRemainingFinishChoiceBox')?.classList.add('hidden');
+      const boxEl = document.getElementById('lowRemainingFinishChoiceBox');
+      if (boxEl) {
+        boxEl.classList.add('hidden');
+        boxEl.classList.remove('flex');
+      }
     }
 
-    function showLowRemainingFinishChoice() {
+    function dismissLowRemainingFinishChoice() {
+      hideLowRemainingFinishChoice();
+    }
+
+    function showLowRemainingFinishChoice(remainingKg = null) {
       const order = orders.find(o => o.id === (pendingFinishDecisionOrderId ?? editingOrderId));
       if (order) pendingFinishDecisionOrderId = order.id;
-      document.getElementById('lowRemainingFinishChoiceBox')?.classList.remove('hidden');
+      const kgVal = Number.isFinite(Number(remainingKg))
+        ? Number(remainingKg)
+        : (order ? ((Number(order.ton) || 0) - getProd(order)) : 0);
+      const promptEl = document.getElementById('lowRemainingPromptText');
+      if (promptEl) {
+        promptEl.textContent = t('low_remaining_prompt', fmt(Math.max(0, kgVal)));
+      }
+      const boxEl = document.getElementById('lowRemainingFinishChoiceBox');
+      if (boxEl) {
+        boxEl.classList.remove('hidden');
+        boxEl.classList.add('flex');
+      }
     }
 
     function confirmCompleteOrderCompletely() {
