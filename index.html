@@ -2219,6 +2219,9 @@
           if (existingIdx === -1 && (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') && orderKey) {
             existingIdx = auditLogs.findIndex(entry => entry && !entry.completedCycle && String(entry.shiftGroupKey || '').startsWith(`SHIFT_CYCLE|${orderKey}|`));
           }
+          if (existingIdx === -1 && normalizedAction === 'MOVED_TO_COMPLETED' && orderKey) {
+            existingIdx = auditLogs.findIndex(entry => entry && String(entry.shiftGroupKey || '').startsWith(`SHIFT_CYCLE|${orderKey}|`));
+          }
           const baseEntry = existingIdx !== -1 ? auditLogs[existingIdx] : null;
 
           // Yeni vardiya başlatılırken aynı iş emrinde önceki operatöre ait açık kalmış "Devam ediyor" kayıtlarını otomatik kapat
@@ -2267,20 +2270,21 @@
 
           const mergedShiftEntry = {
             id: (baseEntry && baseEntry.id) || `${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
-            shiftGroupKey,
-            dedupKey: `${shiftGroupKey}|${resolvedStartClock}`,
+            shiftGroupKey: (normalizedAction === 'MOVED_TO_COMPLETED' && baseEntry && baseEntry.shiftGroupKey) ? baseEntry.shiftGroupKey : shiftGroupKey,
+            dedupKey: `${(normalizedAction === 'MOVED_TO_COMPLETED' && baseEntry && baseEntry.shiftGroupKey) ? baseEntry.shiftGroupKey : shiftGroupKey}|${resolvedStartClock}`,
             actionType: isCompletedNow ? 'SHIFT_CYCLE_END' : 'SHIFT_CYCLE_START',
             title: statusTitle,
             detail: kgText,
             orderLabel: orderLabel.trim() || (baseEntry && baseEntry.orderLabel) || '',
-            actor,
-            actorEmail,
-            isOperatorActor,
+            actor: (normalizedAction === 'MOVED_TO_COMPLETED' && baseEntry && baseEntry.actor) ? baseEntry.actor : actor,
+            actorEmail: (normalizedAction === 'MOVED_TO_COMPLETED' && baseEntry && baseEntry.actorEmail) ? baseEntry.actorEmail : actorEmail,
+            isOperatorActor: (normalizedAction === 'MOVED_TO_COMPLETED' && baseEntry) ? Boolean(baseEntry.isOperatorActor) : isOperatorActor,
             startedClock: resolvedStartClock,
             endedClock: resolvedEndClock,
             producedKg: accumulatedKg,
             remainingKg: orderRef ? Math.max(0, getRest(orderRef)) : null,
             completedCycle: isCompletedNow,
+            isOrderCompleted: normalizedAction === 'MOVED_TO_COMPLETED' || Boolean(baseEntry && baseEntry.isOrderCompleted),
             time: rightTimeLabel,
             createdAtMs: nowMs
           };
@@ -2449,10 +2453,14 @@
                   ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[9.5px] font-extrabold shrink-0'
                   : 'px-2 py-0.5 rounded-full bg-emerald-50 text-[#146C53] border border-emerald-200 text-[9.5px] font-extrabold shrink-0');
             const isShiftCycleCard = Boolean(item.shiftGroupKey) || /^(İş emri başladı|بدء أمر العمل|Başladı|Bitti|بدأ|انتهى|Üretim başladı|Üretim bitti)/i.test(String(item.title || '').trim());
+            const isOrderCompletedCard = Boolean(item.isOrderCompleted) || String(item.actionType || '') === 'MOVED_TO_COMPLETED';
             const titleHtml = isShiftCycleCard
               ? formatColoredShiftTitle(item.title)
               : `<span class="text-xs font-extrabold ${item.isOperatorActor ? 'text-blue-950' : 'text-slate-900'} truncate">${escapeHtml(translateDynamicTextByLang(item.title, currentLang))}</span>`;
             const detailHtml = isShiftCycleCard ? formatColoredShiftDetail(cleanDetail) : escapeHtml(translateDynamicTextByLang(cleanDetail, currentLang));
+            const remainingBadgeClass = isOrderCompletedCard
+              ? 'px-1.5 py-[1px] rounded-md bg-rose-50 border border-rose-500 text-[9px] leading-tight font-extrabold text-rose-700 tabular-nums shrink-0'
+              : `px-1.5 py-[1px] rounded-md bg-white/95 border border-slate-300 text-[9px] leading-tight font-bold ${item.isOperatorActor ? 'text-blue-800 border-blue-300' : 'text-[#146C53] border-emerald-300'} tabular-nums shrink-0`;
 
             return `
               <div data-audit-log-id="${safeLogId}"
@@ -2470,7 +2478,7 @@
                     <div class="text-xs font-extrabold min-w-0 truncate">${titleHtml}</div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    ${Number.isFinite(Number(item.remainingKg)) ? `<span class="px-1.5 py-[1px] rounded-md bg-white/95 border border-slate-300 text-[9px] leading-tight font-bold ${item.isOperatorActor ? 'text-blue-800 border-blue-300' : 'text-[#146C53] border-emerald-300'} tabular-nums shrink-0">${currentLang === 'ar' ? 'المتبقي' : 'Kalan'}: ${fmt(item.remainingKg)} ${currentLang === 'ar' ? 'كغ' : 'KG'}</span>` : ''}
+                    ${Number.isFinite(Number(item.remainingKg)) ? `<span class="${remainingBadgeClass}">${currentLang === 'ar' ? 'المتبقي' : 'Kalan'}: ${fmt(item.remainingKg)} ${currentLang === 'ar' ? 'كغ' : 'KG'}</span>` : ''}
                     ${showDeleteOption ? `
                       <button type="button"
                         onpointerdown="event.stopPropagation()"
@@ -2483,7 +2491,11 @@
                   </div>
                 </div>
                 ${cleanOrderLabel ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-900' : 'text-slate-800'} leading-snug truncate">${escapeHtml(cleanOrderLabel)}</div>` : ''}
-                ${cleanDetail ? `<div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug truncate">${detailHtml}</div>` : ''}
+                ${(cleanDetail || isOrderCompletedCard) ? `
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-[10.5px] font-bold ${item.isOperatorActor ? 'text-blue-800' : 'text-[#146C53]'} tabular-nums leading-snug truncate">${detailHtml}</div>
+                    ${isOrderCompletedCard ? `<span class="shrink-0 text-rose-600 font-black text-sm leading-none" title="${currentLang === 'ar' ? 'اكتمل أمر الإنتاج' : 'İş emri tamamen bitti'}">✓</span>` : ''}
+                  </div>` : ''}
               </div>`;
           }).join('');
         }
