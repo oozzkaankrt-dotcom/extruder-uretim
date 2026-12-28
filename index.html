@@ -701,7 +701,8 @@
       </div>
       <div class="min-w-0">
         <span class="font-extrabold text-sm tracking-tight text-slate-900 block leading-none">EXTRUDER</span>
-        <span id="headerTodayDateText" class="text-[10px] font-bold text-[#0F5C45] truncate block mt-0.5 tabular-nums"></span>
+        <span id="headerTodayDateText" class="text-[10px] font-bold text-[#0F5C45] truncate block mt-0.5 tabular-nums leading-tight"></span>
+        <span id="headerLiveTimeText" class="text-[9.5px] font-extrabold text-slate-600 truncate block tabular-nums leading-tight"></span>
       </div>
     </div>
 
@@ -1809,6 +1810,7 @@
     let pointerHoldDragTimer = null;
     let pointerDragState = null;
     let expiredAuditCleanupTimer = null;
+    let headerClockTimer = null;
     let scrollCollapseRaf = null;
     let toastTimer = null;
     let actionBlurTimer = null;
@@ -2953,6 +2955,8 @@
           : 'inline-flex items-center gap-1.5 bg-white/85 hover:bg-white border border-[#B5C9C0] px-2.5 py-1 rounded-full text-[10px] font-extrabold text-[#0F5C45] shadow-2xs active:scale-95 transition';
       }
       if (todayDateText) todayDateText.textContent = formatTodayDate();
+      const liveTimeText = document.getElementById('headerLiveTimeText');
+      if (liveTimeText) liveTimeText.textContent = formatClockTime();
       if (newOrderBtn) newOrderBtn.classList.toggle('opacity-50', awaiting || prof.kind !== 'MANAGEMENT');
       if (noteOwnerEl) {
         const mailText = currentAccountEmail ? ` (${currentAccountEmail})` : '';
@@ -6816,6 +6820,13 @@
       renderOrders();
       switchTab('emirler');
       startPeriodicAuditExpirationCheck();
+      if (headerClockTimer) clearInterval(headerClockTimer);
+      headerClockTimer = setInterval(() => {
+        const elDate = document.getElementById('headerTodayDateText');
+        const elTime = document.getElementById('headerLiveTimeText');
+        if (elDate) elDate.textContent = formatTodayDate();
+        if (elTime) elTime.textContent = formatClockTime();
+      }, 15000);
       initRealtimeCloudSync();
 
       if (!String(currentAccountEmail || '').trim()) openGmailOnboardingModal(false);
