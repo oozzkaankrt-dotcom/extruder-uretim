@@ -3582,7 +3582,9 @@
           if (order) {
             const nowClock = formatClockTime();
             const startedAt = (pendingModalShift && pendingModalShift.startedAt) || (order.shiftSession && order.shiftSession.startedAt) || null;
-            const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator)) ? pendingModalShift.operator : getActiveOperatorName(order);
+            const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+              ? pendingModalShift.operator
+              : (getActiveOperatorName(order) || (order.shiftSession && OPERATORS.includes(order.shiftSession.operator) ? order.shiftSession.operator : ''));
             order.closed = true;
             order.completedDate = formatTodayDate();
             order.restartedFromCompleted = false;
@@ -3600,7 +3602,8 @@
             closeModal('editModal');
             normalizeOrderNumbers();
             refreshAllVisibleViewsFromCloud();
-            const finishedOpKg = selectedOp ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0) : getProd(order);
+            const finishedOpCfg = selectedOp ? OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp) : null;
+            const finishedOpKg = finishedOpCfg ? (Number(order[finishedOpCfg.field]) || 0) : getProd(order);
             recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
             saveStateToStorage();
             flushStatePersistenceNow();
@@ -4651,7 +4654,11 @@
 
       const singleKgInput = document.getElementById('activeOperatorKgInput');
       const selectEl = document.getElementById('operatorSelectDropdown');
-      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator)) ? pendingModalShift.operator : (selectEl && OPERATORS.includes(selectEl.value) ? selectEl.value : getActiveOperatorName(order));
+      const selectedOp = (pendingModalShift && OPERATORS.includes(pendingModalShift.operator))
+        ? pendingModalShift.operator
+        : (selectEl && OPERATORS.includes(selectEl.value)
+            ? selectEl.value
+            : (getActiveOperatorName(order) || (order.shiftSession && OPERATORS.includes(order.shiftSession.operator) ? order.shiftSession.operator : '')));
 
       if (singleKgInput && selectedOp) {
         const targetCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp);
@@ -4695,7 +4702,8 @@
       closeModal('editModal');
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      const finishedOpKg = selectedOp ? (Number(order[OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp)?.field || '']) || 0) : getProd(order);
+      const finishedOpCfg = selectedOp ? OPERATOR_INPUT_CONFIG.find(c => c.name === selectedOp) : null;
+      const finishedOpKg = finishedOpCfg ? (Number(order[finishedOpCfg.field]) || 0) : getProd(order);
       recordAuditLog('MOVED_TO_COMPLETED', 'İş emri bitenler listesine gitti', `Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, finishedOpKg, selectedOp || '');
       saveStateToStorage();
       flushStatePersistenceNow();
