@@ -356,7 +356,7 @@
     }
 
     #tab-emirler .pending-num-prod-3d {
-      color: #000000;
+      color: #B45309;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -1126,16 +1126,16 @@
           </div>
           <div class="border-x border-slate-200 min-w-0 overflow-hidden">
             <div data-i18n="metric_prod" class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide truncate">ÜRETİM</div>
-            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black text-emerald-700 leading-tight mt-1 tabular-nums truncate cursor-pointer">0</div>
+            <div id="editCalcProd" onclick="enableInlineMetricEdit('PROD')" class="text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums truncate cursor-pointer" style="color: #B45309;">0</div>
             <input id="manualProdInput" type="text" inputmode="decimal"
               oninput="onManualMetricInput('PROD')"
               onkeydown="if(event.key==='Enter'){event.preventDefault();finishInlineMetricEdit('PROD');}else if(event.key==='Escape'){cancelInlineMetricEdit('PROD');}"
               onblur="finishInlineMetricEdit('PROD')"
-              class="hidden w-full mt-0.5 px-1 py-0.5 bg-amber-50 border border-amber-300 rounded-md text-xs font-extrabold text-emerald-700 text-center tabular-nums" />
+              class="hidden w-full mt-0.5 px-1 py-0.5 bg-amber-50 border border-amber-300 rounded-md text-xs font-extrabold text-center tabular-nums" style="color: #B45309;" />
           </div>
           <div class="min-w-0 overflow-hidden">
             <div id="editCalcRestLabel" data-i18n="metric_rem" class="text-[9.5px] font-bold text-slate-400 leading-none tracking-wide truncate">KALAN</div>
-            <div id="editCalcRest" class="text-xs sm:text-sm font-black text-rose-700 leading-tight mt-1 tabular-nums truncate">0</div>
+            <div id="editCalcRest" class="text-xs sm:text-sm font-black text-blue-700 leading-tight mt-1 tabular-nums truncate">0</div>
           </div>
         </div>
 
@@ -4562,7 +4562,7 @@
       if (calcProdEl) calcProdEl.textContent = fmt(finalProd);
       if (calcRestEl) {
         calcRestEl.textContent = fmt(displayRest);
-        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${orderRest < 0 ? 'text-rose-600' : 'text-rose-700'}`;
+        calcRestEl.className = `text-xs sm:text-sm font-black leading-tight mt-1 tabular-nums ${orderRest < 0 ? 'text-rose-600' : 'text-blue-700'}`;
       }
       updateInterimLotHint();
     }
@@ -5595,7 +5595,7 @@
                 </div>
                 <div class="border-x border-slate-300/90 min-w-0 overflow-hidden">
                   <div class="running-metric-label leading-none tracking-wide truncate">${t('metric_prod')}</div>
-                  <div class="running-metric-val text-emerald-700 leading-tight truncate">${fmt(prod)}</div>
+                  <div class="running-metric-val leading-tight truncate" style="color: #B45309;">${fmt(prod)}</div>
                 </div>
                 <div class="min-w-0 overflow-hidden">
                   <div class="running-metric-label leading-none tracking-wide truncate">${escapeHtml(remMetricLabel)}</div>
