@@ -2268,7 +2268,10 @@
           const resolvedStartClock = (baseEntry && baseEntry.startedClock) || startedClock || nowClock;
           const resolvedEndClock = (normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') ? (endedClock || nowClock) : '';
           const producedKgVal = Math.max(0, Number(shiftKg) || 0);
-          const accumulatedKg = (baseEntry && Number(baseEntry.producedKg) > 0 && producedKgVal === 0) ? Number(baseEntry.producedKg) : producedKgVal;
+          const existingProducedKg = baseEntry ? Math.max(0, Number(baseEntry.producedKg) || 0) : 0;
+          const accumulatedKg = (normalizedAction === 'MOVED_TO_COMPLETED' && existingProducedKg > 0)
+            ? existingProducedKg
+            : ((baseEntry && existingProducedKg > 0 && producedKgVal === 0) ? existingProducedKg : producedKgVal);
 
           const isCompletedNow = Boolean(resolvedEndClock) || normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED';
           const statusTitle = isCompletedNow
@@ -2305,6 +2308,28 @@
 
           if (existingIdx !== -1) auditLogs.splice(existingIdx, 1);
           auditLogs.unshift(mergedShiftEntry);
+
+          // Aynı iş emrinde başka açık kalmış "Devam ediyor" vardiya kaydı varsa tamamını kapat
+          if ((normalizedAction === 'SHIFT_END' || normalizedAction === 'MOVED_TO_COMPLETED') && orderKey) {
+            const sameOrderPrefix = `SHIFT_CYCLE|${orderKey}|`;
+            auditLogs.forEach((entry) => {
+              if (!entry || entry.id === mergedShiftEntry.id || entry.completedCycle) return;
+              if (!String(entry.shiftGroupKey || '').startsWith(sameOrderPrefix)) return;
+              const prevStart = entry.startedClock || resolvedStartClock || nowClock;
+              const prevKg = Math.max(0, Number(entry.producedKg) || 0);
+              entry.completedCycle = true;
+              entry.actionType = 'SHIFT_CYCLE_END';
+              entry.endedClock = resolvedEndClock || nowClock;
+              if (orderRef) entry.remainingKg = Math.max(0, getRest(orderRef));
+              entry.title = currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti';
+              entry.time = `${prevStart} → ${resolvedEndClock || nowClock}`;
+              entry.detail = prevKg > 0
+                ? (currentLang === 'ar' ? `+${fmt(prevKg)} كغ · البدء: ${prevStart} → الانتهاء: ${resolvedEndClock || nowClock}` : `+${fmt(prevKg)} KG · Başlangıç: ${prevStart} → Bitiş: ${resolvedEndClock || nowClock}`)
+                : (currentLang === 'ar' ? `البدء: ${prevStart} → الانتهاء: ${resolvedEndClock || nowClock}` : `Başlangıç: ${prevStart} → Bitiş: ${resolvedEndClock || nowClock}`);
+              entry.createdAtMs = nowMs;
+            });
+          }
+
           pruneExpiredAuditLogs(nowMs);
           if (auditLogs.length > 200) auditLogs = auditLogs.slice(0, 200);
           updateAuditTrashBadges();
@@ -4785,9 +4810,6 @@
       updateModalCalculatedTotals();
       normalizeOrderNumbers();
       refreshAllVisibleViewsFromCloud();
-      if (shiftProducedKgForLog > 0 && targetCfg) {
-        recordAuditLog('KG_ENTRY', 'İş emri KG girişi', `${op}: +${fmt(shiftProducedKgForLog)} KG (Toplam: ${fmt(Number(order[targetCfg.field]) || 0)} KG)`, order, shiftProducedKgForLog, op);
-      }
       recordAuditLog('SHIFT_END', 'Üretim bitti', `${op} · Başlangıç saati: ${startedAt || nowClock} · Bitiş saati: ${nowClock}`, order, shiftProducedKgForLog, op);
       saveStateToStorage();
       flushStatePersistenceNow();
