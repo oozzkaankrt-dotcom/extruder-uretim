@@ -1920,7 +1920,7 @@
         const remTon = Number(rem.ton) || 0;
 
         let chosen = rem;
-        if (locIsAhead && locScore >= remScore) {
+        if (localIsAhead && locScore >= remScore) {
           chosen = { ...rem, ...loc };
         } else if (getOrderShiftVersion(loc) > getOrderShiftVersion(rem)) {
           chosen = { ...rem, ...loc };
