@@ -627,7 +627,7 @@
 
     .report-vertical-track {
       position: relative;
-      height: 112px;
+      height: 107px;
       width: 100%;
       display: flex;
       align-items: flex-end;
@@ -639,7 +639,7 @@
         rgba(148, 163, 184, 0.16) 0px,
         rgba(148, 163, 184, 0.16) 1px,
         transparent 1px,
-        transparent 28px
+        transparent 26px
       );
       border-radius: 4px 4px 0 0;
     }
@@ -654,7 +654,7 @@
 
     .op-vertical-track {
       position: relative;
-      height: 102px;
+      height: 99px;
       width: 100%;
       display: flex;
       align-items: flex-end;
@@ -666,7 +666,7 @@
         rgba(148, 163, 184, 0.15) 0px,
         rgba(148, 163, 184, 0.15) 1px,
         transparent 1px,
-        transparent 25.5px
+        transparent 24px
       );
       border-radius: 3px 3px 0 0;
     }
@@ -682,8 +682,8 @@
     @media (max-width: 380px) {
       .nav-btn span { font-size: 9px; }
       .nav-btn .nav-icon-wrap { padding: 4px; }
-      .report-vertical-track { height: 96px; }
-      .op-vertical-track { height: 88px; }
+      .report-vertical-track { height: 92px; }
+      .op-vertical-track { height: 85px; }
       .report-vertical-bar { max-width: 11px; }
       .op-vertical-bar { max-width: 4.5px; }
     }
@@ -892,7 +892,7 @@
     </section>
 
     <!-- TAB 5: RAPORLAR -->
-    <section id="tab-raporlar" class="hidden w-full max-w-[420px] mx-auto min-w-0 overflow-x-clip space-y-2 pb-1">
+    <section id="tab-raporlar" class="hidden w-full max-w-[420px] mx-auto min-w-0 overflow-x-clip space-y-1.5 pb-0.5">
       <div class="flex items-center justify-between gap-2 px-0.5 pt-0.5 min-w-0">
         <div class="min-w-0">
           <h2 data-i18n="reports_title" class="text-[16px] font-extrabold text-slate-900 app-section-title leading-tight truncate">Üretim Raporları</h2>
@@ -907,11 +907,11 @@
       </div>
 
       <div class="grid grid-cols-2 gap-2 w-full min-w-0">
-        <div class="pro-card rounded-xl px-3 py-2.5 min-w-0 overflow-hidden flex items-center justify-between gap-1.5">
+        <div class="pro-card rounded-xl px-3 py-2 min-w-0 overflow-hidden flex items-center justify-between gap-1.5">
           <div data-i18n="yearly_total" class="text-[10.5px] font-bold text-slate-500 truncate">Yıllık Toplam</div>
           <div id="repYearly" class="text-[13px] font-extrabold text-slate-900 tabular-nums truncate">0 KG</div>
         </div>
-        <div class="pro-card rounded-xl px-3 py-2.5 min-w-0 overflow-hidden flex items-center justify-between gap-1.5">
+        <div class="pro-card rounded-xl px-3 py-2 min-w-0 overflow-hidden flex items-center justify-between gap-1.5">
           <div data-i18n="monthly_avg" class="text-[10.5px] font-bold text-slate-500 truncate">Aylık Ort.</div>
           <div id="repAvg" class="text-[13px] font-extrabold text-[#146C53] tabular-nums truncate">0 KG</div>
         </div>
@@ -925,15 +925,15 @@
         <div id="monthlyUnifiedKgTable" class="w-full min-w-0"></div>
       </div>
 
-      <div id="reportsBottomChartsZone" class="w-full min-w-0 bg-[#F4F8F6]/90 border border-[#C5D5CD] rounded-xl p-1.5 mt-1 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
-        <div class="bg-white/95 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 report-card-3d">
+      <div id="reportsBottomChartsZone" class="w-full min-w-0 bg-[#F4F8F6]/90 border border-[#C5D5CD] rounded-xl p-1 mt-0.5 space-y-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+        <div class="bg-white/95 rounded-xl px-2 py-1.5 w-full min-w-0 overflow-hidden space-y-1 report-card-3d">
           <div class="flex items-center justify-between gap-1.5 px-0.5 min-w-0">
             <h3 data-i18n="monthly_comp" class="text-[10.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Üretim Karşılaştırması (KG)</h3>
           </div>
           <div id="monthlyProdBarChart" class="w-full min-w-0"></div>
         </div>
 
-        <div class="bg-white/95 rounded-xl px-2 py-2 w-full min-w-0 overflow-hidden space-y-1.5 report-card-3d">
+        <div class="bg-white/95 rounded-xl px-2 py-1.5 w-full min-w-0 overflow-hidden space-y-1 report-card-3d">
           <div class="flex items-center justify-between gap-1 px-0.5 min-w-0">
             <h3 data-i18n="monthly_operator_bars_title" class="text-[10.5px] font-extrabold text-slate-900 leading-none truncate">Aylık Operatör Üretim Göstergesi (KG)</h3>
             <div class="flex items-center gap-1 text-[7.5px] font-bold leading-none shrink-0">
@@ -6021,8 +6021,8 @@
           const maxOpVal = Math.max(0, ...opCells.map(v => Number(v) || 0));
           return `
             <tr class="${rowTintClass} hover:brightness-[0.98] transition border-b border-[#C7D7CF]">
-              <td class="py-[2px] px-1 text-[8.5px] font-black whitespace-nowrap text-center border-r border-[#B8CBC2] leading-tight ${isZero ? 'bg-[#E3ECE8] text-[#146C53]' : 'bg-[#D3E4DC] text-[#083B2C]'}">${escapeHtml(m.name)}</td>
-              <td class="py-[2px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-[#A9BFB5] leading-tight ${isZero ? 'bg-[#DCE8E2] text-[#4E7A6A]' : 'bg-[#146C53]/20 text-[#073628]'}">${formatReportCellVal(m.kg)}</td>
+              <td class="py-[3px] px-1 text-[8.5px] font-black whitespace-nowrap text-center border-r border-[#B8CBC2] leading-none ${isZero ? 'bg-[#E3ECE8] text-[#146C53]' : 'bg-[#D3E4DC] text-[#083B2C]'}">${escapeHtml(m.name)}</td>
+              <td class="py-[3px] px-1 text-[8.5px] font-black tabular-nums text-center whitespace-nowrap border-r border-[#A9BFB5] leading-none ${isZero ? 'bg-[#DCE8E2] text-[#4E7A6A]' : 'bg-[#146C53]/20 text-[#073628]'}">${formatReportCellVal(m.kg)}</td>
               ${opCells.map((val, cIdx) => {
                 const opDef = opHeaderDefs[cIdx];
                 const numVal = Number(val) || 0;
@@ -6032,7 +6032,7 @@
                 const cellColor = hasVal ? opDef.hex : `${opDef.hex}88`;
                 const fontWeightClass = isTopInMonth ? 'font-black' : 'font-extrabold';
                 const topOutlineStyle = isTopInMonth ? ';box-shadow:inset 0 0 0 0.75px #B91C1C' : '';
-                return `<td class="py-[2px] px-0.5 text-[8.5px] ${fontWeightClass} tabular-nums text-center whitespace-nowrap ${cIdx < 3 ? 'border-r border-slate-300/70' : ''} leading-tight" style="background-color:${cellBg};color:${cellColor}${topOutlineStyle}">${formatReportCellVal(val)}</td>`;
+                return `<td class="py-[3px] px-0.5 text-[8.5px] ${fontWeightClass} tabular-nums text-center whitespace-nowrap ${cIdx < 3 ? 'border-r border-slate-300/70' : ''} leading-none" style="background-color:${cellBg};color:${cellColor}${topOutlineStyle}">${formatReportCellVal(val)}</td>`;
               }).join('')}
             </tr>`;
         }).join('');
