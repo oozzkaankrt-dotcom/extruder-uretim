@@ -798,8 +798,8 @@
           <select id="completedYearSelect" aria-label="Bitenler Yılı" onchange="setCompletedYear(this.value)"
             class="shrink-0 ltr:pl-2.5 ltr:pr-7 rtl:pr-2.5 rtl:pl-7 py-1 rounded-full bg-white border border-rose-300 text-[10.5px] font-extrabold text-rose-700 shadow-2xs cursor-pointer">
             <option value="2026">2026</option>
-            <option value="2027">2027</option>
-            <option value="ALL">Tümü</option>
+          <select id="reportYearSelect" aria-label="Rapor Yılı" onchange="setReportYear(this.value)"
+            class="shrink-0 ltr:pl-2.5 ltr:pr-7 rtl:pr-2.5 rtl:pl-7 py-1 rounded-full bg-white border border-[#B5C9C0] text-[10.5px] font-extrabold text-[#0F5C45] shadow-2xs cursor-pointer">
           </select>
         </div>
       </div>
@@ -1788,11 +1788,12 @@
     let openStatusMenuId = null;
     let openCompletedMenuId = null;
     let expandedCompletedOrderId = null;
+    let expandedCompletedMonthKeys = new Set();
+    let initializedCompletedMonthAccordion = false;
     let expandedIdleOrderId = null;
     let currentOrderSortMode = 'DEFAULT';
     function getCurrentSystemYearFilter() {
-      const yr = String(new Date().getFullYear());
-      return ['2026', '2027'].includes(yr) ? yr : 'ALL';
+      return String(new Date().getFullYear());
     }
     let currentReportYear = getCurrentSystemYearFilter();
     let currentCompletedYear = getCurrentSystemYearFilter();
@@ -5580,6 +5581,19 @@
       openEditModal(id);
     }
 
+    function toggleCompletedMonthGroup(event, monthKey) {
+      if (event) event.stopPropagation();
+      const key = String(monthKey || '');
+      if (!key) return;
+      if (expandedCompletedMonthKeys.has(key)) {
+        expandedCompletedMonthKeys.delete(key);
+      } else {
+        expandedCompletedMonthKeys.add(key);
+      }
+      openCompletedMenuId = null;
+      renderCompletedOrders();
+    }
+
     function restartCompletedOrderAsRunning(event, id) {
       if (event) event.stopPropagation();
       openCompletedMenuId = null;
@@ -5725,6 +5739,15 @@
 
       const groupedSections = Array.from(groupedMap.values()).sort((a, b) => b.sortKey - a.sortKey);
 
+      if (!initializedCompletedMonthAccordion && groupedSections.length > 0) {
+        const now = new Date();
+        const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const matchingCurrent = groupedSections.find(g => g.key === currentMonthKey);
+        expandedCompletedMonthKeys.clear();
+        expandedCompletedMonthKeys.add(matchingCurrent ? matchingCurrent.key : groupedSections[0].key);
+        initializedCompletedMonthAccordion = true;
+      }
+
       const renderCompletedCard = (o, rowIdx) => {
         const prod = getProd(o);
         const rest = getRest(o);
@@ -5810,39 +5833,48 @@
         const groupTotalOrderKg = group.items.reduce((acc, item) => acc + (Number(item.ton) || 0), 0);
         const groupTotalProdKg = group.items.reduce((acc, item) => acc + getProd(item), 0);
         const groupTotalDiffKg = groupTotalOrderKg - groupTotalProdKg;
-        const cardsHtml = group.items.map((item, idx) => renderCompletedCard(item, idx)).join('');
+        const isGroupOpen = expandedCompletedMonthKeys.has(group.key);
+        const cardsHtml = isGroupOpen ? group.items.map((item, idx) => renderCompletedCard(item, idx)).join('') : '';
 
         return `
           <div class="space-y-1.5 pt-1">
-            <div class="flex items-center justify-between gap-2 px-1">
-              <div class="inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-rose-600 shadow-2xs"></span>
-                <span class="text-xs font-extrabold text-slate-800 tracking-tight">${escapeHtml(group.label)}</span>
-                <span class="px-1.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[9.5px] font-extrabold tabular-nums">${t('emir_unit', group.items.length)}</span>
+            <button type="button" onclick="toggleCompletedMonthGroup(event, '${escapeHtml(group.key)}')" aria-expanded="${isGroupOpen ? 'true' : 'false'}"
+              class="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-white/85 hover:bg-white border border-rose-200/90 shadow-2xs transition text-left">
+              <div class="inline-flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-rose-600 shadow-2xs shrink-0"></span>
+                <span class="text-xs font-extrabold text-slate-800 tracking-tight truncate">${escapeHtml(group.label)}</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[9.5px] font-extrabold tabular-nums shrink-0">${t('emir_unit', group.items.length)}</span>
               </div>
-              <span class="text-[10.5px] font-extrabold text-[#146C53] tabular-nums">${fmt(groupTotalProdKg)} KG</span>
-            </div>
-            <div class="completed-excel-sheet flex flex-col">
-              <div class="flex items-stretch completed-excel-header text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
-                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
-                <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+              <div class="inline-flex items-center gap-1.5 shrink-0">
+                <span class="text-[10.5px] font-extrabold text-[#146C53] tabular-nums">${fmt(groupTotalProdKg)} KG</span>
+                <svg class="w-3.5 h-3.5 text-slate-600 transition-transform ${isGroupOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </div>
+            </button>
+            ${isGroupOpen ? `
+              <div class="completed-excel-sheet flex flex-col">
+                <div class="flex items-stretch completed-excel-header text-[8px] font-black uppercase tracking-tight tabular-nums select-none">
+                  <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
+                  <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
+                  <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+                  </div>
+                </div>
+                <div class="flex flex-col">${cardsHtml}</div>
+                <div class="flex items-stretch completed-excel-footer text-[9px] sm:text-[10px] font-black tabular-nums select-none">
+                  <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-red-900/20 text-[8.5px] text-[#991B1B]">Σ</div>
+                  <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#7F1D1D] uppercase border-r border-red-900/20">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
+                  <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#000000] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
+                  </div>
                 </div>
               </div>
-              <div class="flex flex-col">${cardsHtml}</div>
-              <div class="flex items-stretch completed-excel-footer text-[9px] sm:text-[10px] font-black tabular-nums select-none">
-                <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-red-900/20 text-[8.5px] text-[#991B1B]">Σ</div>
-                <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate text-[#7F1D1D] uppercase border-r border-red-900/20">${escapeHtml(group.label)} · ${escapeHtml(t('yearly_grand_total_short'))}</div>
-                <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#000000] whitespace-nowrap">${fmt(groupTotalOrderKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center border-r border-red-900/20 text-[#1D4ED8] whitespace-nowrap">${fmt(groupTotalProdKg)}</span>
-                  <span class="py-1 px-0.5 flex items-center justify-center text-[#DC2626] whitespace-nowrap">${fmt(groupTotalDiffKg)}</span>
-                </div>
-              </div>
-            </div>
+            ` : ''}
           </div>`;
       }).join('');
     }
@@ -5869,8 +5901,38 @@
     }
 
     function setReportYear(yearVal) {
-      currentReportYear = ['2026', '2027', 'ALL'].includes(String(yearVal)) ? String(yearVal) : getCurrentSystemYearFilter();
+      const normalized = String(yearVal || '').trim();
+      currentReportYear = (normalized === 'ALL' || /^\d{4}$/.test(normalized)) ? normalized : getCurrentSystemYearFilter();
       renderReports();
+    }
+
+    function syncReportYearOptions(ordersList = orders) {
+      const yearSelectEl = document.getElementById('reportYearSelect');
+      if (!yearSelectEl) return;
+
+      const systemYear = getCurrentSystemYearFilter();
+      const yearsSet = new Set(['2026', systemYear]);
+      (Array.isArray(ordersList) ? ordersList : []).forEach((o) => {
+        const y = parseOrderYear(o);
+        if (/^\d{4}$/.test(y)) yearsSet.add(y);
+      });
+
+      const years = Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+      const allLabel = currentLang === 'ar' ? 'الكل' : 'Tümü';
+      const optionsHtml = [
+        ...years.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`),
+        `<option value="ALL">${escapeHtml(allLabel)}</option>`
+      ].join('');
+
+      if (yearSelectEl.innerHTML !== optionsHtml) {
+        yearSelectEl.innerHTML = optionsHtml;
+      }
+
+      const validValues = new Set([...years, 'ALL']);
+      if (!validValues.has(currentReportYear)) {
+        currentReportYear = systemYear;
+      }
+      yearSelectEl.value = currentReportYear;
     }
 
     function setCompletedYear(yearVal) {
@@ -5886,40 +5948,46 @@
         ? ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']
         : ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
-      const yearSelectEl = document.getElementById('reportYearSelect');
-      if (yearSelectEl && yearSelectEl.value !== currentReportYear) {
-        yearSelectEl.value = currentReportYear;
-      }
+      syncReportYearOptions(orders);
 
-      const monthly = monthNames.map((name, idx) => ({
-        idx, name, shortName: shortMonthNames[idx] || name.slice(0, 3),
-        isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0, kg: 0
-      }));
-
-      const yearFilteredOrders = orders.filter(o => {
+      const yearFilteredOrders = (Array.isArray(orders) ? orders : []).filter((o) => {
+        if (!o || o.cancelled) return false;
         if (currentReportYear === 'ALL') return true;
         return parseOrderYear(o) === currentReportYear;
       });
 
-      yearFilteredOrders.forEach(o => {
+      const monthly = monthNames.map((name, idx) => ({
+        index: idx,
+        name,
+        shortName: shortMonthNames[idx],
+        kg: 0,
+        isa: 0,
+        muhiddin: 0,
+        kaddur: 0,
+        muhammed: 0
+      }));
+
+      yearFilteredOrders.forEach((o) => {
         const mIdx = parseOrderMonthIndex(o);
-        const isa = Number(o.isa) || 0;
-        const muhiddin = Number(o.muhiddin) || 0;
-        const kaddur = Number(o.kaddur) || 0;
-        const muhammed = Number(o.muhammed) || 0;
-        monthly[mIdx].isa += isa;
-        monthly[mIdx].muhiddin += muhiddin;
-        monthly[mIdx].kaddur += kaddur;
-        monthly[mIdx].muhammed += muhammed;
-        monthly[mIdx].kg += (isa + muhiddin + kaddur + muhammed);
+        const bucket = monthly[mIdx] || monthly[0];
+        const isaKg = Number(o.isa) || 0;
+        const muhiddinKg = Number(o.muhiddin) || 0;
+        const kaddurKg = Number(o.kaddur) || 0;
+        const muhammedKg = Number(o.muhammed) || 0;
+        const totalKg = isaKg + muhiddinKg + kaddurKg + muhammedKg;
+        bucket.isa += isaKg;
+        bucket.muhiddin += muhiddinKg;
+        bucket.kaddur += kaddurKg;
+        bucket.muhammed += muhammedKg;
+        bucket.kg += totalKg;
       });
 
-      const activeMonthsCount = monthly.filter(m => m.kg > 0).length || 1;
       const totalYearlyKg = monthly.reduce((s, m) => s + m.kg, 0);
       const totalYearlyIsa = monthly.reduce((s, m) => s + m.isa, 0);
       const totalYearlyMuhiddin = monthly.reduce((s, m) => s + m.muhiddin, 0);
       const totalYearlyKaddur = monthly.reduce((s, m) => s + m.kaddur, 0);
       const totalYearlyMuhammed = monthly.reduce((s, m) => s + m.muhammed, 0);
+      const activeMonthsCount = Math.max(1, monthly.filter(m => m.kg > 0).length);
 
       const repYearly = document.getElementById('repYearly');
       const repAvg = document.getElementById('repAvg');
