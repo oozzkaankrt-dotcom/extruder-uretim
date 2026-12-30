@@ -1857,6 +1857,93 @@
       return Number.isFinite(v) ? v : 0;
     }
 
+    function getOrderRecencyScore(order) {
+      if (!order || typeof order !== 'object') return 0;
+      const shiftVer = getOrderShiftVersion(order);
+      const createdMs = Number(order.createdAtMs) || 0;
+      const prodKg = getProd(order);
+      const tonKg = Number(order.ton) || 0;
+      const rawLast = String(order.lastActionDateTime || '').trim();
+      const match = rawLast.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+      let lastMs = 0;
+      if (match) {
+        const dt = new Date(
+          parseInt(match[3], 10),
+          parseInt(match[2], 10) - 1,
+          parseInt(match[1], 10),
+          match[4] !== undefined ? parseInt(match[4], 10) : 0,
+          match[5] !== undefined ? parseInt(match[5], 10) : 0,
+          0, 0
+        );
+        if (Number.isFinite(dt.getTime())) lastMs = dt.getTime();
+      }
+      return (shiftVer * 1e15) + Math.max(lastMs, createdMs) + (prodKg > 0 || tonKg > 0 ? 1 : 0);
+    }
+
+    function mergeOrdersPreserveNewAndUpdated(localOrders, remoteOrders, remoteMutationSeq = 0) {
+      const localList = Array.isArray(localOrders) ? localOrders.map(o => ensureOrderDates({ ...o })) : [];
+      const remoteList = Array.isArray(remoteOrders) ? remoteOrders.map(o => ensureOrderDates({ ...o })) : [];
+      if (!localList.length) return remoteList;
+      if (!remoteList.length) return localList;
+
+      const byId = new Map();
+      remoteList.forEach((rem) => {
+        if (rem && rem.id !== undefined && rem.id !== null) {
+          byId.set(String(rem.id), rem);
+        }
+      });
+
+      const localIsAhead = remoteMutationSeq > 0 && remoteMutationSeq < localMutationSeq;
+      const nowMs = Date.now();
+
+      localList.forEach((loc) => {
+        if (!loc || loc.id === undefined || loc.id === null) return;
+        const key = String(loc.id);
+        const rem = byId.get(key);
+        if (!rem) {
+          // Yeni eklenen iş emirlerini silme (özellikle son 24 saatte eklenen veya yerel sırada bulunanlar)
+          const createdMs = Number(loc.createdAtMs) || 0;
+          const isRecentLocalOrder = createdMs > 0 && (nowMs - createdMs) <= TWENTY_FOUR_HOURS_MS;
+          if (isRecentLocalOrder || localIsAhead || (nowMs - lastLocalMutationAt) < 300000) {
+            byId.set(key, loc);
+          }
+          return;
+        }
+
+        const locScore = getOrderRecencyScore(loc);
+        const remScore = getOrderRecencyScore(rem);
+        const locProd = getProd(loc);
+        const remProd = getProd(rem);
+        const locTon = Number(loc.ton) || 0;
+        const remTon = Number(rem.ton) || 0;
+
+        let chosen = rem;
+        if (locIsAhead && locScore >= remScore) {
+          chosen = { ...rem, ...loc };
+        } else if (getOrderShiftVersion(loc) > getOrderShiftVersion(rem)) {
+          chosen = { ...rem, ...loc };
+        } else if (locProd > remProd && (nowMs - lastLocalMutationAt) < 300000) {
+          chosen = { ...rem, ...loc };
+        } else if (locTon > 0 && remTon === 0) {
+          chosen = { ...rem, ...loc };
+        }
+
+        // Operatör KG ifadelerini koru
+        if (loc.operatorKgExpressions && typeof loc.operatorKgExpressions === 'object') {
+          chosen.operatorKgExpressions = {
+            ...(rem.operatorKgExpressions && typeof rem.operatorKgExpressions === 'object' ? rem.operatorKgExpressions : {}),
+            ...loc.operatorKgExpressions
+          };
+        }
+        if (loc.interimLotKg && !(Number(rem.interimLotKg) > 0)) {
+          chosen.interimLotKg = loc.interimLotKg;
+        }
+        byId.set(key, ensureOrderDates(chosen));
+      });
+
+      return Array.from(byId.values());
+    }
+
     const t = (key, ...args) => {
       const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
       return typeof val === 'function' ? val(...args) : val;
@@ -6595,18 +6682,10 @@
             }
           }
 
-          if (!forceFreshServerSync && remoteMutationSeq > 0 && remoteMutationSeq < localMutationSeq) {
-            const mergedOrders = remoteOrders.map(remoteOrd => {
-              const localOrd = orders.find(o => o.id === remoteOrd.id);
-              if (!localOrd) return remoteOrd;
-              if (getOrderShiftVersion(localOrd) > getOrderShiftVersion(remoteOrd)) {
-                return ensureOrderDates({ ...localOrd });
-              }
-              return remoteOrd;
-            });
-            orders = mergedOrders;
+          if (!forceFreshServerSync) {
+            orders = mergeOrdersPreserveNewAndUpdated(orders, remoteOrders, remoteMutationSeq);
           } else {
-            orders = remoteOrders;
+            orders = mergeOrdersPreserveNewAndUpdated(orders, remoteOrders, remoteMutationSeq);
           }
 
           normalizeOrderNumbers();
@@ -6868,11 +6947,13 @@
             : (Number(remoteData.updatedAt) || 0);
           const cached = safeReadLocalCache();
           const localMs = Number(cached && cached.updatedAt) || 0;
+          const remoteSeq = Number(remoteData.mutationSeq) || 0;
           if (localMs > remoteMs && Array.isArray(cached.orders) && cached.orders.length > 0) {
-            applySyncSnapshotPayload(cached, false, true);
+            orders = mergeOrdersPreserveNewAndUpdated(cached.orders, remoteData.orders, remoteSeq);
+            applySyncSnapshotPayload({ ...cached, orders }, false, false);
             await pushAllStateToCloud();
           } else {
-            applySyncSnapshotPayload(remoteData, false, true);
+            applySyncSnapshotPayload(remoteData, false, false);
           }
         }
 
