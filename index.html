@@ -378,7 +378,7 @@
       letter-spacing: -0.01em;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
+      text-overflow: clip;
     }
 
     #tab-emirler .pending-num-order-3d,
@@ -1989,9 +1989,17 @@
       );
     }
 
+    function formatPendingArtiveDisplay(artiveText) {
+      const cleaned = String(artiveText || '').replace(/\s*\bSILICONE\b.*$/i, '').trim();
+      return formatArtiveHighlight(cleaned || artiveText);
+    }
+
     function formatTodayDate() {
       const now = new Date();
-      return `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const year = now.getFullYear();
+      return `${day}.${month}.${year}`;
     }
 
     function formatClockTime() {
@@ -5552,7 +5560,7 @@
                   <div class="flex items-center gap-1 min-w-0 w-full">
                     <span class="w-1.5 h-1.5 rounded-full ${dotColorClass} shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                     <div class="min-w-0 flex-1 overflow-hidden leading-none">
-                      <span class="pending-coil-highlight" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive)}</span>
+                      <span class="pending-coil-highlight" title="${escapeHtml(o.artive || '')}">${formatPendingArtiveDisplay(o.artive)}</span>
                       <span class="pending-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '')}</span>
                     </div>
                   </div>
