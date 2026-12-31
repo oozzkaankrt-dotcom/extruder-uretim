@@ -1765,6 +1765,65 @@
       'MOVED_TO_COMPLETED'
     ]);
 
+    function reconcileAuditLogsWithOrders(nowMs = Date.now()) {
+      if (!Array.isArray(auditLogs) || !auditLogs.length) return false;
+      const orderMap = new Map();
+      (Array.isArray(orders) ? orders : []).forEach((o) => {
+        if (!o) return;
+        if (o.id !== undefined && o.id !== null) orderMap.set(String(o.id), o);
+        if (o.orderNo !== undefined && o.orderNo !== null) orderMap.set(String(o.orderNo), o);
+      });
+
+      let changed = false;
+      auditLogs.forEach((entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        const grp = String(entry.shiftGroupKey || '');
+        if (!grp.startsWith('SHIFT_CYCLE|')) return;
+
+        const parts = grp.split('|');
+        const orderKey = parts[1] || '';
+        const actorKey = String(parts[2] || entry.actor || '').trim().toLocaleUpperCase('tr-TR');
+        const ord = orderMap.get(orderKey);
+        if (!ord) return;
+
+        const ordClosed = Boolean(ord.closed || ord.workStatus === 'FINISHED');
+        const ordRunning = !ordClosed && getWorkStatus(ord) === 'RUNNING' && Boolean(ord.shiftActive);
+        const ordActiveOp = ordRunning ? String(getActiveOperatorName(ord) || '').trim().toLocaleUpperCase('tr-TR') : '';
+        const shouldBeClosed = ordClosed || !ordRunning || (actorKey && ordActiveOp && ordActiveOp !== actorKey);
+
+        const nextRemKg = Math.max(0, getRest(ord));
+        if (entry.remainingKg !== nextRemKg) {
+          entry.remainingKg = nextRemKg;
+          changed = true;
+        }
+
+        if (!entry.completedCycle && shouldBeClosed) {
+          const startClock = entry.startedClock || (ord.shiftSession && ord.shiftSession.startedAt) || ord.orderStartTime || formatClockTime();
+          const endClock = (ord.shiftSession && ord.shiftSession.endedAt) || ord.orderEndTime || formatClockTime();
+          const opCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === actorKey);
+          const orderOpKg = opCfg ? (Number(ord[opCfg.field]) || 0) : 0;
+          const prevKg = Math.max(0, Number(entry.producedKg) || 0, orderOpKg);
+
+          entry.completedCycle = true;
+          entry.actionType = ordClosed ? 'MOVED_TO_COMPLETED' : 'SHIFT_CYCLE_END';
+          entry.isOrderCompleted = ordClosed || Boolean(entry.isOrderCompleted);
+          entry.endedClock = endClock;
+          entry.producedKg = prevKg;
+          entry.title = ordClosed
+            ? (currentLang === 'ar' ? 'انتهى الإنتاج' : 'İş emri bitişi')
+            : (currentLang === 'ar' ? 'انتهى الإنتاج' : 'Üretim bitti');
+          entry.time = `${startClock} → ${endClock}`;
+          entry.detail = prevKg > 0
+            ? (currentLang === 'ar' ? `+${fmt(prevKg)} كغ · البدء: ${startClock} → الانتهاء: ${endClock}` : `+${fmt(prevKg)} KG · Başlangıç: ${startClock} → Bitiş: ${endClock}`)
+            : (currentLang === 'ar' ? `البدء: ${startClock} → الانتهاء: ${endClock}` : `Başlangıç: ${startClock} → Bitiş: ${endClock}`);
+          entry.createdAtMs = Math.max(Number(entry.createdAtMs) || 0, nowMs);
+          changed = true;
+        }
+      });
+
+      return changed;
+    }
+
     let currentLang = 'tr';
     let currentRoleKey = 'YONETIM';
     let draftRoleKey = 'YONETIM';
@@ -2243,6 +2302,7 @@
 
       auditLogs = nextAudit.slice(0, 200);
       systemNotifications = nextSys.slice(0, 200);
+      reconcileAuditLogsWithOrders(nowMs);
 
       if (longPressDeleteLogId) {
         const existsInAudit = auditLogs.some(e => String(e && e.id) === String(longPressDeleteLogId));
@@ -2541,6 +2601,7 @@
 
     function renderAuditAndTrashView() {
       pruneExpiredAuditLogs(Date.now());
+      reconcileAuditLogsWithOrders(Date.now());
       updateAuditTrashBadges();
       const histEl = document.getElementById('auditLogList');
       const trashEl = document.getElementById('trashOrdersList');
