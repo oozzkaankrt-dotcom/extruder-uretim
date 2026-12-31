@@ -455,7 +455,7 @@
       letter-spacing: -0.01em;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
+      text-overflow: clip;
     }
 
     #tab-tamamlanan .completed-article-sub {
@@ -5869,7 +5869,7 @@
                 <div class="flex items-center gap-1 min-w-0 w-full">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0 shadow-2xs ring-1 ring-white/80"></span>
                   <div class="min-w-0 flex-1 overflow-hidden leading-none">
-                    <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${formatArtiveHighlight(o.artive || '-')}</span>
+                    <span class="completed-coil-full" title="${escapeHtml(o.artive || '')}">${formatPendingArtiveDisplay(o.artive || '-')}</span>
                     <span class="completed-article-sub" title="${escapeHtml(o.article || '')}">${escapeHtml(o.article || '-')}</span>
                   </div>
                 </div>
@@ -5955,9 +5955,9 @@
                   <div class="w-[19px] sm:w-[23px] shrink-0 py-1 px-0 flex items-center justify-center border-r border-white/40 text-[7.5px]">#</div>
                   <div class="flex-1 min-w-0 py-1 px-1.5 flex items-center truncate border-r border-white/40">ARTIVE / ARTICLE</div>
                   <div class="grid grid-cols-3 shrink-0 w-[114px] sm:w-[144px] text-center">
-                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_order'))}</span>
-                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 truncate">${escapeHtml(t('metric_prod'))}</span>
-                    <span class="py-1 px-0.5 flex items-center justify-center truncate">${escapeHtml(t('metric_rem'))}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 whitespace-nowrap">${escapeHtml(t('metric_order'))}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center border-r border-white/40 whitespace-nowrap">${escapeHtml(t('metric_prod'))}</span>
+                    <span class="py-1 px-0.5 flex items-center justify-center whitespace-nowrap">${escapeHtml(t('metric_rem'))}</span>
                   </div>
                 </div>
                 <div class="flex flex-col">${cardsHtml}</div>
