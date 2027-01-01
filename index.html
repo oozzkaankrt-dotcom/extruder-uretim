@@ -5591,10 +5591,7 @@
     function renderCompletedOrders() {
       const q = (document.getElementById('completedSearch')?.value || '').trim().toLocaleLowerCase('tr-TR');
       const allClosed = orders.filter(o => o.closed);
-      const completedYearSelectEl = document.getElementById('completedYearSelect');
-      if (completedYearSelectEl && completedYearSelectEl.value !== currentCompletedYear) {
-        completedYearSelectEl.value = currentCompletedYear;
-      }
+      syncCompletedYearOptions(allClosed);
       const all = allClosed.filter(o => currentCompletedYear === 'ALL' || parseOrderYear(o) === currentCompletedYear);
       const getCompletedTimestamp = (o) => {
         if (!o || typeof o !== 'object') return 0;
@@ -5884,8 +5881,38 @@
     }
 
     function setCompletedYear(yearVal) {
-      currentCompletedYear = ['2026', '2027', 'ALL'].includes(String(yearVal)) ? String(yearVal) : getCurrentSystemYearFilter();
+      const normalized = String(yearVal || '').trim();
+      currentCompletedYear = (normalized === 'ALL' || /^\d{4}$/.test(normalized)) ? normalized : getCurrentSystemYearFilter();
       renderCompletedOrders();
+    }
+
+    function syncCompletedYearOptions(ordersList = orders) {
+      const yearSelectEl = document.getElementById('completedYearSelect');
+      if (!yearSelectEl) return;
+
+      const systemYear = getCurrentSystemYearFilter();
+      const yearsSet = new Set(['2026', systemYear]);
+      (Array.isArray(ordersList) ? ordersList : []).forEach((o) => {
+        const y = parseOrderYear(o);
+        if (/^\d{4}$/.test(y)) yearsSet.add(y);
+      });
+
+      const years = Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+      const allLabel = currentLang === 'ar' ? 'الكل' : 'Tümü';
+      const optionsHtml = [
+        ...years.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`),
+        `<option value="ALL">${escapeHtml(allLabel)}</option>`
+      ].join('');
+
+      if (yearSelectEl.innerHTML !== optionsHtml) {
+        yearSelectEl.innerHTML = optionsHtml;
+      }
+
+      const validValues = new Set([...years, 'ALL']);
+      if (!validValues.has(currentCompletedYear)) {
+        currentCompletedYear = systemYear;
+      }
+      yearSelectEl.value = currentCompletedYear;
     }
 
     function renderReports() {
