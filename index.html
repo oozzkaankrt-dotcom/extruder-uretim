@@ -1756,6 +1756,245 @@
       { name: 'MUHAMMED', field: 'muhammed', colorHex: '#CC79A7', statCardId: 'opStatCardMuhammed', statValId: 'opStatValMuhammed' }
     ];
 
+    // Global uygulama durumu ve eksik yardımcı fonksiyonlar
+    let currentLang = 'tr';
+    let orders = [];
+    let notes = [];
+    let auditLogs = [];
+    let systemNotifications = [];
+    let deletedOrdersTrash = [];
+    let addedOrderTimestamps = [];
+    let addedOrdersCount = 0;
+    let registeredGmailAccounts = [];
+    let pendingGmailAssignments = [];
+    let currentAccountEmail = '';
+    let currentRoleKey = 'YONETIM';
+    let draftRoleKey = 'YONETIM';
+    let hasCompletedInitialGmailRegistration = false;
+    let activeAuditTrashSubTab = 'HISTORY';
+    let longPressDeleteLogId = null;
+    let longPressAuditTimer = null;
+    let longPressTriggeredFlag = false;
+    let expiredAuditCleanupTimer = null;
+    let editingOrderId = null;
+    let pendingModalShift = null;
+    let isEditingMetricsMode = false;
+    let pendingFinishDecisionOrderId = null;
+    let draftOperatorKgValues = { isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0 };
+    let draftOperatorKgExpressions = { isa: '', muhiddin: '', kaddur: '', muhammed: '' };
+    let belowKgLongPressTimer = null;
+    let expandedIdleOrderId = null;
+    let scrollCollapseRaf = null;
+    let openStatusMenuId = null;
+    let openCompletedMenuId = null;
+    let expandedCompletedOrderId = null;
+    let expandedCompletedMonthKeys = new Set();
+    let initializedCompletedMonthAccordion = false;
+    let currentOrderSortMode = 'DEFAULT';
+    let currentReportYear = String(new Date().getFullYear());
+    let currentCompletedYear = String(new Date().getFullYear());
+    let isEndingShiftInProgress = false;
+    let activeShiftEpoch = 0;
+    let activeShiftOrderId = null;
+    let activeShiftOperatorName = '';
+    let lastEndedShiftSnapshot = null;
+    let pointerDragState = null;
+    let pointerHoldDragTimer = null;
+    let ordersSearchDebounceTimer = null;
+    let completedSearchDebounceTimer = null;
+    let localSessionCache = {};
+    let broadcastChannelSync = null;
+    let cloudAppId = FIXED_SHARED_APP_ID;
+    let cloudSharedCollection = 'extruder_shared_state';
+    let cloudSharedDocId = SHARED_CLOUD_DOC_ID;
+    let cloudSyncAuth = null;
+    let cloudSyncDb = null;
+    let cloudSyncUser = null;
+    let cloudListenerUnsubscribe = null;
+    let cloudReconnectTimer = null;
+    let cloudPushDebounceTimer = null;
+    let cloudInitializedOnce = false;
+    let isCloudConnecting = false;
+    let isCloudPushInFlight = false;
+    let hasQueuedCloudPush = false;
+    let isApplyingRemoteCloudSnapshot = false;
+    let lastLocalMutationAt = 0;
+    let localMutationSeq = 0;
+    let lastAppliedCloudUpdatedAt = 0;
+    let lastPushedPayloadSignature = '';
+    let lastPushedAtMs = 0;
+    let isVisibilityRefreshInProgress = false;
+    let lastForegroundRefreshAt = 0;
+    let isSyncBlurLocked = false;
+    let isActionBlurActive = false;
+    let actionBlurTimer = null;
+    let offlineLockTimer = null;
+    let toastTimer = null;
+    const ACTION_BLUR_DURATION_MS = 3000;
+
+    function t(key, ...args) {
+      const dict = (I18N && I18N[currentLang]) || I18N.tr || {};
+      const val = dict[key];
+      if (typeof val === 'function') return val(...args);
+      return val !== undefined ? val : key;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTodayDate() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      return `${dd}.${mm}.${d.getFullYear()}`;
+    }
+
+    function formatClockTime() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function formatDateTimeNow() {
+      return `${formatTodayDate()} ${formatClockTime()}`;
+    }
+
+    function getCurrentSystemYearFilter() {
+      return String(new Date().getFullYear());
+    }
+
+    function fmt(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n)) return '0';
+      return n.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
+    }
+
+    function getProd(o) {
+      if (!o || typeof o !== 'object') return 0;
+      return (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
+    }
+
+    function getRest(o) {
+      if (!o || typeof o !== 'object') return 0;
+      return (Number(o.ton) || 0) - getProd(o);
+    }
+
+    function getOrderShiftVersion(o) {
+      return Number(o && (o.shiftVersion || (o.shiftSession && o.shiftSession.version))) || 0;
+    }
+
+    function getOperatorColorHex(opName) {
+      const norm = String(opName || '').trim().toLocaleUpperCase('tr-TR');
+      const cfg = OPERATOR_INPUT_CONFIG.find(c => c.name === norm);
+      return cfg ? cfg.colorHex : '';
+    }
+
+    function formatArtiveHighlight(artiveStr) {
+      return escapeHtml(String(artiveStr || '').trim());
+    }
+
+    function formatPendingArtiveDisplay(artiveStr) {
+      return escapeHtml(String(artiveStr || '').trim());
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = String(msg || '');
+      toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId)?.classList.add('hidden');
+    }
+
+    function renderBlurOverlayState(labelText = '') {
+      const overlay = document.getElementById('actionBlurOverlay');
+      const labelEl = document.getElementById('actionBlurLabel');
+      if (!overlay) return;
+      const shouldShow = Boolean(isActionBlurActive || isSyncBlurLocked);
+      overlay.classList.toggle('hidden', !shouldShow);
+      overlay.classList.toggle('flex', shouldShow);
+      if (labelEl && labelText) labelEl.textContent = labelText;
+    }
+
+    function triggerTimedBlurOverlay(labelText = '') {
+      isActionBlurActive = true;
+      const barEl = document.getElementById('actionBlurProgressBar');
+      const labelEl = document.getElementById('actionBlurLabel');
+      const baseLabel = labelText || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
+      renderBlurOverlayState(`${baseLabel} 0%`);
+      if (barEl) barEl.style.width = '10%';
+      const started = Date.now();
+      if (actionBlurTimer) clearInterval(actionBlurTimer);
+      actionBlurTimer = setInterval(() => {
+        const pct = Math.min(100, Math.round(((Date.now() - started) / ACTION_BLUR_DURATION_MS) * 100));
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (labelEl) labelEl.textContent = `${baseLabel} ${pct}%`;
+        if (pct >= 100) {
+          clearInterval(actionBlurTimer);
+          actionBlurTimer = null;
+          isActionBlurActive = false;
+          renderBlurOverlayState();
+        }
+      }, 100);
+    }
+
+    function scheduleOfflineLockCheck() {
+      if (offlineLockTimer) clearTimeout(offlineLockTimer);
+      offlineLockTimer = setTimeout(() => {
+        if (navigator && navigator.onLine === false) {
+          document.getElementById('offlineLockOverlay')?.classList.remove('hidden');
+          document.getElementById('offlineLockOverlay')?.classList.add('flex');
+        }
+      }, 1500);
+    }
+
+    function clearOfflineLockCheck() {
+      if (offlineLockTimer) {
+        clearTimeout(offlineLockTimer);
+        offlineLockTimer = null;
+      }
+      document.getElementById('offlineLockOverlay')?.classList.add('hidden');
+      document.getElementById('offlineLockOverlay')?.classList.remove('flex');
+    }
+
+    function normalizeAndSplitAuditCollections(nowMs = Date.now()) {
+      let changed = false;
+      const cutoff = nowMs - FORTY_EIGHT_HOURS_MS;
+      if (Array.isArray(auditLogs)) {
+        const prevLen = auditLogs.length;
+        auditLogs = auditLogs.filter(e => e && (!e.createdAtMs || Number(e.createdAtMs) >= cutoff));
+        if (auditLogs.length !== prevLen) changed = true;
+      }
+      if (Array.isArray(systemNotifications)) {
+        const prevLen = systemNotifications.length;
+        systemNotifications = systemNotifications.filter(e => e && (!e.createdAtMs || Number(e.createdAtMs) >= cutoff));
+        if (systemNotifications.length !== prevLen) changed = true;
+      }
+      if (reconcileAuditLogsWithOrders(nowMs)) changed = true;
+      return changed;
+    }
+
+    function mergeOrdersPreserveNewAndUpdated(localList, remoteList) {
+      const mergedMap = new Map();
+      (Array.isArray(localList) ? localList : []).forEach(o => { if (o && o.id != null) mergedMap.set(o.id, o); });
+      (Array.isArray(remoteList) ? remoteList : []).forEach(r => {
+        if (!r || r.id == null) return;
+        const l = mergedMap.get(r.id);
+        if (!l || getOrderShiftVersion(r) >= getOrderShiftVersion(l)) mergedMap.set(r.id, r);
+      });
+      return Array.from(mergedMap.values());
+    }
+
     const PRODUCTION_AUDIT_TYPES = new Set([
       'SHIFT_START',
       'SHIFT_END',
@@ -1821,494 +2060,45 @@
         }
       });
 
-      return changed;
-    }
-
-    let currentLang = 'tr';
-    let currentRoleKey = 'YONETIM';
-    let draftRoleKey = 'YONETIM';
-    let currentAccountEmail = '';
-    let registeredGmailAccounts = [];
-    let pendingGmailAssignments = [];
-    let hasCompletedInitialGmailRegistration = false;
-
-    let orders = [];
-    let notes = [];
-    let auditLogs = [];
-    let systemNotifications = [];
-    let deletedOrdersTrash = [];
-    let addedOrderTimestamps = [];
-    let addedOrdersCount = 0;
-
-    let editingOrderId = null;
-    let pendingModalShift = null;
-    let pendingFinishDecisionOrderId = null;
-    let isEditingMetricsMode = false;
-    let openStatusMenuId = null;
-    let openCompletedMenuId = null;
-    let expandedCompletedOrderId = null;
-    let expandedCompletedMonthKeys = new Set();
-    let initializedCompletedMonthAccordion = false;
-    let expandedIdleOrderId = null;
-    let currentOrderSortMode = 'DEFAULT';
-    function getCurrentSystemYearFilter() {
-      return String(new Date().getFullYear());
-    }
-    let currentReportYear = getCurrentSystemYearFilter();
-    let currentCompletedYear = getCurrentSystemYearFilter();
-    let activeAuditTrashSubTab = 'HISTORY';
-
-    let draftOperatorKgValues = { isa: 0, muhiddin: 0, kaddur: 0, muhammed: 0 };
-    let draftOperatorKgExpressions = { isa: '', muhiddin: '', kaddur: '', muhammed: '' };
-    let isEndingShiftInProgress = false;
-    let belowKgLongPressTimer = null;
-
-    let longPressDeleteLogId = null;
-    let longPressAuditTimer = null;
-    let longPressTriggeredFlag = false;
-    let pointerHoldDragTimer = null;
-    let pointerDragState = null;
-    let expiredAuditCleanupTimer = null;
-    let scrollCollapseRaf = null;
-    let toastTimer = null;
-    let actionBlurTimer = null;
-    let actionBlurRafId = null;
-    let actionBlurStartMs = 0;
-    let actionBlurCustomMessage = '';
-    const ACTION_BLUR_DURATION_MS = 3000;
-    let isActionBlurActive = false;
-    let isSyncBlurLocked = false;
-    let offlineLockTimer = null;
-    let isOfflineLocked = false;
-    const OFFLINE_LOCK_DELAY_MS = 2500;
-    let ordersSearchDebounceTimer = null;
-    let completedSearchDebounceTimer = null;
-
-    let cloudSyncDb = null;
-    let cloudSyncAuth = null;
-    let cloudSyncUser = null;
-    let cloudAppId = FIXED_SHARED_APP_ID;
-    let cloudSharedCollection = 'extruder_shared_state';
-    let cloudSharedDocId = SHARED_CLOUD_DOC_ID;
-    let isApplyingRemoteCloudSnapshot = false;
-    let cloudInitializedOnce = false;
-    let lastLocalMutationAt = 0;
-    let lastAppliedCloudUpdatedAt = 0;
-    let broadcastChannelSync = null;
-    let localSessionCache = {};
-    let cloudPushDebounceTimer = null;
-    let isCloudPushInFlight = false;
-    let hasQueuedCloudPush = false;
-    let cloudListenerUnsubscribe = null;
-    let cloudReconnectTimer = null;
-    let isCloudConnecting = false;
-    let lastPushedPayloadSignature = '';
-    let lastPushedAtMs = 0;
-    let isVisibilityRefreshInProgress = false;
-    let lastForegroundRefreshAt = 0;
-    let activeShiftEpoch = 0;
-    let activeShiftOrderId = null;
-    let activeShiftOperatorName = '';
-    let lastEndedShiftSnapshot = null;
-    let localMutationSeq = 0;
-
-    function getOrderShiftVersion(order) {
-      if (!order || typeof order !== 'object') return 0;
-      const v = Number(order.shiftVersion || (order.shiftSession && order.shiftSession.version) || 0);
-      return Number.isFinite(v) ? v : 0;
-    }
-
-    function getOrderRecencyScore(order) {
-      if (!order || typeof order !== 'object') return 0;
-      const shiftVer = getOrderShiftVersion(order);
-      const createdMs = Number(order.createdAtMs) || 0;
-      const prodKg = getProd(order);
-      const tonKg = Number(order.ton) || 0;
-      const rawLast = String(order.lastActionDateTime || '').trim();
-      const match = rawLast.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-      let lastMs = 0;
-      if (match) {
-        const dt = new Date(
-          parseInt(match[3], 10),
-          parseInt(match[2], 10) - 1,
-          parseInt(match[1], 10),
-          match[4] !== undefined ? parseInt(match[4], 10) : 0,
-          match[5] !== undefined ? parseInt(match[5], 10) : 0,
-          0, 0
+      // Çalışan aktif iş emri için Geçmiş'te açık "Üretim başladı" kaydı yoksa otomatik oluştur
+      const activeOrders = (Array.isArray(orders) ? orders : []).filter(
+        (o) => o && !o.closed && !o.cancelled && getWorkStatus(o) === 'RUNNING' && Boolean(o.shiftActive) && Boolean(getActiveOperatorName(o))
+      );
+      activeOrders.forEach((ord) => {
+        const ordKey = String(ord.id || ord.orderNo || '');
+        const activeOp = String(getActiveOperatorName(ord) || '').trim().toLocaleUpperCase('tr-TR');
+        if (!ordKey || !activeOp) return;
+        const shiftGroupKey = `SHIFT_CYCLE|${ordKey}|${activeOp}`;
+        const hasOpenCycle = auditLogs.some(
+          (entry) => entry && entry.shiftGroupKey === shiftGroupKey && !entry.completedCycle
         );
-        if (Number.isFinite(dt.getTime())) lastMs = dt.getTime();
-      }
-      return (shiftVer * 1e15) + Math.max(lastMs, createdMs) + (prodKg > 0 || tonKg > 0 ? 1 : 0);
-    }
-
-    function mergeOrdersPreserveNewAndUpdated(localOrders, remoteOrders, remoteMutationSeq = 0) {
-      const localList = Array.isArray(localOrders) ? localOrders.map(o => ensureOrderDates({ ...o })) : [];
-      const remoteList = Array.isArray(remoteOrders) ? remoteOrders.map(o => ensureOrderDates({ ...o })) : [];
-      if (!localList.length) return remoteList;
-      if (!remoteList.length) return localList;
-
-      const byId = new Map();
-      remoteList.forEach((rem) => {
-        if (rem && rem.id !== undefined && rem.id !== null) {
-          byId.set(String(rem.id), rem);
+        if (!hasOpenCycle) {
+          const startedClock = (ord.shiftSession && ord.shiftSession.startedAt) || ord.orderStartTime || formatClockTime();
+          const orderLabel = extractCoilDimensionsFromOrder(ord);
+          auditLogs.unshift({
+            id: `active-${ordKey}-${activeOp}-${nowMs}`,
+            shiftGroupKey,
+            dedupKey: `${shiftGroupKey}|${startedClock}`,
+            actionType: 'SHIFT_CYCLE_START',
+            title: currentLang === 'ar' ? 'بدأ الإنتاج' : 'Üretim başladı',
+            detail: currentLang === 'ar' ? `قيد التشغيل · البدء: ${startedClock}` : `Devam ediyor · Başlangıç: ${startedClock}`,
+            orderLabel: orderLabel.trim(),
+            actor: activeOp,
+            actorEmail: '',
+            isOperatorActor: true,
+            startedClock,
+            endedClock: '',
+            producedKg: 0,
+            remainingKg: Math.max(0, getRest(ord)),
+            completedCycle: false,
+            isOrderCompleted: false,
+            time: `${formatTodayDate()} ${startedClock}`,
+            createdAtMs: nowMs
+          });
+          changed = true;
         }
       });
 
-      const localIsAhead = remoteMutationSeq > 0 && remoteMutationSeq < localMutationSeq;
-      const nowMs = Date.now();
-
-      localList.forEach((loc) => {
-        if (!loc || loc.id === undefined || loc.id === null) return;
-        const key = String(loc.id);
-        const rem = byId.get(key);
-        if (!rem) {
-          // Yeni eklenen iş emirlerini silme (özellikle son 24 saatte eklenen veya yerel sırada bulunanlar)
-          const createdMs = Number(loc.createdAtMs) || 0;
-          const isRecentLocalOrder = createdMs > 0 && (nowMs - createdMs) <= TWENTY_FOUR_HOURS_MS;
-          if (isRecentLocalOrder || localIsAhead || (nowMs - lastLocalMutationAt) < 300000) {
-            byId.set(key, loc);
-          }
-          return;
-        }
-
-        const locScore = getOrderRecencyScore(loc);
-        const remScore = getOrderRecencyScore(rem);
-        const locProd = getProd(loc);
-        const remProd = getProd(rem);
-        const locTon = Number(loc.ton) || 0;
-        const remTon = Number(rem.ton) || 0;
-
-        let chosen = rem;
-        if (localIsAhead && locScore >= remScore) {
-          chosen = { ...rem, ...loc };
-        } else if (getOrderShiftVersion(loc) > getOrderShiftVersion(rem)) {
-          chosen = { ...rem, ...loc };
-        } else if (locProd > remProd && (nowMs - lastLocalMutationAt) < 300000) {
-          chosen = { ...rem, ...loc };
-        } else if (locTon > 0 && remTon === 0) {
-          chosen = { ...rem, ...loc };
-        }
-
-        // Operatör KG ifadelerini koru
-        if (loc.operatorKgExpressions && typeof loc.operatorKgExpressions === 'object') {
-          chosen.operatorKgExpressions = {
-            ...(rem.operatorKgExpressions && typeof rem.operatorKgExpressions === 'object' ? rem.operatorKgExpressions : {}),
-            ...loc.operatorKgExpressions
-          };
-        }
-        if (loc.interimLotKg && !(Number(rem.interimLotKg) > 0)) {
-          chosen.interimLotKg = loc.interimLotKg;
-        }
-        byId.set(key, ensureOrderDates(chosen));
-      });
-
-      return Array.from(byId.values());
-    }
-
-    const t = (key, ...args) => {
-      const val = (I18N[currentLang] && I18N[currentLang][key]) || I18N.tr[key] || key;
-      return typeof val === 'function' ? val(...args) : val;
-    };
-
-    const fmt = (num) => {
-      const n = Number(num || 0);
-      if (!Number.isFinite(n)) return '0';
-      const parts = String(n).split('.');
-      const intPart = Number(parts[0] || 0).toLocaleString('en-US').replace(/,/g, '.');
-      return parts[1] ? `${intPart}.${parts[1]}` : intPart;
-    };
-
-    const getProd = (o) => (Number(o.isa) || 0) + (Number(o.muhiddin) || 0) + (Number(o.kaddur) || 0) + (Number(o.muhammed) || 0);
-    const getRest = (o) => (Number(o.ton) || 0) - getProd(o);
-
-    const OPERATOR_COLOR_MAP = {
-      İSA: '#0072B2',
-      MUHİDDİN: '#E69F00',
-      KADDUR: '#009E73',
-      MUHAMMED: '#CC79A7'
-    };
-
-    function getOperatorColorHex(opName) {
-      const normalized = String(opName || '').trim().toLocaleUpperCase('tr-TR');
-      return OPERATOR_COLOR_MAP[normalized] || '';
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function formatArtiveHighlight(artiveText) {
-      return escapeHtml(artiveText || '').replace(
-        /\b(\d{2,4}\s+\d{2,4})\b/g,
-        '<span class="coil-dim-highlight">$1</span>'
-      );
-    }
-
-    function formatPendingArtiveDisplay(artiveText) {
-      const cleaned = String(artiveText || '').replace(/\s*\bSILICONE\b.*$/i, '').trim();
-      return formatArtiveHighlight(cleaned || artiveText);
-    }
-
-    function formatTodayDate() {
-      const now = new Date();
-      const day = String(now.getDate()).padStart(2, '0');
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const year = now.getFullYear();
-      return `${day}.${month}.${year}`;
-    }
-
-    function formatClockTime() {
-      const now = new Date();
-      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    }
-
-    function formatDateTimeNow() {
-      return `${formatTodayDate()} ${formatClockTime()}`;
-    }
-
-    function showToast(msg) {
-      try {
-        const toastEl = document.getElementById('toast');
-        const msgEl = document.getElementById('toast-msg');
-        if (!toastEl || !msgEl) return;
-        const isAlertWarning = String(msg || '').toUpperCase().includes('ÇALIŞAN BİR İŞ EMRİ VAR');
-        const dotEl = toastEl.querySelector('span.rounded-full');
-        toastEl.className = isAlertWarning
-          ? 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-rose-50 border-2 border-rose-600 text-rose-700 text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 transition-all tracking-wide'
-          : 'fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition-all';
-        if (dotEl) {
-          dotEl.className = isAlertWarning ? 'w-2 h-2 rounded-full bg-rose-600 animate-pulse' : 'w-2 h-2 rounded-full bg-emerald-400';
-        }
-        msgEl.textContent = msg;
-        toastEl.classList.remove('hidden');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2500);
-      } catch (e) {}
-    }
-
-    function renderBlurOverlayState(customMessage = '') {
-      try {
-        const overlayEl = document.getElementById('actionBlurOverlay');
-        const labelEl = document.getElementById('actionBlurLabel');
-        const barEl = document.getElementById('actionBlurProgressBar');
-        if (!overlayEl) return;
-
-        const shouldShow = isActionBlurActive || isSyncBlurLocked;
-        if (!shouldShow) {
-          overlayEl.classList.add('hidden');
-          overlayEl.classList.remove('flex');
-          if (actionBlurRafId) {
-            cancelAnimationFrame(actionBlurRafId);
-            actionBlurRafId = null;
-          }
-          return;
-        }
-
-        const basePrefix = customMessage || actionBlurCustomMessage || (currentLang === 'ar' ? 'جارٍ التحميل...' : 'Yükleniyor...');
-        let pct = 40;
-        if (isActionBlurActive && actionBlurStartMs > 0) {
-          const elapsed = Math.max(0, Date.now() - actionBlurStartMs);
-          const ratio = Math.min(1, elapsed / ACTION_BLUR_DURATION_MS);
-          pct = Math.max(1, Math.min(100, Math.round(ratio * 100)));
-        } else if (isSyncBlurLocked) {
-          pct = 40;
-        }
-
-        if (labelEl) labelEl.textContent = `${basePrefix} ${pct}%`;
-        if (barEl) barEl.style.width = `${pct}%`;
-
-        overlayEl.classList.remove('hidden');
-        overlayEl.classList.add('flex');
-      } catch (e) {}
-    }
-
-    function updateOfflineLockTexts() {
-      const titleEl = document.getElementById('offlineLockTitle');
-      const descEl = document.getElementById('offlineLockDesc');
-      const statusEl = document.getElementById('offlineLockStatus');
-      if (currentLang === 'ar') {
-        if (titleEl) titleEl.textContent = 'لا يوجد اتصال بالإنترنت';
-        if (descEl) descEl.textContent = 'تم قفل الشاشة لمنع تعارض البيانات أو فقدانها. ستُفتح تلقائياً عند عودة الاتصال.';
-        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span><span>غير متصل · الإدخال مقفل</span>';
-      } else {
-        if (titleEl) titleEl.textContent = 'İnternet Bağlantısı Yok';
-        if (descEl) descEl.textContent = 'Çakışma ve veri kaybını önlemek için ekran kilitlendi. Bağlantı geldiğinde otomatik açılacaktır.';
-        if (statusEl) statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span><span>Çevrimdışı · İşlem Kilitli</span>';
-      }
-    }
-
-    function setOfflineLockState(locked) {
-      isOfflineLocked = Boolean(locked);
-      updateOfflineLockTexts();
-      const overlayEl = document.getElementById('offlineLockOverlay');
-      if (!overlayEl) return;
-      overlayEl.classList.toggle('hidden', !isOfflineLocked);
-      overlayEl.classList.toggle('flex', isOfflineLocked);
-    }
-
-    function scheduleOfflineLockCheck() {
-      if (offlineLockTimer) return;
-      offlineLockTimer = setTimeout(() => {
-        offlineLockTimer = null;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          setOfflineLockState(true);
-        }
-      }, OFFLINE_LOCK_DELAY_MS);
-    }
-
-    function clearOfflineLockCheck() {
-      if (offlineLockTimer) {
-        clearTimeout(offlineLockTimer);
-        offlineLockTimer = null;
-      }
-      if (isOfflineLocked) {
-        setOfflineLockState(false);
-        showToast(currentLang === 'ar' ? 'عاد الاتصال، تم تحديث البيانات' : 'Bağlantı geri geldi, veriler güncel');
-      }
-    }
-
-    function triggerTimedBlurOverlay(customMessage = '') {
-      try {
-        actionBlurCustomMessage = String(customMessage || '').trim();
-        actionBlurStartMs = Date.now();
-        isActionBlurActive = true;
-        renderBlurOverlayState(actionBlurCustomMessage);
-
-        if (actionBlurTimer) {
-          clearTimeout(actionBlurTimer);
-          actionBlurTimer = null;
-        }
-        if (actionBlurRafId) {
-          cancelAnimationFrame(actionBlurRafId);
-          actionBlurRafId = null;
-        }
-
-        actionBlurRafId = requestAnimationFrame(stepBlurProgressAnimation);
-
-        actionBlurTimer = setTimeout(() => {
-          actionBlurTimer = null;
-          isActionBlurActive = false;
-          actionBlurStartMs = 0;
-          actionBlurCustomMessage = '';
-          renderBlurOverlayState();
-        }, ACTION_BLUR_DURATION_MS);
-      } catch (e) {}
-    }
-
-    function stepBlurProgressAnimation() {
-      if (!isActionBlurActive) {
-        actionBlurRafId = null;
-        return;
-      }
-      renderBlurOverlayState(actionBlurCustomMessage);
-      const elapsed = Math.max(0, Date.now() - actionBlurStartMs);
-      if (elapsed < ACTION_BLUR_DURATION_MS) {
-        actionBlurRafId = requestAnimationFrame(stepBlurProgressAnimation);
-      } else {
-        actionBlurRafId = null;
-      }
-    }
-
-    function closeModal(modalId) {
-      if (!modalId) return;
-      document.getElementById(modalId)?.classList.add('hidden');
-      if (modalId === 'editModal') {
-        closeEditModalSelectMenu();
-        cancelInterimLotInput();
-        hideLowRemainingFinishChoice();
-        isEditingMetricsMode = false;
-        editingOrderId = null;
-        pendingModalShift = null;
-      }
-    }
-
-    function parseAuditLogTimestampMs(item) {
-      if (!item || typeof item !== 'object') return NaN;
-      if (Number.isFinite(Number(item.createdAtMs)) && Number(item.createdAtMs) > 0) return Number(item.createdAtMs);
-      const match = String(item.time || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
-      if (!match) return NaN;
-      const dt = new Date(
-        parseInt(match[3], 10),
-        parseInt(match[2], 10) - 1,
-        parseInt(match[1], 10),
-        match[4] !== undefined ? parseInt(match[4], 10) : 0,
-        match[5] !== undefined ? parseInt(match[5], 10) : 0,
-        0, 0
-      );
-      return Number.isFinite(dt.getTime()) ? dt.getTime() : NaN;
-    }
-
-    function normalizeAndSplitAuditCollections(nowMs = Date.now()) {
-      const rawAudit = Array.isArray(auditLogs) ? auditLogs : [];
-      const rawSys = Array.isArray(systemNotifications) ? systemNotifications : [];
-      const rawTrash = Array.isArray(deletedOrdersTrash) ? deletedOrdersTrash : [];
-
-      const nextAudit = [];
-      const nextSys = [];
-      const seenSysKeys = new Set();
-
-      const pushSys = (entry) => {
-        if (!entry || typeof entry !== 'object') return;
-        const ts = parseAuditLogTimestampMs(entry);
-        if (Number.isFinite(ts) && ts > 0 && (nowMs - ts) >= FORTY_EIGHT_HOURS_MS) return;
-        const normalized = { ...entry, createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs };
-        const key = normalized.id ? String(normalized.id) : `${normalized.actionType}|${normalized.title}|${normalized.time}|${normalized.detail}`;
-        if (seenSysKeys.has(key)) return;
-        seenSysKeys.add(key);
-        nextSys.push(normalized);
-      };
-
-      rawAudit.forEach((item) => {
-        if (!item || typeof item !== 'object') return;
-        const ts = parseAuditLogTimestampMs(item);
-        if (Number.isFinite(ts) && ts > 0 && (nowMs - ts) >= FORTY_EIGHT_HOURS_MS) return;
-        const normalized = { ...item, createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs };
-        if (PRODUCTION_AUDIT_TYPES.has(String(normalized.actionType || ''))) {
-          nextAudit.push(normalized);
-        } else {
-          pushSys(normalized);
-        }
-      });
-
-      rawSys.forEach((item) => pushSys(item));
-
-      // Eski çöp kutusu kayıtlarından (eğer varsa) sistem bildirimine uyumlu bir özet üret
-      rawTrash.forEach((entry) => {
-        if (!entry || !entry.order) return;
-        const ord = entry.order;
-        const lbl = extractCoilDimensionsFromOrder(ord);
-        const ts = parseAuditLogTimestampMs({ time: entry.deletedAt });
-        pushSys({
-          id: `trash-sys-${ord.id || ''}-${entry.deletedAt || ''}`,
-          actionType: 'DELETE_ORDER',
-          title: 'İş emri silindi',
-          detail: `Sipariş: ${fmt(ord.ton)} KG · Üretim: ${fmt(getProd(ord))} KG`,
-          orderLabel: lbl,
-          actor: entry.deletedBy || 'YÖNETİM',
-          time: entry.deletedAt || formatDateTimeNow(),
-          createdAtMs: Number.isFinite(ts) && ts > 0 ? ts : nowMs
-        });
-      });
-
-      nextSys.sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-
-      const changed =
-        nextAudit.length !== rawAudit.length ||
-        nextSys.length !== rawSys.length;
-
-      auditLogs = nextAudit.slice(0, 200);
-      systemNotifications = nextSys.slice(0, 200);
-      reconcileAuditLogsWithOrders(nowMs);
-
-      if (longPressDeleteLogId) {
-        const existsInAudit = auditLogs.some(e => String(e && e.id) === String(longPressDeleteLogId));
-        const existsInSys = systemNotifications.some(e => String(e && e.id) === String(longPressDeleteLogId));
-        if (!existsInAudit && !existsInSys) longPressDeleteLogId = null;
-      }
       return changed;
     }
 
