@@ -2039,9 +2039,7 @@
         if (!entry.completedCycle && shouldBeClosed) {
           const startClock = entry.startedClock || (ord.shiftSession && ord.shiftSession.startedAt) || ord.orderStartTime || formatClockTime();
           const endClock = (ord.shiftSession && ord.shiftSession.endedAt) || ord.orderEndTime || formatClockTime();
-          const opCfg = OPERATOR_INPUT_CONFIG.find(c => c.name === actorKey);
-          const orderOpKg = opCfg ? (Number(ord[opCfg.field]) || 0) : 0;
-          const prevKg = Math.max(0, Number(entry.producedKg) || 0, orderOpKg);
+          const prevKg = Math.max(0, Number(entry.producedKg) || 0);
 
           entry.completedCycle = true;
           entry.actionType = ordClosed ? 'MOVED_TO_COMPLETED' : 'SHIFT_CYCLE_END';
@@ -4723,10 +4721,8 @@
       const interimLotKg = Number(order.interimLotKg) || 0;
       if (interimLotKg > 0) order.interimLotKg = Math.max(0, Math.round((interimLotKg - enteredShiftKg) * 1000) / 1000);
 
-      const finalOpTotalKg = targetCfg ? (Number(order[targetCfg.field]) || 0) : 0;
-      const shiftProducedKgForLog = enteredShiftKg > 0
-        ? enteredShiftKg
-        : Math.max(0, Math.round((finalOpTotalKg - prevSavedNumBeforeEnd) * 1000) / 1000);
+      // Geçmiş kaydında yalnızca BİTİŞ sırasında yazılan kilo gösterilsin (önceki toplam KG değil)
+      const shiftProducedKgForLog = enteredShiftKg;
 
       const nextShiftVersion = Math.max(activeShiftEpoch, getOrderShiftVersion(order)) + 1;
       activeShiftEpoch = nextShiftVersion;
